@@ -10,7 +10,7 @@
 
 ## このリポジトリ
 
-- https://github.com/graememcc/micropolisJS のFork。内容を確認した上流のコミットは f13a162(2025-07-13)。
+- https://github.com/graememcc/micropolisJS を元にする。GitHub のFork機能は使わず、上流のコミット f13a162(2025-07-13)までの履歴を取り込んだ(`docs/UPSTREAM.md`)。
 - TypeScriptとJavaScriptで約1万3千行(`src/` に90ファイル)。jQueryを使う。ビルドはwebpack。
 - `npm run build` で `dist/` に出力する。
 - ビルド時に `git log -1 --pretty=format:'%h' main` を実行する(`webpack.config.js` の `getBuildId`)。`main` ブランチが無い環境ではビルドが失敗する可能性がある。Cloudflare Pagesのプレビュービルドで失敗する場合は、ここを直す。

@@ -19,10 +19,15 @@
   - `npm run build`: 成功。`dist/` は約1MB。webpackの警告が3件(バンドルの大きさに関するもの)。
   - `npm test`: 失敗。テストは1件も実行されていない。原因は上流の設定の不整合。`package.json` が `"type": "module"` なのに、`jest.config.js` が CommonJS の書き方(`module.exports`)になっている。未修正(段階0ではコードを改修しないため)。
 
+## 持ち主が決めたこと(2026-12-30)
+
+- 表示言語: 日本語にする。
+- ゲームの表示名: Old City
+- リポジトリ: GitHub のFork機能で作り直さず、履歴を取り込んだ今の形のまま進める。
+
 ## 進行中
 
 - 調査(`docs/mobile-ui-survey.md`)。
-- 持ち主への確認: 表示言語、ゲームの表示名。
 
 ## 次にやること
 
