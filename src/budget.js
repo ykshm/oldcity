@@ -102,15 +102,6 @@ Budget.prototype._calculateBestPercentages = function() {
   this.roadSpend = Math.round(this.roadMaintenanceBudget * this.roadPercent);
   this.fireSpend = Math.round(this.fireMaintenanceBudget * this.firePercent);
   this.policeSpend = Math.round(this.policeMaintenanceBudget * this.policePercent);
-  var total = this.roadSpend + this.fireSpend + this.policeSpend;
-
-  // If we don't have any services on the map, we can bail early
-  if (total === 0) {
-    this.roadPercent = 1;
-    this.firePercent = 1;
-    this.policePercent = 1;
-    return {road: 1, fire: 1, police: 1};
-  }
 
   // How much are we actually going to spend?
   var roadCost = 0;

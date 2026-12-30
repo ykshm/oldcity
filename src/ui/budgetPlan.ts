@@ -65,8 +65,6 @@ export interface BudgetResult {
 const ROAD_FACTORS = [0.7, 0.9, 1.2];
 const TAX_FACTORS = [1.4, 1.2, 0.8];
 
-const LEAST_SPENDING = 3;
-
 export function estimateIncome(population: number, landValue: number, taxRate: number, level: number): number {
   return Math.floor(Math.floor(population * landValue / 120) * taxRate * TAX_FACTORS[level]);
 }
@@ -94,11 +92,6 @@ export function calculateBudget(situation: BudgetSituation, {taxRate, funding}: 
     });
   }
 
-  let spending = allocated.road + allocated.police + allocated.fire;
-  if (isInhabited && SERVICES.every((service) => Math.round(needs[service] * (funding[service] / 100)) === 0)) {
-    // With nothing to pay for, the simulation takes this much all the same
-    spending = LEAST_SPENDING;
-    remaining = Math.max(0, remaining - spending);
-  }
+  const spending = allocated.road + allocated.police + allocated.fire;
   return {allocated, balance: income - spending, fundsAfter: remaining, income, isShort, spending};
 }

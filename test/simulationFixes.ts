@@ -118,6 +118,13 @@ describe("the corrected porting errors", () => {
 
         it("should appear in a city as time passes", () => {
             jest.useFakeTimers();
+            // The industry has no power, so hardly anyone moves in, and in some of these cities nobody ever drives. In
+            // this one somebody does
+            let state = 1000003;
+            jest.spyOn(Math, "random").mockImplementation(() => {
+                state = state * 16807 % 2147483647;
+                return state / 2147483647;
+            });
             const simulation = newSimulation();
             const tools = modules.GameTools(map);
             const build = (name: string, x: number, y: number) => {
@@ -445,6 +452,36 @@ describe("the corrected porting errors", () => {
 
         // The wire now also connects to the west
         expect(map.getTileValue(3, 1)).toBe(T.LVPOWER5);
+    });
+
+    describe("a budget that allocates nothing", () => {
+        const collect = (roads: number, stations: number, isAuto: boolean) => {
+            const budget = new modules.Budget();
+            budget.autoBudget = isAuto;
+            budget.setFunds(1000);
+            budget.setTax(0);
+            budget.roadPercent = budget.policePercent = budget.firePercent = 0;
+            budget.collectTax(0, {fireStationPop: stations, landValueAverage: 85, policeStationPop: stations, railTotal: 0,
+                                  roadTotal: roads, totalPop: 100});
+            if (!isAuto) {
+                budget.doBudgetWindow();
+            }
+            return budget;
+        };
+
+        it.each([true, false])("should cost nothing, have no effect and stay as it is (automatic: %s)", (isAuto) => {
+            const budget = collect(100, 1, isAuto);
+            expect(budget.totalFunds).toBe(1000);
+            expect([budget.roadPercent, budget.policePercent, budget.firePercent]).toEqual([0, 0, 0]);
+            expect([budget.roadEffect, budget.policeEffect, budget.fireEffect]).toEqual([0, 0, 0]);
+            expect(budget.awaitingValues).toBe(false);
+        });
+
+        it("should cost nothing either when there is nothing to maintain", () => {
+            const budget = collect(0, 0, true);
+            expect(budget.totalFunds).toBe(1000);
+            expect([budget.roadEffect, budget.policeEffect, budget.fireEffect]).toEqual([32, 1000, 1000]);
+        });
     });
 
     describe("event listeners", () => {
