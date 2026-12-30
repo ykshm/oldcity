@@ -1535,8 +1535,8 @@ svg {
 
   #newCityMap {
     max-height: none;
-    height: calc(100vh - 176px);
-    height: calc(100dvh - 176px);
+    height: calc(100vh - 176px - var(--safe-top) - var(--safe-bottom));
+    height: calc(100dvh - 176px - var(--safe-top) - var(--safe-bottom));
     max-width: 100%;
     object-fit: contain;
   }
