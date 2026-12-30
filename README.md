@@ -3,27 +3,66 @@ Old City
 
 ブラウザで遊べる都市シミュレーションです。Graeme McCutcheon 氏の [micropolisJS](https://github.com/graememcc/micropolisJS) を改変した版であり、元のプログラムではありません。
 
-iPhone の縦持ちとタッチ操作で遊べるように、画面と操作を作り直しています(作業中)。シミュレーションの規則は変えません。
+iPhone の縦持ちとタッチ操作で遊べるように、画面と操作を作り直しました。
 
 ## 元の版から変えたこと
 
-改変の開始日は 2026-12-30 です。
+改変の開始日は 2026-12-30、最後に変えた日は 2026-12-30 です。
 
-- スマートフォン向けの画面と操作(作業中)
+- スマートフォン向けの画面と操作(タッチでの建設、移動、拡大縮小)
+- 表示を日本語に変更
 - 表示名を Old City に変更
-- Tweetボタン、寄付の案内、外部フォントの読み込みを削除
+- 自動保存と、続きからの再開
+- 難易度で変わる最初の資金(元のゲームと同じ額)
+- JavaScript への移植の誤りを直し、シミュレーションを元のゲームの規則に合わせた([修正の記録](docs/simulation-fixes.md))
+- Tweetボタン、寄付の案内、外部フォントの読み込み、jQuery を削除
 
 広告と課金はありません。取り込んだ上流の版と、追加した素材の記録は [docs/UPSTREAM.md](docs/UPSTREAM.md) にあります。
 
-## ビルド
+## ビルドとテスト
 
-Node.js と npm が必要です。
+Node.js 22 と npm が必要です。
 
 ```
 npm ci          # 依存のインストール
 npm run build   # dist/ に出力
 npm test        # テスト
 ```
+
+`dist/` は静的なファイルだけなので、`python3 -m http.server --directory dist` などで配信すると遊べます。
+
+画面の確認は、iPhone 相当の画面とタッチを Playwright の Chromium で再現して行います。Playwright は依存に入れていないので、別に用意してください。使い方は [e2e/README.md](e2e/README.md) にあります。
+
+```
+npm run build
+node e2e/check.cjs
+```
+
+## フォルダの構成
+
+| 場所 | 内容 |
+|---|---|
+| `src/` | シミュレーション、地図、建設の道具(上流のもの) |
+| `src/ui/` | 画面と操作(この版で新しく書いたもの) |
+| `index.html`、`css/app.css` | ゲームの画面 |
+| `about.html`、`name_license.html`、`css/pages.css` | 説明とライセンスのページ |
+| `images/` | タイル、乗り物などの画像と、アイコン |
+| `sprites/` | `images/sprites.png` の元になった画像(上流のもの。ビルドには使わない) |
+| `test/` | テスト |
+| `e2e/` | 画面の確認 |
+| `docs/` | 文書 |
+
+## 文書
+
+| 文書 | 内容 |
+|---|---|
+| [docs/PROGRESS.md](docs/PROGRESS.md) | 進捗と、決まったこと |
+| [docs/UPSTREAM.md](docs/UPSTREAM.md) | 上流の版と、追加した素材 |
+| [docs/simulation-fixes.md](docs/simulation-fixes.md) | シミュレーションの移植の誤りの修正 |
+| [docs/stage1-foundation.md](docs/stage1-foundation.md) | テスト、ビルド、保存の土台 |
+| [docs/mobile-ui-survey.md](docs/mobile-ui-survey.md) | 改修前の画面の調査 |
+| [docs/design/](docs/design/) | 画面の案、実装の計画、古い画面の処理の一覧 |
+| [docs/ui-m1.md](docs/ui-m1.md)、[ui-m2.md](docs/ui-m2.md)、[ui-m3.md](docs/ui-m3.md)、[ui-m4.md](docs/ui-m4.md) | 画面の実装の記録 |
 
 ## ライセンス
 
@@ -37,7 +76,7 @@ The name/term "MICROPOLIS" is a registered trademark of [Micropolis](https://www
 
 ## English
 
-Old City is a modified version of [micropolisJS](https://github.com/graememcc/micropolisJS) by Graeme McCutcheon. It is not the original program. Modifications began on 2026-12-30; they rework the screens and controls for phones and leave the simulation rules unchanged.
+Old City is a modified version of [micropolisJS](https://github.com/graememcc/micropolisJS) by Graeme McCutcheon. It is not the original program. Modifications began on 2026-12-30. They replace the screens and controls with new ones for phones, in Japanese, and correct errors made in porting the simulation, to match the rules of the original game (see [docs/simulation-fixes.md](docs/simulation-fixes.md), in Japanese).
 
 micropolisJS is a port of Micropolis to JS/HTML5. The code is licensed under the GPLv3, with some additional terms - please be mindful of these. See [LICENSE](LICENSE) and [COPYING](COPYING). The code is additionally governed by the [Micropolis Public Name License](MicropolisPublicNameLicense.md); this too must be complied with.
 

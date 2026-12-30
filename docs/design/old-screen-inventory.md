@@ -1,8 +1,8 @@
 # 古い画面の処理の一覧
 
-2026-12-30 作成。古い画面(`classic.html`、入口は `src/micropolis.js`)が行っている動作と、新しい画面で対応する区切り(M1〜M4)。M4 で古い画面を消す前に、この表のすべてが「済み」か「作らない」になっていることを確かめる。
+2026-12-30 作成、同日に最終の状態にした。古い画面(`classic.html`、入口は `src/micropolis.js`)が行っていた動作と、新しい画面での対応。すべての行が「済み」か「作らない」になったことを確かめてから、M4 で古い画面を消した。表の「場所」のファイルはもう無い(見るときは `git show 33efbd9:src/game.js` など)。
 
-「作らない(案)」は実装役の提案で、持ち主はまだ決めていない。
+「作らない」のうち4つ(矢印キーと WASD の移動、デバッグの画面、冬の雪のタイル、地図全体の画像の保存)は、持ち主に確認中のまま、作らない前提で進めた。後で新しい画面に足すことはできる。
 
 ## 起動と開始画面
 
@@ -53,13 +53,13 @@
 | タイル、タイルの動き、電気の無い区画の点滅を描く | `gameCanvas.js`、`animationManager.js` | M1 済み |
 | 終わった爆発の跡をがれきに変える(地図を書き換える) | `animationManager.js` | M1 済み(`tileAnimator.ts`) |
 | 乗り物などのスプライトを描き、動かす | `gameCanvas.js`、`game.js` `commonAnimate` | M1 済み(毎秒60回に固定) |
-| 矢印キーと WASD で移動、Esc で道具を外すかダイアログを閉じる | `inputStatus.js`、`game.js` `handleInput` | 作らない(案)。対象は iPhone。M4 で決める |
+| 矢印キーと WASD で移動、Esc で道具を外すかダイアログを閉じる | `inputStatus.js`、`game.js` `handleInput` | 作らない(持ち主に確認中)。対象は iPhone |
 | 道具の枠を出す。3×3以上は中心の1マス左上から | `gameCanvas.js` `_processMouse`、`mouseBox.js` | M2 済み |
 | 16個の道具。押すと建設、道路などはなぞって連続 | `inputStatus.js`、`game.js` `handleTool`、`gameTools.js` | M2 済み(操作は案1) |
 | 建設の結果(資金不足、整地が必要)を文字で出す | `game.js` `handleTool` | M2 済み(建てる前に札に出す) |
 | 一時停止中も建設できる | `game.js` `tick` | M2 済み |
-| 調査。区画、人口密度、地価、犯罪、公害、成長の6項目 | `queryTool.js`、`queryWindow.js` | M2 済み(情報の札)。`queryTool.js` は値を返す形に直し、HTMLに書く部分は `queryWindow.js` に移した |
-| 冬の雪のタイル | `game.js` `onDateChange` | 作らない(案)。元の画面でも呼び出しがコメントになっていて、動いていない |
+| 調査。区画、人口密度、地価、犯罪、公害、成長の6項目 | `queryTool.js`、`queryWindow.js` | M2 済み(情報の札)。`queryTool.js` は値を返す形に直し、HTMLに書く部分は `queryWindow.js` に移し、M4 で消した |
+| 冬の雪のタイル | `game.js` `onDateChange` | 作らない(持ち主に確認中)。元の画面でも呼び出しがコメントになっていて、動いていない。画像 `images/tilessnow.png` も消した |
 
 ## 進行、設定、保存
 
@@ -70,7 +70,7 @@
 | 速度(遅い、普通、速い) | `settingsWindow.js` | M3 済み(メニュー) |
 | 自動予算、自動整地、災害の有無 | `settingsWindow.js`、`game.js` | M3 済み(設定) |
 | 保存のボタンと「Game Saved!」 | `saveWindow.js` | M1 済み(自動保存に置き換え。ボタンは作らない) |
-| 保存に失敗したとき | (古い画面には無い) | M1 済み(お知らせの行) |
+| 保存に失敗したとき | (古い画面には無い) | M4 済み(お知らせの行、メニュー、開始画面) |
 
 ## ダイアログ
 
@@ -79,8 +79,8 @@
 | 予算(`budgetWindow.js`) | 税収、収支、前の資金、今の資金、道路と消防と警察の配分(0〜100%)、税率(0〜20%)、Reset、Cancel、OK。OK で配分と税率を反映し、`BUDGET_NEEDED` への応答なら `doBudgetWindow()`、それ以外は `updateFundEffects()` | M3 済み |
 | 評価(`evaluationWindow.js`) | 支持率、問題(最大4つ)、人口、増減、資産、区分、難易度、評点、評点の増減 | M3 済み(都市の状況) |
 | 災害(`disasterWindow.js`) | 怪獣、火災、洪水、墜落、炉心溶融、竜巻、なし | M3 済み(「なし」は閉じる操作) |
-| 画像の保存(`screenshotWindow.js`、`screenshotLinkWindow.js`) | 見えている範囲か地図全体を画像にし、リンクを出す | 作らない(案)。M4 で決める。iPhone ではスクリーンショットで足りる。地図全体の画像は代わりが無い |
-| デバッグ(`debugWindow.js`、`?debug=1`) | 資金を足す、FPS、調査の生の値 | 作らない(案)。確認には `window.oldCity`(`?debug=1`)を使う |
+| 画像の保存(`screenshotWindow.js`、`screenshotLinkWindow.js`) | 見えている範囲か地図全体を画像にし、リンクを出す | 作らない(持ち主に確認中)。iPhone ではスクリーンショットで足りる。地図全体の画像は代わりが無い |
+| デバッグ(`debugWindow.js`、`?debug=1`) | 資金を足す、FPS、調査の生の値 | 作らない(持ち主に確認中)。確認には `window.oldCity`(`?debug=1`)を使う |
 
 予算の Cancel の注意: 元の画面では、年次の要求で開いた予算を Cancel すると、`awaitingValues` が残って時間が進まない。新しいシートでは、閉じる操作をどれも「今の設定で承認」にした。
 
@@ -91,5 +91,5 @@
 | 動作 | 対応 |
 |---|---|
 | About と GitHub へのリンク | About は M1 済み。GitHub は About の中にある |
-| 改変版の明記、商標表示、ビルドの番号(下の帯) | About にある。M4 の About の体裁と合わせて確かめる |
+| 改変版の明記、商標表示、ビルドの番号(下の帯) | M4 済み(About とライセンスのページの下) |
 | JavaScript が無効なときの案内 | M1 済み |
