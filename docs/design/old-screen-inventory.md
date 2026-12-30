@@ -14,7 +14,7 @@
 | 都市名(15文字まで、必須)と難易度(Easy、Medium、Hard)の入力 | `splashScreen.js`、`classic.html` | M3(M1 は仮の名前と Easy) |
 | 画面が小さいと開始しない | `splashScreen.js`、`css/style.css` | 作らない(小さい画面が対象) |
 | 最初に触れたときの警告 | `game.js`、`touchWarnWindow.js` | 作らない(タッチが対象) |
-| 最初のお知らせ(WELCOME) | `game.js` `revealControls` | M2(お知らせの帯。文言は新しい名前にする) |
+| 最初のお知らせ(WELCOME) | `game.js` `revealControls` | M2 済み(「Old City へようこそ」) |
 
 ## シミュレーションからの通知
 
@@ -25,24 +25,24 @@
 | `CLASSIFICATION_UPDATED`、`SCORE_UPDATED` | `infoBar.js` が都市の区分と評点を変える | M3(都市の状況) |
 | 都市名 | `infoBar.js` が常に表示 | M3(都市の状況かメニュー) |
 | `BUDGET_NEEDED` | 予算の画面を開き、閉じるまで時間を止める。確定で `doBudgetWindow()` | M1 は今の設定のまま承認。M3 で予算のシート |
-| `FRONT_END_MESSAGE` | `processFrontEndMessage`(次の節) | M2 と M3 |
+| `FRONT_END_MESSAGE` | `processFrontEndMessage`(次の節) | お知らせの帯は M2 済み。お祝いのダイアログ、災害時の小画面は M3 |
 | `AUTOBUDGET_CHANGED` | 使っていない | M3 で設定の表示に使える。資金が足りないと、シミュレーションが自動予算を「しない」に変える |
 
 ## お知らせ(`game.js` の `processFrontEndMessage`、`notification.js`)
 
 | 動作 | 対応 |
 |---|---|
-| 良い、悪い、中立の3種類に分けて色を変える(`text.js`) | M2 |
-| 30秒で消える。新しいものが前のものを置き換える | M2(数秒にする。仕様で決定済み) |
-| 場所のあるお知らせを押すと、そこへ移動する | M2 |
-| 災害のお知らせの後20秒間は、良いお知らせと中立のお知らせを出さない | M2 |
+| 良い、悪い、中立の3種類に分けて色を変える(`text.js`) | M2 済み(災害と事故を加えて4種類) |
+| 30秒で消える。新しいものが前のものを置き換える | M2 済み(5秒。災害と事故は12秒。読む時間を残してから置き換える) |
+| 場所のあるお知らせを押すと、そこへ移動する | M2 済み(怪獣と竜巻は、押した時点の位置へ移動する) |
+| 災害のお知らせの後20秒間は、良いお知らせと中立のお知らせを出さない | M2 済み |
 | 町、市、首都、大都市、巨大都市に初めて達したときのお祝いのダイアログ(1回ずつ) | M3 |
-| 過去のお知らせ(古い画面には無い) | M3 |
+| 過去のお知らせ(古い画面には無い) | 記録は M2 済み(`Game.notices.history`)。見る画面は M3 |
 | 災害時の小画面。`showable` は場所を映し、`trackable` は乗り物や怪獣を追う(`SPRITE_MOVED`、`SPRITE_DYING`)。消えて10秒後に閉じる。閉じるボタンあり(`monsterTV.js`) | M3 |
 
 注意する点:
 
-- お祝いを出したかどうかは保存されない。再開の直後は、シミュレーションの前回の人口が0なので、同じお知らせがもう一度出る。再開のときに、達した段階を `screen` の保存に含めるなどして防ぐ。
+- お祝いを出したかどうかは保存されない。再開の直後は、シミュレーションの前回の人口が0なので、同じお知らせがもう一度出る。M2 で、達した段階を `screen.milestones` として保存し、出し直さないようにした。M3 のお祝いも同じ値を使える(`city.ts` の `isNews` を通ったものだけが届く)。
 - `HEAVY_TRAFFIC` の識別子の文字列が `FUNDS_CHANGED` と同じ("Total funds has changed"。`src/messages.ts`)。お知らせの文言を識別子で引くときに、`FUNDS_CHANGED` の文言を誤って当てないようにする。
 - 電力不足のお知らせは、シミュレーションの側で2分に1回に制限されている。
 
@@ -54,11 +54,11 @@
 | 終わった爆発の跡をがれきに変える(地図を書き換える) | `animationManager.js` | M1 済み(`tileAnimator.ts`) |
 | 乗り物などのスプライトを描き、動かす | `gameCanvas.js`、`game.js` `commonAnimate` | M1 済み(毎秒60回に固定) |
 | 矢印キーと WASD で移動、Esc で道具を外すかダイアログを閉じる | `inputStatus.js`、`game.js` `handleInput` | 作らない(案)。対象は iPhone。M4 で決める |
-| 道具の枠を出す。3×3以上は中心の1マス左上から | `gameCanvas.js` `_processMouse`、`mouseBox.js` | M2 |
-| 16個の道具。押すと建設、道路などはなぞって連続 | `inputStatus.js`、`game.js` `handleTool`、`gameTools.js` | M2(操作は案1) |
-| 建設の結果(資金不足、整地が必要)を文字で出す | `game.js` `handleTool` | M2 |
-| 一時停止中も建設できる | `game.js` `tick` | M2 |
-| 調査。区画、人口密度、地価、犯罪、公害、成長の6項目 | `queryTool.js`、`queryWindow.js` | M2(情報の札)。`queryTool.js` は結果をHTMLに書くので、値を返す形に直す |
+| 道具の枠を出す。3×3以上は中心の1マス左上から | `gameCanvas.js` `_processMouse`、`mouseBox.js` | M2 済み |
+| 16個の道具。押すと建設、道路などはなぞって連続 | `inputStatus.js`、`game.js` `handleTool`、`gameTools.js` | M2 済み(操作は案1) |
+| 建設の結果(資金不足、整地が必要)を文字で出す | `game.js` `handleTool` | M2 済み(建てる前に札に出す) |
+| 一時停止中も建設できる | `game.js` `tick` | M2 済み |
+| 調査。区画、人口密度、地価、犯罪、公害、成長の6項目 | `queryTool.js`、`queryWindow.js` | M2 済み(情報の札)。`queryTool.js` は値を返す形に直し、HTMLに書く部分は `queryWindow.js` に移した |
 | 冬の雪のタイル | `game.js` `onDateChange` | 作らない(案)。元の画面でも呼び出しがコメントになっていて、動いていない |
 
 ## 進行、設定、保存
