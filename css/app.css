@@ -12,6 +12,8 @@
   --action-bar: 58px;
   --panel: rgba(22, 24, 30, 0.88);
   --background: #161b22;
+  /* Opaque, and the same as what is behind everything, so that no edge shows should a strip of the screen be left over */
+  --bar: var(--background);
   --text: #ffffff;
   --text-dim: #c9ced6;
   --button: #38424f;
@@ -64,25 +66,19 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* 100vh in Safari includes the area behind its toolbars. Browsers without dvh use the line before it */
+/* Everything is inside this. Its edges, not a length such as 100vh, put it where the browser shows the page: iOS has been
+   seen to report a 100vh that is higher than what it shows. For the same reason, whatever depends on the height uses cqh,
+   a hundredth of the height of this box. Browsers without cqh use the line before it */
 #app {
   position: fixed;
   top: 0;
+  right: 0;
+  bottom: 0;
   left: 0;
-  width: 100%;
-  height: 100vh;
-  height: -webkit-fill-available;
-  height: 100dvh;
+  container-type: size;
   overflow: hidden;
+  background: var(--background);
   touch-action: none;
-}
-
-/* Opened from the home screen there are no toolbars, and Safari has been known to leave the area of the status bar out
-   of 100dvh */
-@media (display-mode: standalone) {
-  #app {
-    height: 100vh;
-  }
 }
 
 button {
@@ -115,6 +111,7 @@ svg {
 #gameScreen {
   position: absolute;
   inset: 0;
+  isolation: isolate;
 }
 
 #map {
@@ -216,6 +213,17 @@ svg {
 }
 
 
+/* The bars. Nothing but the sheet may cover them, wherever it ends up */
+
+#topBar, #toolbar {
+  z-index: 1;
+}
+
+#sheetLayer {
+  z-index: 2;
+}
+
+
 /* The bar at the top */
 
 #topBar {
@@ -227,7 +235,7 @@ svg {
   align-items: center;
   height: calc(var(--top-bar) + var(--safe-top));
   padding: var(--safe-top) var(--safe-right) 0 0;
-  background: var(--panel);
+  background: var(--bar);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -424,7 +432,7 @@ svg {
   display: flex;
   height: calc(var(--bottom-bar) + var(--safe-bottom));
   padding: 4px calc(4px + var(--safe-right)) var(--safe-bottom) calc(4px + var(--safe-left));
-  background: var(--panel);
+  background: var(--bar);
 }
 
 #toolbar button, #toolRow button {
@@ -464,7 +472,7 @@ svg {
   height: var(--tool-row);
   padding: 3px calc(4px + var(--safe-right)) 3px calc(4px + var(--safe-left));
   border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-  background: var(--panel);
+  background: var(--bar);
 }
 
 /* Shares the space according to the length of the names */
@@ -1212,7 +1220,7 @@ svg {
   max-width: 100%;
   height: auto;
   max-height: calc(100vh - 360px);
-  max-height: calc(100dvh - 360px - var(--safe-top) - var(--safe-bottom));
+  max-height: calc(100cqh - 360px - var(--safe-top) - var(--safe-bottom));
   margin: 0 auto 16px;
   border-radius: 12px;
 }
@@ -1347,7 +1355,7 @@ svg {
   display: block;
   max-width: 100%;
   max-height: calc(100vh - 372px);
-  max-height: calc(100dvh - 372px - var(--safe-top) - var(--safe-bottom));
+  max-height: calc(100cqh - 372px - var(--safe-top) - var(--safe-bottom));
   margin: 0 auto;
   border-radius: 10px;
 }
@@ -1402,7 +1410,10 @@ svg {
 #noScript {
   position: absolute;
   inset: 0;
-  padding: 40vh 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
   background: var(--background);
   text-align: center;
 }
@@ -1536,7 +1547,7 @@ svg {
   #newCityMap {
     max-height: none;
     height: calc(100vh - 176px - var(--safe-top) - var(--safe-bottom));
-    height: calc(100dvh - 176px - var(--safe-top) - var(--safe-bottom));
+    height: calc(100cqh - 176px - var(--safe-top) - var(--safe-bottom));
     max-width: 100%;
     object-fit: contain;
   }
