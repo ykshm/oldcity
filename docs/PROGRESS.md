@@ -55,8 +55,8 @@
 
 | 順 | 内容 | 状況 |
 |---|---|---|
-| 1 | 表示名「Old City」、改変版の明記、由来と商標表示、README と about の書き換え。Tweet、寄付の案内、Google Fonts を外す | 作業中 |
-| 2 | 土台: `jest.config` の改名、`getBuildId` の例外処理、保存のキー、再開の不具合、シミュレーションの結果を改修前後で比べるテスト | 作業中 |
+| 1 | 表示名「Old City」、改変版の明記、由来と商標表示、README と about の書き換え。Tweet、寄付の案内、Google Fonts を外す | 済み(169fc09) |
+| 2 | 土台: `jest.config` の改名、`getBuildId` の例外処理、保存のキー、再開の不具合、シミュレーションの結果を改修前後で比べるテスト | 済み(ce14128)。詳細は `docs/stage1-foundation.md` |
 | 3 | 画面の案を3つ示し、持ち主が選ぶ(`docs/design/screen-proposals.md`) | 見本を作成中 |
 | 4 | 画面の骨組み。文言を1か所に集めて日本語にする | 未着手 |
 | 5 | 地図の操作 | 未着手 |
@@ -69,9 +69,25 @@
 - 目標つきの遊び方(例: 期限内に人口の目標を達成するシナリオ)。
 - 効果音。micropolisJS には音のファイルも再生の処理も無い。MicropolisCore( https://github.com/SimHacker/MicropolisCore )の `content/micropolis/sounds` に音のファイルがある。使う前にライセンスを確認する。
 
+## 手順1と2の結果(2026-12-30)
+
+- `npm run build` 成功。`npm test` は174件すべて成功。
+- `test/simulationRegression.ts` が、決まった種と操作でシミュレーションを30年進め、記録した値と比べる。規則を変えると決めた場合を除き、記録した値を書き換えない。
+- 保存のキーは `oldcityGame`、形式の版は4。自動整地と災害の有無が復元される。
+- 画面側に残っている不具合(一時停止の表示、速度の表示、予算のReset、開始画面の引数)は、画面の書き直しで解消する予定。
+
+## 上流のシミュレーションで見つかった不具合(直していない。持ち主の判断待ち)
+
+詳細は `docs/stage1-foundation.md` の「見つけた点」。
+
+1. 交通が発生しない。`src/traffic.js` の `tryDrive` が `new Position(startPos)` と書いていて、`Position` は x と y を別々に受け取る。その先に未宣言の変数 `pos` もある。交通量は常に0になる。直すと、渋滞、公害、成長が変わる。
+2. `src/simulation.js` の `_simulate` が未宣言の変数 `budget` を使い、`index.html` の `id="budget"` の要素が同名のグローバル変数になることで偶然動いている。画面を書き直す前に `this.budget` に直す必要がある。
+3. 未宣言の変数が他にもある(`src/miscTiles.js`、`src/residential.js`、`src/simulation.js` の `_updateTime`、`src/mapGenerator.js`)。その行を通ると例外になる可能性がある。
+4. 再開後の無作為の災害の頻度が、保存した難易度ではなく「Easy」の値になる。
+5. イベントの登録先が同じ種類のオブジェクトの間で共有されている(`src/eventEmitter.js`)。ページを開き直さずに2つ目の都市を始めると、前の都市の処理も呼ばれる。
+
 ## 未解決の点
 
-- `test/bounds.ts` の2件の失敗をどう直すか(`assert` を戻すか、テストを現状に合わせるか)。
 - Cloudflare Pages での実際のビルドは未確認。
 - mainへの取り込み方。mainには現在 `README.md` だけがある。
 - iPhone の Safari の実機での表示と操作は未確認。
