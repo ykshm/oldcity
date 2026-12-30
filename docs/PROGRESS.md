@@ -94,13 +94,17 @@
 
 計画は `docs/design/implementation-plan.md`。区切りは M1(地図と骨組み)、M2(建設)、M3(シート)、M4(仕上げ)。M1 と M2 の後に持ち主が実機で確認する。
 
-## Cloudflare Pages
+## Cloudflare Pages(2026-12-30 に持ち主が別のチャットで設定)
 
-持ち主が別のチャットで設定する(プロジェクト名 oldcity、本番のブランチ main、ビルドコマンド `npm run build`、出力 `dist`、`NODE_VERSION=22`、Web Analytics は無効)。設定後、作業ブランチへの push でプレビューがビルドされる。結果は未確認。
+- プロジェクト名 `oldcity`、アドレス https://oldcity.pages.dev 。種類は Pages(作成画面の「Continue to Pages」から作った)。
+- 本番のブランチ `main`、ビルドコマンド `npm run build`、出力 `dist`、`NODE_VERSION=22`(本番とプレビュー)、プレビューの対象は本番以外のすべてのブランチ。
+- Web Analytics、アクセス制限、独自ドメインは設定していない。プレビューは公開状態。
+- 本番のビルドは失敗している(main に `package.json` が無いため。想定どおり)。main へ取り込むまでこのまま。
+- GitHub 側の許可範囲は、このリポジトリだけには絞れていない(既に入っていた Cloudflare の GitHub アプリを使ったため。範囲は未確認)。
+- ビルドの結果は、GitHub のコミットに付く確認の結果(`gh api repos/ykshm/oldcity/commits/<sha>/check-runs`)で見られる。
 
 ## 未解決の点
 
-- Cloudflare Pages での実際のビルドは未確認。
 - mainへの取り込み方。mainには現在 `README.md` だけがある。
 - iPhone の Safari の実機での表示と操作は未確認。
 - 作業役の定義(`investigator`、`implementer`)は、作成した会話の途中から使えるようになった。調査は、定義が読み込まれる前だったので汎用の作業役(Opus)で行った。
