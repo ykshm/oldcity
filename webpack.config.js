@@ -46,9 +46,22 @@ function injectBundleIntoHTML(gitHash) {
   return new HtmlWebpackPlugin({
     gitHash,
     inject: true,
+    chunks: ['app'],
     hash: true,
     template: './index.html',
     filename: 'index.html'
+  });
+}
+
+// The old screen, kept for reference until the new one can do everything it does. Nothing links to it
+function injectOldBundleIntoHTML(gitHash) {
+  return new HtmlWebpackPlugin({
+    gitHash,
+    inject: true,
+    chunks: ['micropolis'],
+    hash: true,
+    template: './classic.html',
+    filename: 'classic.html'
   });
 }
 
@@ -109,7 +122,10 @@ function commonOptions() {
   const buildId = getBuildId();
 
   const options = {
-    entry: './src/micropolis.js',
+    entry: {
+      app: './src/ui/main.ts',
+      micropolis: './src/micropolis.js',
+    },
     resolve: {
       extensions: ADD_TS_EXTENSIONS_TO_WEPACK,
       extensionAlias: SUPPORT_FULLY_QUALIFIED_TS_ESM_IMPORTS,
@@ -121,12 +137,13 @@ function commonOptions() {
     },
     output: {
       path: path.resolve(__dirname, OUTPUT_DIRECTORY),
-      filename: 'src/micropolis.js'
+      filename: 'src/[name].js'
     },
     plugins: [
       cleanUpLeftovers(),
       copyStaticAssets(),
       injectBundleIntoHTML(buildId),
+      injectOldBundleIntoHTML(buildId),
       injectBuildIdIntoAbout(buildId),
       injectBuildIdIntoNameLicense(buildId),
     ],

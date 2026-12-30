@@ -1,0 +1,462 @@
+/* Old City, a modified version of micropolisJS.
+ *
+ * This code is released under the GNU GPL v3, with some additional terms.
+ * Please see the files LICENSE and COPYING for details.
+ *
+ */
+
+:root {
+  --top-bar: 48px;
+  --bottom-bar: 64px;
+  --panel: rgba(22, 24, 30, 0.88);
+  --background: #161b22;
+  --text: #ffffff;
+  --text-dim: #c9ced6;
+  --button: #38424f;
+  --primary: #2f7bf6;
+  --danger: #c93a3a;
+  --residential: #3ecf5b;
+  --commercial: #5b9dff;
+  --industrial: #ffd23e;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--background);
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 100vh in Safari includes the area behind its toolbars. Browsers without dvh use the line before it */
+#app {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: -webkit-fill-available;
+  height: 100dvh;
+  overflow: hidden;
+  touch-action: none;
+}
+
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+button:focus-visible, a:focus-visible {
+  outline: 3px solid var(--commercial);
+  outline-offset: -3px;
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+
+/* The map */
+
+#gameScreen {
+  position: absolute;
+  inset: 0;
+}
+
+#map {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#clearArea {
+  position: absolute;
+  top: calc(var(--top-bar) + var(--safe-top));
+  right: var(--safe-right);
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom));
+  left: var(--safe-left);
+  pointer-events: none;
+}
+
+
+/* The bar at the top */
+
+#topBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: calc(var(--top-bar) + var(--safe-top));
+  padding: var(--safe-top) var(--safe-right) 0 calc(12px + var(--safe-left));
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The width leaves room for a growing number, so that what follows stays in place */
+#funds {
+  flex: 0 0 auto;
+  min-width: min(27vw, 112px);
+  font-size: 21px;
+  font-weight: 700;
+}
+
+#funds.long {
+  font-size: 16px;
+}
+
+#when {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-left: 8px;
+  font-size: 14px;
+  line-height: 19px;
+}
+
+#paused {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--industrial);
+  color: #14181e;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#demand {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 5px;
+  padding: 0 8px 0 4px;
+}
+
+.demandItem {
+  width: 13px;
+  font-size: 13px;
+  line-height: 15px;
+  text-align: center;
+}
+
+.axis {
+  height: 27px;
+  margin: 0 -3px;
+  /* The line has the same thickness as the gap that the lower bars leave for it */
+  background: linear-gradient(var(--text-dim), var(--text-dim)) 0 13px / 100% 1px no-repeat;
+}
+
+.bar {
+  position: relative;
+  top: 13px;
+  width: 11px;
+  height: 0;
+  margin: 0 auto;
+}
+
+.residential { background: var(--residential); }
+.commercial { background: var(--commercial); }
+.industrial { background: var(--industrial); }
+
+#menuButton {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+#menuButton svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+}
+
+
+/* Notices */
+
+#notice {
+  position: absolute;
+  top: calc(var(--top-bar) + var(--safe-top) + 8px);
+  left: calc(8px + var(--safe-left));
+  right: calc(8px + var(--safe-right));
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s, visibility 0.2s;
+}
+
+#notice.isShown {
+  opacity: 1;
+  visibility: visible;
+}
+
+
+/* Pausing */
+
+#pauseButton {
+  position: absolute;
+  right: calc(8px + var(--safe-right));
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 8px);
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+#pauseButton svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+  fill: currentColor;
+  stroke: none;
+}
+
+#pauseButton .resumeIcon,
+#pauseButton.isPaused .pauseIcon {
+  display: none;
+}
+
+#pauseButton.isPaused .resumeIcon {
+  display: inline;
+}
+
+#pauseButton.isPaused {
+  background: var(--industrial);
+  color: #14181e;
+}
+
+
+/* The tools */
+
+#toolbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  height: calc(var(--bottom-bar) + var(--safe-bottom));
+  padding: 4px calc(4px + var(--safe-right)) var(--safe-bottom) calc(4px + var(--safe-left));
+  background: var(--panel);
+}
+
+#toolbar button {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+#toolbar .icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+#toolbar button[aria-pressed="true"] {
+  background: #ffffff;
+  color: #14181e;
+}
+
+#toolbar button:disabled {
+  color: #8d949e;
+  cursor: default;
+}
+
+#toolbar button:disabled .icon {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+#pauseButton:active, #menuButton:active, .wide:active {
+  filter: brightness(1.35);
+}
+
+
+/* The first screen */
+
+#startScreen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--background);
+  touch-action: pan-y;
+}
+
+#startContent {
+  width: 100%;
+  max-width: 420px;
+  margin: auto;
+  padding: calc(24px + var(--safe-top)) calc(16px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  text-align: center;
+}
+
+#startContent h1 {
+  margin-bottom: 40px;
+  font-size: 40px;
+  line-height: 1.2;
+}
+
+#loading, #startMessage {
+  margin-bottom: 16px;
+  color: var(--text-dim);
+}
+
+.wide {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--button);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.wide.primary { background: var(--primary); }
+.wide.danger { background: var(--danger); }
+
+#startScreen .wide {
+  touch-action: pan-y;
+}
+
+.buttonTitle {
+  display: block;
+  font-size: 20px;
+}
+
+#continueSummary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 14px;
+  font-size: 15px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+#aboutLink {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 12px 16px;
+  color: var(--text-dim);
+  text-underline-offset: 3px;
+}
+
+#confirmation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+#confirmationBox {
+  width: 100%;
+  max-width: 452px;
+  padding: 24px calc(16px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  border-radius: 16px 16px 0 0;
+  background: #232a34;
+  text-align: center;
+}
+
+#confirmationBox h2 {
+  margin-bottom: 8px;
+  font-size: 19px;
+}
+
+#confirmationBox p {
+  margin-bottom: 20px;
+  color: var(--text-dim);
+}
+
+#noScript {
+  position: absolute;
+  inset: 0;
+  padding: 40vh 24px 0;
+  background: var(--background);
+  text-align: center;
+}
+
+
+/* Held sideways there is little height to spare: put the names of the tools beside the pictures */
+
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --bottom-bar: 48px;
+  }
+
+  #toolbar {
+    padding-top: 2px;
+  }
+
+  #toolbar button {
+    flex-direction: row;
+    gap: 6px;
+    height: 44px;
+  }
+
+  #startContent h1 {
+    margin-bottom: 16px;
+    font-size: 32px;
+  }
+}

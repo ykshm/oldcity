@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "target": "es5",
+    "lib": ["dom", "es2017"],
     "module": "commonjs",
     "allowJs": true,
     "outDir": "dist/src",

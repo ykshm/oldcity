@@ -64,6 +64,16 @@ var transitionOldSave = function(savedGame) {
 };
 
 
+// Merely touching localStorage throws if the user has told the browser to block all cookies
+var canStore = function() {
+  try {
+    return window.localStorage !== undefined && window.localStorage !== null;
+  } catch (e) {
+    return false;
+  }
+};
+
+
 var Storage = {
   getSavedGame: getSavedGame,
   saveGame: saveGame,
@@ -73,7 +83,7 @@ var Storage = {
 
 Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(4));
 Object.defineProperty(Storage, 'KEY', MiscUtils.makeConstantDescriptor('oldcityGame'));
-Object.defineProperty(Storage, 'canStore', MiscUtils.makeConstantDescriptor(window.localStorage !== undefined));
+Object.defineProperty(Storage, 'canStore', MiscUtils.makeConstantDescriptor(canStore()));
 
 
 export { Storage };
