@@ -65,7 +65,7 @@ In `-8x.png` files, one pixel became a square of 8×8. All of them were cut out 
 
 ### The outer 2 pixels
 
-- **Do not draw a border.** Our script draws it on the outer 2 pixels (top and right `#ff7f00`, left and bottom black). It is as wide as that of the existing police station and fire station. Do not copy the borders of the reference pictures either.
+- **Do not draw a border.** Our script draws it on the outer 2 pixels: on all four sides one line of `#ff7f00` and one of black, with the orange outside at the top and right, and the black outside at the left and bottom. It is the pattern of the existing police station in another colour. Do not copy the borders of the reference pictures either.
 - The outer 2 pixels on all four sides are lawn (`g` or `G`). Only where a path leaves the lot, they are the colour of the path (`m` or `d`). There the border is cut, as at the drive of the existing police station, so that the path seems to continue outside.
 - A path that reaches the edge goes straight through the outer 2 pixels (both have the colour of the path at the same place). It is 3 to 8 pixels wide, at most 2 for each side, and never touches a corner (2×2 pixels). A path that does not continue outside stops before the outer 2 pixels.
 - Do not put anything of the picture on the outer 2 pixels; the border would cover it. The area for the picture is the inner 44×44 pixels (positions 2 to 45). At the top and right, at least 1 more pixel of lawn next to the border makes the building easier to see.

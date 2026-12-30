@@ -193,18 +193,20 @@ def side_lines(side):
 
 
 def with_border(im):
-    """Draws the border on the outer pixels. A path that crosses all of it cuts it, as at the police station."""
+    """Draws the border as at the police station: one line of colour, one black. A path cuts both."""
     im = im.convert('RGB')
     out = im.copy()
+    colour, shade = rgb(CONFIG['border']['colour']), rgb(CONFIG['border']['shade'])
     # The left and the bottom come last and own their corners, as in the existing buildings
     for side in SIDES:
-        colour = rgb(CONFIG['border']['topRight' if side in ('top', 'right') else 'leftBottom'])
+        # From the edge inwards
+        lines = (colour, shade) if side in ('top', 'right') else (shade, colour)
         for i, line in enumerate(side_lines(side)):
             if all(im.getpixel(q) in ROAD for q in line) and BORDER <= i < SIZE - BORDER:
                 continue
             for k, q in enumerate(line):
                 if k <= i < SIZE - k:  # The lines meet at the corners along a diagonal
-                    out.putpixel(q, colour)
+                    out.putpixel(q, lines[k])
     return out
 
 
