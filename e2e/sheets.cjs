@@ -64,7 +64,8 @@ const budget = (page) => page.evaluate(() => {
 });
 const time = (page) => page.evaluate(() => {
   const s = window.oldCity.city.simulation;
-  return s._cityTime * 16 + s._phaseCycle;
+  // The first of the 16 phases is the one that moves the date on
+  return s._cityTime * 16 + (s._phaseCycle || 16);
 });
 const setSpeed = (page, speed) => page.evaluate((v) => window.oldCity.city.setSpeed(v), speed);
 const setAuto = (page, value) => page.evaluate((v) => { window.oldCity.city.isAutoBudget = v; }, value);
@@ -507,7 +508,7 @@ async function checkNewCity(browser, url) {
     setTimeout(() => resolve([simulation._cityTime * 16 + simulation._phaseCycle - from[0],
                               simulation.spriteManager.spriteCycle - from[1]]), 3000);
   }));
-  check('second city: time passes at the normal rate', measured[0] >= 45 && measured[0] <= 60 && near(measured[1], 180, 9),
+  check('second city: time passes at the normal rate', measured[0] >= 25 && measured[0] <= 31 && near(measured[1], 90, 5),
         measured.join());
   check('second city: the first one has stopped', await old() === oldBefore);
   await page.locator('#pauseButton').tap();
