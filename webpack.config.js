@@ -35,7 +35,6 @@ function copyStaticAssets() {
     "patterns": [
       recursivelyCopy('css'),
       recursivelyCopy('images'),
-      recursivelyCopy('sprites'),
       'manifest.webmanifest',
       // With an extension, or browsers would download them instead of showing them
       {from: 'LICENSE', to: 'LICENSE.txt', toType: 'file'},
@@ -48,22 +47,9 @@ function injectBundleIntoHTML(gitHash) {
   return new HtmlWebpackPlugin({
     gitHash,
     inject: true,
-    chunks: ['app'],
     hash: true,
     template: './index.html',
     filename: 'index.html'
-  });
-}
-
-// The old screen, kept for reference until the new one can do everything it does. Nothing links to it
-function injectOldBundleIntoHTML(gitHash) {
-  return new HtmlWebpackPlugin({
-    gitHash,
-    inject: true,
-    chunks: ['micropolis'],
-    hash: true,
-    template: './classic.html',
-    filename: 'classic.html'
   });
 }
 
@@ -126,7 +112,6 @@ function commonOptions() {
   const options = {
     entry: {
       app: './src/ui/main.ts',
-      micropolis: './src/micropolis.js',
     },
     resolve: {
       extensions: ADD_TS_EXTENSIONS_TO_WEPACK,
@@ -145,7 +130,6 @@ function commonOptions() {
       cleanUpLeftovers(),
       copyStaticAssets(),
       injectBundleIntoHTML(buildId),
-      injectOldBundleIntoHTML(buildId),
       injectBuildIdIntoAbout(buildId),
       injectBuildIdIntoNameLicense(buildId),
     ],

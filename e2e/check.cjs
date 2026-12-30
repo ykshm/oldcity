@@ -385,27 +385,6 @@ async function checkRotation(browser, url, storageState) {
 }
 
 
-// The old screen shares the tool that inspects a place
-async function checkOldScreen(browser, url) {
-  const context = await browser.newContext({viewport: {width: 1300, height: 900}});
-  const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(url + 'classic.html');
-  await page.locator('#splashPlay').click();
-  await page.locator('#nameForm').fill('Test');
-  await page.locator('#playit').click();
-  await page.locator('#queryButton').click();
-  const canvas = await page.locator('#MicropolisCanvas').boundingBox();
-  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-  await page.locator('#queryWindow').waitFor({state: 'visible'});
-  const texts = await page.locator('#queryWindow dd:visible').allInnerTexts();
-  check('classic.html: still inspects places', texts.length === 6 && texts.every((t) => t !== '') && errors.length === 0,
-        texts.concat(errors).join(', '));
-  await context.close();
-}
-
-
 async function measureFrames(browser, url, storageState) {
   const s = await open(browser, url, DEVICES.iphone14, {storageState, cpu: 4});
   const {page, touch} = s;
@@ -453,16 +432,74 @@ async function measureFrames(browser, url, storageState) {
 
 
 async function checkOtherPages(browser, url) {
-  const context = await browser.newContext({viewport: {width: 390, height: 664}, isMobile: true, hasTouch: true});
-  for (const file of ['about.html', 'name_license.html', 'classic.html']) {
+  const context = await browser.newContext({viewport: {width: 390, height: 664}, isMobile: true, hasTouch: true, deviceScaleFactor: 3});
+  for (const file of ['about.html', 'name_license.html', 'LICENSE.txt', 'COPYING.txt']) {
     const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(String(e)));
-    const response = await page.goto(url + file);
-    check(`${file} opens`, response.ok() && errors.length === 0, errors.join('; '));
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(String(e)));
+    page.on('request', (r) => {
+      if (!r.url().startsWith(url))
+        problems.push(r.url());
+    });
+    page.on('response', (r) => {
+      if (r.status() >= 400)
+        problems.push(`${r.status()} ${r.url()}`);
+    });
+    await page.goto(url + file);
+    check(`${file}: opens`, problems.length === 0, problems.join('; '));
+    if (file.endsWith('.html')) {
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      check(`${file}: is as wide as the screen`, width === 390, `${width}px`);
+      await picture(page, file.replace('.html', ''));
+    }
     await page.close();
   }
+
+  // There and back. The first tab has the start screen
+  const page = await context.newPage();
+  await page.goto(url);
+  const opened = context.waitForEvent('page');
+  await page.locator('#aboutLink').tap();
+  const about = await opened;
+  await about.waitForLoadState();
+  await about.locator('a[href="name_license.html"]').first().tap();
+  await about.waitForURL('**/name_license.html');
+  await about.locator('.back').tap();
+  await about.waitForURL('**/about.html');
+  await about.locator('.back').tap();
+  await about.waitForURL('**/index.html');
+  await about.locator('#newCityButton').waitFor();
+  check('about: leads to the licence and back to the game', true);
+  await about.close();
+
+  // Straight back, which closes the tab if the browser allows it
+  const openedAgain = context.waitForEvent('page');
+  await page.locator('#aboutLink').tap();
+  const again = await openedAgain;
+  await again.waitForLoadState();
+  await again.locator('.back').tap();
+  await pause(1000);
+  check('about: leads straight back', again.isClosed() || again.url().endsWith('/index.html'),
+        again.isClosed() ? 'closed' : again.url());
+
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector('link[rel="manifest"]');
+    const found = await (await fetch(link.href)).json();
+    const icons = found.icons.map((icon) => icon.src)
+      .concat([].map.call(document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]'), (e) => e.getAttribute('href')));
+    const loaded = await Promise.all(icons.map(async (icon) => (await fetch(icon)).ok));
+    return {display: found.display, name: found.name, icons: icons.length, complete: loaded.every((ok) => ok)};
+  });
+  check('home screen: the manifest and the icons are there', manifest.display === 'standalone' &&
+        manifest.name === 'Old City' && manifest.icons === 4 && manifest.complete, JSON.stringify(manifest));
   await context.close();
+
+  const plain = await browser.newContext({javaScriptEnabled: false, viewport: {width: 390, height: 664}});
+  const unscripted = await plain.newPage();
+  await unscripted.goto(url);
+  check('without Javascript: says that it is needed', await unscripted.locator('#noScript').isVisible());
+  await picture(unscripted, 'no-script');
+  await plain.close();
 }
 
 
@@ -475,7 +512,6 @@ run(async (browser, url) => {
   await checkRotation(browser, url, storageState);
   await measureFrames(browser, url, storageState);
   await checkOtherPages(browser, url);
-  await checkOldScreen(browser, url);
 }).catch((e) => {
   console.error(e);
   process.exitCode = 1;
