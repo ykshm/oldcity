@@ -15,6 +15,9 @@ import { TileAnimator } from './tileAnimator';
  * whose picture changed are painted there. The blocks in view are then copied to the screen at the current size. So the
  * cost of a frame hardly depends on how much of the map is visible.
  *
+ * When the map is reduced, the reducing takes most of the time. As long as the size stays the same, a copy of the blocks
+ * at that size is kept too.
+ *
  * There are several blocks, rather than one canvas for the whole map, so that changing one tile doesn't oblige the
  * browser to upload or copy the image of the whole map.
  */
@@ -25,6 +28,8 @@ const SPRITE_PIXELS = 48; // Spacing in the sprite image
 const BACKGROUND = '#14181e';
 const MAX_PIXEL_RATIO = 3;
 const NOT_PAINTED = -1;
+const LARGEST_REDUCTION = 0.75; // From this scale on, the reduced copy would take more memory than it's worth
+const STEADY_TIME = 150; // ms without a change of size, before the copy is made
 
 export interface Sprite {
   type: number;
@@ -68,6 +73,12 @@ export class MapView {
   // The picture last painted for each tile of the map
   private painted: Int16Array;
   private rawValues: number[] = [];
+  private lastScale = 0;
+  private lastScaleChange = 0;
+  private reduced: CanvasRenderingContext2D | null = null;
+  private reducedScale = 0;
+  // The blocks that changed since they were painted on the reduced copy
+  private isStale: boolean[] = [];
 
   constructor(private canvas: HTMLCanvasElement, private map: any, private camera: Camera,
               private tileImage: HTMLImageElement, private spriteImage: HTMLImageElement) {
@@ -97,6 +108,7 @@ export class MapView {
   // Safari is slow to give back the memory of canvases
   dispose() {
     this.blocks.forEach((block) => { block.canvas.width = 0; });
+    this.dropReduced();
     this.canvas.width = 0;
   }
 
@@ -127,20 +139,25 @@ export class MapView {
 
     this.updateBlocks(left, top, right, bottom);
 
-    // Enlarge without blurring. When reducing, averaging looks better than dropping pixels
-    context.imageSmoothingEnabled = scale < 1;
-    context.imageSmoothingQuality = scale < 0.5 ? 'medium' : 'low';
-
-    for (let row = Math.floor(top / BLOCK_TILES); row * BLOCK_TILES < bottom; row++) {
-      for (let column = Math.floor(left / BLOCK_TILES); column * BLOCK_TILES < right; column++) {
-        // Rounding the edges, not the size, leaves no gaps between blocks
-        const x = Math.round(column * BLOCK_PIXELS * scale);
-        const y = Math.round(row * BLOCK_PIXELS * scale);
-        const block = this.blocks[row * this.blocksPerRow + column].canvas;
-        const blockRight = Math.round((column * BLOCK_PIXELS + block.width) * scale);
-        const blockBottom = Math.round((row * BLOCK_PIXELS + block.height) * scale);
-        context.drawImage(block, x - originX, y - originY, blockRight - x, blockBottom - y);
+    // Making the copy takes longer than a frame should. While two fingers change the size it would be for nothing
+    const now = performance.now();
+    if (scale !== this.lastScale) {
+      this.lastScale = scale;
+      this.lastScaleChange = now;
+    }
+    const reduced = scale < LARGEST_REDUCTION && now - this.lastScaleChange > STEADY_TIME ? this.prepareReduced(scale) : null;
+    if (reduced === null) {
+      if (scale >= LARGEST_REDUCTION) {
+        this.dropReduced();
       }
+      this.paintBlocks(context, scale, originX, originY, left, top, right, bottom);
+    } else {
+      this.paintBlocks(reduced, scale, 0, 0, left, top, right, bottom, this.isStale);
+      const x = Math.max(0, originX);
+      const y = Math.max(0, originY);
+      const width = Math.min(reduced.canvas.width, originX + canvas.width) - x;
+      const height = Math.min(reduced.canvas.height, originY + canvas.height) - y;
+      context.drawImage(reduced.canvas, x, y, width, height, x - originX, y - originY, width, height);
     }
 
     for (const sprite of sprites) {
@@ -148,6 +165,55 @@ export class MapView {
     }
 
     this.paintForeground(context, {originX, originY, pixelRatio: this.pixelRatio, tileSize});
+  }
+
+  // Paints the blocks that contain the given tiles. If a list is given, only those marked in it, which clears the marks
+  private paintBlocks(context: CanvasRenderingContext2D, scale: number, originX: number, originY: number, left: number,
+                      top: number, right: number, bottom: number, marks?: boolean[]) {
+    // Enlarge without blurring. When reducing, averaging looks better than dropping pixels
+    context.imageSmoothingEnabled = scale < 1;
+    context.imageSmoothingQuality = scale < 0.5 ? 'medium' : 'low';
+
+    for (let row = Math.floor(top / BLOCK_TILES); row * BLOCK_TILES < bottom; row++) {
+      for (let column = Math.floor(left / BLOCK_TILES); column * BLOCK_TILES < right; column++) {
+        const index = row * this.blocksPerRow + column;
+        if (marks !== undefined) {
+          if (!marks[index]) {
+            continue;
+          }
+          marks[index] = false;
+        }
+
+        // Rounding the edges, not the size, leaves no gaps between blocks
+        const x = Math.round(column * BLOCK_PIXELS * scale);
+        const y = Math.round(row * BLOCK_PIXELS * scale);
+        const block = this.blocks[index].canvas;
+        const blockRight = Math.round((column * BLOCK_PIXELS + block.width) * scale);
+        const blockBottom = Math.round((row * BLOCK_PIXELS + block.height) * scale);
+        context.drawImage(block, x - originX, y - originY, blockRight - x, blockBottom - y);
+      }
+    }
+  }
+
+  private prepareReduced(scale: number): CanvasRenderingContext2D {
+    if (this.reduced === null) {
+      this.reduced = getContext(document.createElement('canvas'));
+    }
+    if (this.reducedScale !== scale) {
+      this.reducedScale = scale;
+      this.reduced.canvas.width = Math.round(this.map.width * TILE_PIXELS * scale);
+      this.reduced.canvas.height = Math.round(this.map.height * TILE_PIXELS * scale);
+      this.blocks.forEach((_, index) => { this.isStale[index] = true; });
+    }
+    return this.reduced;
+  }
+
+  private dropReduced() {
+    if (this.reduced !== null) {
+      this.reduced.canvas.width = 0;
+      this.reduced = null;
+      this.reducedScale = 0;
+    }
   }
 
   private updateBlocks(left: number, top: number, right: number, bottom: number) {
@@ -176,6 +242,7 @@ export class MapView {
       this.blocks[index] = this.makeBlock(column, row);
     }
 
+    this.isStale[index] = true;
     drawTile(this.blocks[index], this.tileImage, frame,
              (x - column * BLOCK_TILES) * TILE_PIXELS, (y - row * BLOCK_TILES) * TILE_PIXELS);
   }
