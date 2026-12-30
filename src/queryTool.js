@@ -11,13 +11,9 @@
  *
  */
 
-import $ from "jquery";
-
 import { BaseTool } from './baseTool.js';
-import { Config } from './config.js';
 import { EventEmitter } from './eventEmitter.js';
 import { QUERY_WINDOW_NEEDED } from './messages.ts';
-import { Text } from './text.js';
 import * as TileValues from "./tileValues.ts";
 
 var makeTool = BaseTool.makeTool;
@@ -26,74 +22,35 @@ var QueryTool = EventEmitter(makeTool(function(map) {
 }));
 
 
-QueryTool.prototype.classifyPopulationDensity = function(x, y, blockMaps) {
-  var density = blockMaps.populationDensityMap.worldGet(x, y);
-  if (Config.debug || Config.queryDebug)
-    $('#queryDensityRaw').text(density);
-  density = density >> 6;
-  density = density & 3;
-  $('#queryDensity').text(Text.densityStrings[density]);
+// These return indices into the lists of the same name in text.js
+QueryTool.prototype.classifyPopulationDensity = function(density) {
+  return (density >> 6) & 3;
 };
 
 
-QueryTool.prototype.classifyLandValue = function(x, y, blockMaps) {
-   var landValue = blockMaps.landValueMap.worldGet(x, y);
-   if (Config.debug || Config.queryDebug)
-     $('#queryLandValueRaw').text(landValue);
-
-   var i = 0;
-   if (landValue >= 150)
-     i = 3;
-   else if (landValue >= 80)
-     i = 2;
-   else if (landValue >= 30)
-     i = 1;
-
-   var text = Text.landValueStrings[i];
-   $('#queryLandValue').text(text);
+QueryTool.prototype.classifyLandValue = function(landValue) {
+  if (landValue >= 150)
+    return 3;
+  if (landValue >= 80)
+    return 2;
+  if (landValue >= 30)
+    return 1;
+  return 0;
 };
 
 
-QueryTool.prototype.classifyCrime = function(x, y, blockMaps) {
-  var crime = blockMaps.crimeRateMap.worldGet(x, y);
-  if (Config.debug || Config.queryDebug)
-    $('#queryCrimeRaw').text(crime);
-  crime = crime >> 6;
-  crime = crime & 3;
-  $('#queryCrime').text(Text.crimeStrings[crime]);
+QueryTool.prototype.classifyCrime = function(crime) {
+  return (crime >> 6) & 3;
 };
 
 
-QueryTool.prototype.classifyPollution = function(x, y, blockMaps) {
-  var pollution = blockMaps.pollutionDensityMap.worldGet(x, y);
-  if (Config.debug || Config.queryDebug)
-    $('#queryPollutionRaw').text(pollution);
-  pollution = pollution >> 6;
-  pollution = pollution & 3;
-  $('#queryPollution').text(Text.pollutionStrings[pollution]);
+QueryTool.prototype.classifyPollution = function(pollution) {
+  return (pollution >> 6) & 3;
 };
 
 
-QueryTool.prototype.classifyRateOfGrowth = function(x, y, blockMaps) {
-  var rate = blockMaps.rateOfGrowthMap.worldGet(x, y);
-  if (Config.debug || Config.queryDebug)
-    $('#queryRateRaw').text(rate);
-  rate = rate >> 6;
-  rate = rate & 3;
-  $('#queryRate').text(Text.rateStrings[rate]);
-};
-
-
-QueryTool.prototype.classifyDebug = function(x, y, blockMaps) {
-  if (!Config.debug && !Config.queryDebug)
-    return;
-  $('#queryFireStationRaw').text(blockMaps.fireStationMap.worldGet(x, y));
-  $('#queryFireStationEffectRaw').text(blockMaps.fireStationEffectMap.worldGet(x, y));
-  $('#queryPoliceStationRaw').text(blockMaps.policeStationMap.worldGet(x, y));
-  $('#queryPoliceStationEffectRaw').text(blockMaps.policeStationEffectMap.worldGet(x, y));
-  $('#queryTerrainDensityRaw').text(blockMaps.terrainDensityMap.worldGet(x, y));
-  $('#queryTrafficDensityRaw').text(blockMaps.trafficDensityMap.worldGet(x, y));
-  $('#queryComRateRaw').text(blockMaps.cityCentreDistScoreMap.worldGet(x, y));
+QueryTool.prototype.classifyRateOfGrowth = function(rate) {
+  return (rate >> 6) & 3;
 };
 
 
@@ -117,35 +74,40 @@ QueryTool.prototype.classifyZone = function(x, y) {
       break;
   }
 
-  $('#queryZoneType').text(Text.zoneTypes[index]);
+  return index;
+};
+
+
+// Describes the given place. Displaying it is up to the caller: this file knows nothing of the page
+QueryTool.prototype.inspect = function(x, y, blockMaps) {
+  var raw = {
+    density: blockMaps.populationDensityMap.worldGet(x, y),
+    landValue: blockMaps.landValueMap.worldGet(x, y),
+    crime: blockMaps.crimeRateMap.worldGet(x, y),
+    pollution: blockMaps.pollutionDensityMap.worldGet(x, y),
+    rate: blockMaps.rateOfGrowthMap.worldGet(x, y)
+  };
+
+  return {
+    x: x,
+    y: y,
+    raw: raw,
+    zoneType: this.classifyZone(x, y),
+    density: this.classifyPopulationDensity(raw.density),
+    landValue: this.classifyLandValue(raw.landValue),
+    crime: this.classifyCrime(raw.crime),
+    pollution: this.classifyPollution(raw.pollution),
+    rate: this.classifyRateOfGrowth(raw.rate)
+  };
 };
 
 
 QueryTool.prototype.doTool = function(x, y, blockMaps) {
-  var text = 'Position (' + x + ', ' + y + ')';
-  text += ' TileValue: ' + this._map.getTileValue(x, y);
+  var info = this.inspect(x, y, blockMaps);
+  info.tile = this._map.getTile(x, y);
+  info.blockMaps = blockMaps;
 
-  if (Config.debug || Config.queryDebug) {
-    var tile = this._map.getTile(x, y);
-    $('#queryTile').text([x,y].join(', '));
-    $('#queryTileValue').text(tile.getValue());
-    $('#queryTileBurnable').text(tile.isCombustible() ? '\u2714' : '\u2718');
-    $('#queryTileBulldozable').text(tile.isBulldozable() ? '\u2714' : '\u2718');
-    $('#queryTileCond').text(tile.isConductive() ? '\u2714' : '\u2718');
-    $('#queryTileAnim').text(tile.isAnimated() ? '\u2714' : '\u2718');
-    $('#queryTilePowered').text(tile.isPowered() ? '\u2714' : '\u2718');
-    $('#queryTileZone').text(tile.isZone() ? '\u2714' : '\u2718');
-  }
-
-  this.classifyZone(x, y);
-  this.classifyPopulationDensity(x, y, blockMaps);
-  this.classifyLandValue(x, y, blockMaps);
-  this.classifyCrime(x, y, blockMaps);
-  this.classifyPollution(x, y, blockMaps);
-  this.classifyRateOfGrowth(x, y, blockMaps);
-  this.classifyDebug(x, y, blockMaps);
-
-  this._emitEvent(QUERY_WINDOW_NEEDED);
+  this._emitEvent(QUERY_WINDOW_NEEDED, info);
 
   this.result = this.TOOLRESULT_OK;
 };

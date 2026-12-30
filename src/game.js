@@ -408,8 +408,14 @@ var makeWindowOpenHandler = function(winName, customFn) {
 
 Game.prototype.handleDebugRequest = makeWindowOpenHandler('debug');
 Game.prototype.handleDisasterRequest = makeWindowOpenHandler('disaster');
-Game.prototype.handleQueryRequest = makeWindowOpenHandler('query');
+Game.prototype._openQueryWindow = makeWindowOpenHandler('query');
 Game.prototype.handleScreenshotRequest = makeWindowOpenHandler('screenshot');
+
+
+Game.prototype.handleQueryRequest = function(info) {
+  this.queryWindow.display(info);
+  this._openQueryWindow();
+};
 
 
 Game.prototype.handleMandatoryBudget = function() {
