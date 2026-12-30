@@ -1,0 +1,95 @@
+# 古い画面の処理の一覧
+
+2026-12-30 作成。古い画面(`classic.html`、入口は `src/micropolis.js`)が行っている動作と、新しい画面で対応する区切り(M1〜M4)。M4 で古い画面を消す前に、この表のすべてが「済み」か「作らない」になっていることを確かめる。
+
+「作らない(案)」は実装役の提案で、持ち主はまだ決めていない。
+
+## 起動と開始画面
+
+| 動作 | 場所 | 対応 |
+|---|---|---|
+| 画像を読み、タイルを1024枚に分ける。失敗したら埋め込みの画像(data URI)で再試行し、それも失敗したら案内 | `micropolis.js`、`tileSet.js` | M1 済み。1枚の画像から直接描くので分割は不要。失敗時は案内と再読み込みのボタン。埋め込みの画像はファイルを直接開く場合のためのもので、使わない |
+| 地図を生成し、縮小図を見せる。「Generate another」で作り直す | `splashScreen.js`、`splashCanvas.js` | M3(M1 は生成だけで、図は見せない) |
+| 「Load game」。保存が無ければ押せない | `splashScreen.js` | M1 済み(「続きから」) |
+| 都市名(15文字まで、必須)と難易度(Easy、Medium、Hard)の入力 | `splashScreen.js`、`classic.html` | M3(M1 は仮の名前と Easy) |
+| 画面が小さいと開始しない | `splashScreen.js`、`css/style.css` | 作らない(小さい画面が対象) |
+| 最初に触れたときの警告 | `game.js`、`touchWarnWindow.js` | 作らない(タッチが対象) |
+| 最初のお知らせ(WELCOME) | `game.js` `revealControls` | M2(お知らせの帯。文言は新しい名前にする) |
+
+## シミュレーションからの通知
+
+| 通知 | 古い画面の反応 | 対応 |
+|---|---|---|
+| `FUNDS_CHANGED`、`DATE_UPDATED`、`POPULATION_UPDATED` | `infoBar.js` が数字を変える | M1 済み |
+| `VALVES_UPDATED` | `rci.js` が需要の棒を描く | M1 済み |
+| `CLASSIFICATION_UPDATED`、`SCORE_UPDATED` | `infoBar.js` が都市の区分と評点を変える | M3(都市の状況) |
+| 都市名 | `infoBar.js` が常に表示 | M3(都市の状況かメニュー) |
+| `BUDGET_NEEDED` | 予算の画面を開き、閉じるまで時間を止める。確定で `doBudgetWindow()` | M1 は今の設定のまま承認。M3 で予算のシート |
+| `FRONT_END_MESSAGE` | `processFrontEndMessage`(次の節) | M2 と M3 |
+| `AUTOBUDGET_CHANGED` | 使っていない | M3 で設定の表示に使える。資金が足りないと、シミュレーションが自動予算を「しない」に変える |
+
+## お知らせ(`game.js` の `processFrontEndMessage`、`notification.js`)
+
+| 動作 | 対応 |
+|---|---|
+| 良い、悪い、中立の3種類に分けて色を変える(`text.js`) | M2 |
+| 30秒で消える。新しいものが前のものを置き換える | M2(数秒にする。仕様で決定済み) |
+| 場所のあるお知らせを押すと、そこへ移動する | M2 |
+| 災害のお知らせの後20秒間は、良いお知らせと中立のお知らせを出さない | M2 |
+| 町、市、首都、大都市、巨大都市に初めて達したときのお祝いのダイアログ(1回ずつ) | M3 |
+| 過去のお知らせ(古い画面には無い) | M3 |
+| 災害時の小画面。`showable` は場所を映し、`trackable` は乗り物や怪獣を追う(`SPRITE_MOVED`、`SPRITE_DYING`)。消えて10秒後に閉じる。閉じるボタンあり(`monsterTV.js`) | M3 |
+
+注意する点:
+
+- お祝いを出したかどうかは保存されない。再開の直後は、シミュレーションの前回の人口が0なので、同じお知らせがもう一度出る。再開のときに、達した段階を `screen` の保存に含めるなどして防ぐ。
+- `HEAVY_TRAFFIC` の識別子の文字列が `FUNDS_CHANGED` と同じ("Total funds has changed"。`src/messages.ts`)。お知らせの文言を識別子で引くときに、`FUNDS_CHANGED` の文言を誤って当てないようにする。
+- 電力不足のお知らせは、シミュレーションの側で2分に1回に制限されている。
+
+## 地図と操作
+
+| 動作 | 場所 | 対応 |
+|---|---|---|
+| タイル、タイルの動き、電気の無い区画の点滅を描く | `gameCanvas.js`、`animationManager.js` | M1 済み |
+| 終わった爆発の跡をがれきに変える(地図を書き換える) | `animationManager.js` | M1 済み(`tileAnimator.ts`) |
+| 乗り物などのスプライトを描き、動かす | `gameCanvas.js`、`game.js` `commonAnimate` | M1 済み(毎秒60回に固定) |
+| 矢印キーと WASD で移動、Esc で道具を外すかダイアログを閉じる | `inputStatus.js`、`game.js` `handleInput` | 作らない(案)。対象は iPhone。M4 で決める |
+| 道具の枠を出す。3×3以上は中心の1マス左上から | `gameCanvas.js` `_processMouse`、`mouseBox.js` | M2 |
+| 16個の道具。押すと建設、道路などはなぞって連続 | `inputStatus.js`、`game.js` `handleTool`、`gameTools.js` | M2(操作は案1) |
+| 建設の結果(資金不足、整地が必要)を文字で出す | `game.js` `handleTool` | M2 |
+| 一時停止中も建設できる | `game.js` `tick` | M2 |
+| 調査。区画、人口密度、地価、犯罪、公害、成長の6項目 | `queryTool.js`、`queryWindow.js` | M2(情報の札)。`queryTool.js` は結果をHTMLに書くので、値を返す形に直す |
+| 冬の雪のタイル | `game.js` `onDateChange` | 作らない(案)。元の画面でも呼び出しがコメントになっていて、動いていない |
+
+## 進行、設定、保存
+
+| 動作 | 場所 | 対応 |
+|---|---|---|
+| 時間を進める。ダイアログを開いている間は止める(乗り物は動き続ける) | `game.js` `tick` | M1 済み(ダイアログの間の停止は M3。`City.setRunning(false)` を使う) |
+| 一時停止と再開 | `game.js` `handlePause` | M1 済み |
+| 速度(遅い、普通、速い) | `settingsWindow.js` | M3(`City` は速度の値を持ち、保存もする。選ぶ画面が無い) |
+| 自動予算、自動整地、災害の有無 | `settingsWindow.js`、`game.js` | M3 |
+| 保存のボタンと「Game Saved!」 | `saveWindow.js` | M1 済み(自動保存に置き換え。ボタンは作らない) |
+| 保存に失敗したとき | (古い画面には無い) | M1 済み(お知らせの行) |
+
+## ダイアログ
+
+| 画面 | 内容 | 対応 |
+|---|---|---|
+| 予算(`budgetWindow.js`) | 税収、収支、前の資金、今の資金、道路と消防と警察の配分(0〜100%)、税率(0〜20%)、Reset、Cancel、OK。OK で配分と税率を反映し、`BUDGET_NEEDED` への応答なら `doBudgetWindow()`、それ以外は `updateFundEffects()` | M3 |
+| 評価(`evaluationWindow.js`) | 支持率、問題(最大4つ)、人口、増減、資産、区分、難易度、評点、評点の増減 | M3 |
+| 災害(`disasterWindow.js`) | 怪獣、火災、洪水、墜落、炉心溶融、竜巻、なし | M3 |
+| 画像の保存(`screenshotWindow.js`、`screenshotLinkWindow.js`) | 見えている範囲か地図全体を画像にし、リンクを出す | M3 で決める。iPhone ではスクリーンショットで足りる。地図全体の画像は代わりが無い |
+| デバッグ(`debugWindow.js`、`?debug=1`) | 資金を足す、FPS、調査の生の値 | 作らない(案)。確認には `window.oldCity`(`?debug=1`)を使う |
+
+予算の Cancel の注意: 元の画面では、年次の要求で開いた予算を Cancel すると、`awaitingValues` が残って時間が進まない。新しいシートでは、閉じる操作をどれも「今の設定で承認」にする。
+
+元の `rci.js` は商業の棒の高さを住宅と同じ範囲(2000)で描いている。新しい画面では商業も実際の範囲(1500)で描く。
+
+## その他
+
+| 動作 | 対応 |
+|---|---|
+| About と GitHub へのリンク | About は M1 済み。GitHub は About の中にある |
+| 改変版の明記、商標表示、ビルドの番号(下の帯) | About にある。M4 の About の体裁と合わせて確かめる |
+| JavaScript が無効なときの案内 | M1 済み |
