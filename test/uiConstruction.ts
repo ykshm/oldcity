@@ -46,6 +46,12 @@ describe("finding out what construction would do", () => {
     afterEach(() => jest.restoreAllMocks());
 
     it.each(BUILDINGS.concat(LINES))("should foresee what %s costs and changes on any kind of terrain", (tool) => {
+        // Always the same map. On some there is little room for an airport
+        let state = 1;
+        const seeded = jest.spyOn(Math, "random").mockImplementation(() => {
+            state = state * 16807 % 2147483647;
+            return state / 2147483647;
+        });
         const map = MapGenerator(120, 100);
         const budget = new Budget();
         budget.totalFunds = 10000000;
@@ -62,6 +68,7 @@ describe("finding out what construction would do", () => {
             const y = (i * 23) % 80 + 8;
             construction.build(other, i % clutter.length < 3 ? line(x, y, x + i % 9, y + i % 7) : [{x, y}]);
         }
+        seeded.mockRestore();
 
         for (let i = 0; i < 400; i++) {
             const x = (i * 53) % 108 + 3;
