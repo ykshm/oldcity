@@ -40,16 +40,12 @@ async function checkGestures(browser, url) {
   let after = await camera(page);
   check('drag: resting before lifting leaves the map in place', near(after.x, c.x, 0.01) && near(after.y, c.y, 0.01));
 
-  // Flinging
-  await touch.gesture([[300, 300]], [[200, 300]], {steps: 6});
+  // Lifting the finger at full speed
+  await touch.gesture([[300, 300]], [[200, 330]], {steps: 4});
   c = await camera(page);
-  await pause(100);
-  const during = await camera(page);
-  await settled(page);
+  await pause(500);
   after = await camera(page);
-  check('fling: the map glides on, and stops', during.x > c.x && after.x > during.x && after.x - c.x < 600,
-        `${Math.round(after.x - c.x)}px further`);
-  check('fling: only in the direction of the finger', near(after.y, c.y, 0.5));
+  check('drag: the map stops where the finger leaves it', after.x === c.x && after.y === c.y);
 
   // Tapping
   await page.evaluate(() => {
@@ -77,38 +73,48 @@ async function checkGestures(browser, url) {
   check('pinch: zooms by as much as the fingers spread', near(c.tileSize, 32 * 1.4, 0.01), `${c.tileSize}`);
   check('pinch: the point between the fingers stays there',
         near(held.x, heldAfter.x, 0.01) && near(held.y, heldAfter.y, 0.01));
+  const isSame = (a, b) => a.x === b.x && a.y === b.y && a.tileSize === b.tileSize;
   await touch.send('touchEnd', []);
-  await settled(page);
+  await pause(500);
+  check('pinch: lifting both fingers changes nothing', isSame(await camera(page), c));
 
   // DevTools can't lift just one of the fingers, so make up the events for this
-  const [atLift, atEnd] = await page.evaluate(() => {
+  const lifts = await page.evaluate(() => {
     const map = document.getElementById('map');
     const cam = window.oldCity.camera;
     const send = (type, pointerId, clientX, clientY) => map.dispatchEvent(new PointerEvent(type,
       {pointerId, clientX, clientY, isPrimary: pointerId === 101, pointerType: 'touch', bubbles: true}));
+    const now = () => [cam.x, cam.y, cam.tileSize].join();
     send('pointerdown', 101, 150, 300);
     send('pointerdown', 102, 250, 340);
     send('pointermove', 102, 260, 350);
-    const before = cam.x;
+    const before = now();
     send('pointerup', 101, 150, 300);
-    const lifted = cam.x;
-    send('pointermove', 102, 290, 350);
-    const moved = cam.x;
-    send('pointerup', 102, 290, 350);
-    return [lifted - before, lifted - moved];
+    const lifted = now();
+    send('pointermove', 102, 265, 346);
+    const slipped = now();
+    send('pointermove', 102, 270, 350);
+    const start = cam.x;
+    send('pointermove', 102, 300, 350);
+    const moved = start - cam.x;
+    const last = now();
+    send('pointerup', 102, 300, 350);
+    return {before, last, lifted, moved, slipped};
   });
-  check('pinch: lifting one finger does not move the map', atLift === 0);
-  check('pinch: the remaining finger drags', near(atEnd, 30, 0.01), `${atEnd}`);
+  check('pinch: lifting one finger does not move the map', lifts.lifted === lifts.before);
+  check('pinch: neither does the other when it slips while lifting', lifts.slipped === lifts.before);
+  check('pinch: but it can go on to drag', near(lifts.moved, 30, 0.01), `${lifts.moved}`);
+  await pause(500);
   c = await camera(page);
-  await pause(300);
-  after = await camera(page);
-  check('pinch: is not followed by a fling', near(after.x, c.x, 0.01));
+  check('pinch: the map stops where the last finger leaves it', [c.x, c.y, c.tileSize].join() === lifts.last);
 
   // The limits
   await touch.gesture([[180, 300], [210, 300]], [[10, 300], [380, 300]]);
   await settled(page);
   c = await camera(page);
   check('zoom: stops at 48px', c.tileSize === 48);
+  await touch.gesture([[180, 300], [210, 300]], [[10, 300], [380, 300]]);
+  check('zoom: spreading the fingers further changes nothing', isSame(await camera(page), c));
   await page.waitForTimeout(100);
   await picture(page, 'zoom-largest');
 
@@ -120,6 +126,40 @@ async function checkGestures(browser, url) {
   check('zoom: the whole map lies between the bars',
         -c.x >= c.viewport.left - 0.01 && 120 * c.tileSize - c.x <= c.viewport.right + 0.01 &&
         -c.y >= c.viewport.top && 100 * c.tileSize - c.y <= c.viewport.bottom);
+
+  // Pinching on, with trembling fingers that also wander off. The map must not even tremble
+  const seen = new Set();
+  const look = async () => {
+    const now = await camera(page);
+    seen.add([now.x, now.y, now.tileSize].join());
+  };
+  await look();
+  await touch.send('touchStart', [[60, 200], [330, 420]]);
+  for (let i = 0; i <= 20; i++) {
+    const tremble = i % 2 * 3;
+    await touch.send('touchMove', [[60 + 4 * i + tremble, 200 + 3 * i], [330 - 5 * i - tremble, 420 + 4 * i]]);
+    await pause(16);
+    await look();
+  }
+  await touch.send('touchEnd', []);
+  await pause(500);
+  await look();
+  check('zoom: pinching on at the smallest size changes nothing', seen.size === 1, [...seen].join(' | '));
+
+  // Down to the smallest size away from the middle of the map: nothing is left to correct when the fingers leave
+  await page.evaluate(() => { const g = window.oldCity.camera; g.tileSize = 20; g.centreOn(100, 85); });
+  await touch.send('touchStart', [[40, 150], [350, 520]]);
+  let isInRange = true;
+  for (let i = 1; i <= 25; i++) {
+    await touch.send('touchMove', [[40 + 6 * i, 150 + 7 * i], [350 - 6 * i, 520 - 7 * i]]);
+    await pause(16);
+    isInRange = isInRange && await page.evaluate(() => window.oldCity.camera.isWithinRange);
+  }
+  c = await camera(page);
+  await touch.send('touchEnd', []);
+  await pause(500);
+  check('zoom: the map stays within its limits all the way', isInRange && c.tileSize === c.min, `${c.tileSize}`);
+  check('zoom: and does not move when the fingers leave', isSame(await camera(page), c));
 
   // The edges of the map
   await page.evaluate(() => { const g = window.oldCity.camera; g.tileSize = 32; g.centreOn(60, 50); });
@@ -136,16 +176,13 @@ async function checkGestures(browser, url) {
     await picture(page, `edge-${name.replace(' ', '-')}`);
   }
 
-  // Beyond the edge, the map resists and springs back
   before = await camera(page);
   await touch.send('touchStart', [[300, 300]]);
   await touch.move([[300, 300]], [[100, 300]]);
   c = await camera(page);
   await touch.send('touchEnd', []);
-  await settled(page);
-  after = await camera(page);
-  check('edges: the map gives way less than the finger moves, and springs back',
-        c.x - before.x > 20 && c.x - before.x < 150 && near(after.x, before.x, 0.01), `${Math.round(c.x - before.x)}px`);
+  await pause(500);
+  check('edges: the map stops dead', isSame(c, before) && isSame(await camera(page), before));
 
   await finish(s, 'gestures');
 }

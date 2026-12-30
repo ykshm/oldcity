@@ -5,7 +5,7 @@
  *
  */
 
-import { Camera, Range, withoutResistance, withResistance } from './camera';
+import { Camera, Point } from './camera';
 
 /*
  * Moves the camera with the fingers.
@@ -14,17 +14,14 @@ import { Camera, Range, withoutResistance, withResistance } from './camera';
  * midway between the fingers stays midway between them. The map follows from the very first pixel, so nothing jumps when
  * a touch turns out to be a drag. A touch that hardly moved counts as a tap.
  *
+ * The map moves only while a finger moves it: it stops at its edges and at its smallest and largest size, and it stays
+ * where it is when the fingers leave.
+ *
  * The exception is a finger that starts on something that can itself be dragged, such as the outline of a building.
  */
 
 interface Finger {
   id: number;
-  x: number;
-  y: number;
-}
-
-interface Sample {
-  time: number;
   x: number;
   y: number;
 }
@@ -54,38 +51,25 @@ interface Glide {
 
 const TAP_DISTANCE = 8;           // A touch that strays further than this is a drag
 const TAP_TIME = 700;             // ms. Holding still for longer than this isn't a tap
-const FLING_WINDOW = 100;         // ms before the release over which the speed is measured
-const FLING_PAUSE = 100;          // ms. If the finger rested this long before lifting, the map stays put
-const PINCH_PAUSE = 150;          // ms. Fingers don't lift at exactly the same time: the last one's move means nothing
-const FLING_MIN_SPEED = 0.08;     // px per ms
-const FLING_MAX_SPEED = 4;
-const FLING_DECAY = 325;          // ms for the speed to fall to 1/e
-const EDGE_DECAY = 40;            // ... the same, when past the edge of the map
-const SPRING_BACK = 90;           // ms for the distance past the edge to fall to 1/e
 const GLIDE_TIME = 220;           // ms for moving the map somewhere by itself
 const EDGE_ZONE = 44;             // px. Dragging something this near to the edge of the screen moves the map
 const EDGE_SPEED = 0.45;          // px per ms, at the very edge
-const REST_SPEED = 0.01;
-const REST_DISTANCE = 0.3;
 
 export class Gestures {
   private fingers: Finger[] = [];
-  // Where the fingers have dragged the map to. The camera lags behind this past the edges of the map
-  private dragX = 0;
-  private dragY = 0;
-  private middle: Sample = {time: 0, x: 0, y: 0};
-  private spread = 0;
-  private samples: Sample[] = [];
+  // As it was when the present number of fingers began: the place on the map midway between them, how far apart they
+  // were, and the size of the map
+  private heldPlace: Point = {x: 0, y: 0};
+  private heldSpread = 0;
+  private heldSize = 0;
+  // After zooming, the finger that lifts last always slips a little. Until it goes further than that, it moves nothing
+  private isLeftOver = false;
+  private leftOverFrom: Point = {x: 0, y: 0};
 
   private startX = 0;
   private startY = 0;
   private startTime = 0;
   private canBeTap = false;
-  private pinchEnd = -Infinity;
-
-  private velocityX = 0;
-  private velocityY = 0;
-  private settling = false;
 
   private isDragging = false;
   private glide: Glide | null = null;
@@ -98,9 +82,9 @@ export class Gestures {
     element.addEventListener('pointercancel', this.onCancel);
   }
 
-  // Is the map being touched, or still moving after a touch?
+  // Is the map being touched, or moving by itself?
   isActive(): boolean {
-    return this.fingers.length > 0 || this.settling || this.glide !== null;
+    return this.fingers.length > 0 || this.glide !== null;
   }
 
   // Is the map on its way to where glideTo sent it?
@@ -111,7 +95,7 @@ export class Gestures {
   // Forgets any touches in progress. We may never hear how they ended, if the page was hidden meanwhile
   reset() {
     this.fingers = [];
-    this.settling = this.isDragging = false;
+    this.isDragging = false;
     this.glide = null;
     this.camera.clampPosition();
   }
@@ -121,19 +105,22 @@ export class Gestures {
     const {camera} = this;
     const isThere = Math.abs(x - camera.x) < 1 && Math.abs(y - camera.y) < 1 && tileSize === camera.tileSize;
     if (this.fingers.length === 0 && !isThere) {
-      this.settling = false;
       this.glide = {from: {x: camera.x, y: camera.y, tileSize: camera.tileSize}, time: 0, to: {x, y, tileSize}};
     }
   }
 
-  // The limits of the map's position have changed. If it is now beyond them, let it spring back
+  // The limits of the map's position may have changed, because there is more or less in front of it. If it is now beyond
+  // them, take it back
   settleWithinRange() {
-    if (this.fingers.length === 0 && !this.settling && this.glide === null) {
-      this.release(0, 0);
+    const {camera} = this;
+    if (this.glide === null && !camera.isWithinRange) {
+      const rx = camera.rangeX();
+      const ry = camera.rangeY();
+      this.glideTo(Math.min(Math.max(camera.x, rx.min), rx.max), Math.min(Math.max(camera.y, ry.min), ry.max));
     }
   }
 
-  // Continues the movement after the fingers have gone. Returns true if the map moved
+  // Moves what moves by itself. Returns true if the map moved
   step(elapsed: number): boolean {
     if (this.isDragging) {
       return this.scrollAtEdge(elapsed);
@@ -144,19 +131,7 @@ export class Gestures {
       return true;
     }
 
-    if (!this.settling) {
-      return false;
-    }
-
-    const camera = this.camera;
-    const x = this.settle(camera.x, this.velocityX, camera.rangeX(), elapsed);
-    const y = this.settle(camera.y, this.velocityY, camera.rangeY(), elapsed);
-    camera.x = x.position;
-    camera.y = y.position;
-    this.velocityX = x.velocity;
-    this.velocityY = y.velocity;
-    this.settling = !(x.atRest && y.atRest);
-    return true;
+    return false;
   }
 
   private stepGlide(glide: Glide, elapsed: number) {
@@ -202,22 +177,6 @@ export class Gestures {
     return true;
   }
 
-  private settle(position: number, velocity: number, range: Range, elapsed: number) {
-    // The exact distance covered while the speed decays, so that the frame rate makes no difference
-    const decayed = velocity * Math.exp(-elapsed / FLING_DECAY);
-    position += (velocity - decayed) * FLING_DECAY;
-    velocity = decayed;
-
-    const limit = Math.min(Math.max(position, range.min), range.max);
-    if (position !== limit) {
-      velocity *= Math.exp(-elapsed / EDGE_DECAY);
-      position = limit + (position - limit) * Math.exp(-elapsed / SPRING_BACK);
-    }
-
-    const atRest = Math.abs(velocity) < REST_SPEED && Math.abs(position - limit) < REST_DISTANCE;
-    return {position: atRest ? limit : position, velocity: atRest ? 0 : velocity, atRest};
-  }
-
   private onDown = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) {
       return;
@@ -246,22 +205,18 @@ export class Gestures {
       this.startY = e.clientY;
       this.startTime = e.timeStamp;
       // Touching a map in motion only stops it
-      this.canBeTap = !this.settling && this.glide === null;
+      this.canBeTap = this.glide === null;
       this.isDragging = this.draggable.grab(e.clientX, e.clientY);
-      this.measurePosition();
     } else {
       this.canBeTap = false;
-      if (this.isDragging) {
-        // Two fingers always move and zoom the map
-        this.isDragging = false;
-        this.measurePosition();
-      }
+      // Two fingers always move and zoom the map
+      this.isDragging = false;
     }
 
-    this.settling = false;
     this.glide = null;
+    this.isLeftOver = false;
     this.fingers.push({id: e.pointerId, x: e.clientX, y: e.clientY});
-    this.measureAfresh(e.timeStamp);
+    this.measureAfresh();
   }
 
   private onMove = (e: PointerEvent) => {
@@ -284,7 +239,16 @@ export class Gestures {
       return;
     }
 
-    this.follow(e.timeStamp);
+    if (this.isLeftOver) {
+      const {x, y} = this.leftOverFrom;
+      if (Math.abs(e.clientX - x) > TAP_DISTANCE || Math.abs(e.clientY - y) > TAP_DISTANCE) {
+        this.isLeftOver = false;
+        this.measureAfresh();
+      }
+      return;
+    }
+
+    this.follow();
   }
 
   private onUp = (e: PointerEvent) => {
@@ -296,14 +260,13 @@ export class Gestures {
     this.fingers.splice(this.fingers.indexOf(finger), 1);
 
     if (this.fingers.length > 0) {
-      this.pinchEnd = e.timeStamp;
-      this.measureAfresh(e.timeStamp);
+      this.leaveOneFinger();
       return;
     }
 
     if (this.canBeTap && e.timeStamp - this.startTime < TAP_TIME) {
       this.isDragging = false;
-      this.release(0, 0);
+      this.settleWithinRange();
       const position = this.camera.screenToMap(e.clientX, e.clientY);
       this.onTap(position.x, position.y);
       return;
@@ -311,12 +274,9 @@ export class Gestures {
 
     if (this.isDragging) {
       this.isDragging = false;
-      this.release(0, 0);
       this.draggable.drop();
-      return;
     }
-
-    this.fling(e.timeStamp);
+    this.settleWithinRange();
   }
 
   private onCancel = (e: PointerEvent) => {
@@ -329,16 +289,10 @@ export class Gestures {
     this.canBeTap = this.isDragging = false;
 
     if (this.fingers.length > 0) {
-      this.measureAfresh(e.timeStamp);
+      this.leaveOneFinger();
     } else {
-      this.release(0, 0);
+      this.settleWithinRange();
     }
-  }
-
-  private measurePosition() {
-    const camera = this.camera;
-    this.dragX = withoutResistance(camera.x, camera.rangeX(), camera.viewport.width);
-    this.dragY = withoutResistance(camera.y, camera.rangeY(), camera.viewport.height);
   }
 
   private findFinger(id: number): Finger | null {
@@ -350,87 +304,35 @@ export class Gestures {
     return null;
   }
 
-  private getMiddle(time: number): Sample {
+  private getMiddle(): Point {
     const a = this.fingers[0];
     const b = this.fingers[this.fingers.length - 1];
-    return {time, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
+    return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2};
   }
 
   private getSpread(): number {
-    if (this.fingers.length < 2) {
-      return 0;
-    }
-
     const a = this.fingers[0];
-    const b = this.fingers[1];
+    const b = this.fingers[this.fingers.length - 1];
     return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
   }
 
+  private leaveOneFinger() {
+    this.isLeftOver = true;
+    this.leftOverFrom = this.getMiddle();
+  }
+
   // The number of fingers changed, so the point midway between them jumped. The map must not
-  private measureAfresh(time: number) {
-    this.middle = this.getMiddle(time);
-    this.spread = this.getSpread();
-    this.samples = [this.middle];
+  private measureAfresh() {
+    const middle = this.getMiddle();
+    this.heldPlace = this.camera.screenToMap(middle.x, middle.y);
+    this.heldSpread = this.getSpread();
+    this.heldSize = this.camera.tileSize;
   }
 
-  private follow(time: number) {
-    const camera = this.camera;
-    const last = this.middle;
-    const lastSpread = this.spread;
-    const middle = this.getMiddle(time);
-    const spread = this.getSpread();
-
-    const lastSize = camera.tileSize;
-    if (this.fingers.length === 2 && lastSpread > 1 && spread > 1) {
-      camera.tileSize = camera.clampTileSize(lastSize * spread / lastSpread);
-    }
-
-    const scale = camera.tileSize / lastSize;
-    this.dragX = (last.x + this.dragX) * scale - middle.x;
-    this.dragY = (last.y + this.dragY) * scale - middle.y;
-    camera.x = withResistance(this.dragX, camera.rangeX(), camera.viewport.width);
-    camera.y = withResistance(this.dragY, camera.rangeY(), camera.viewport.height);
-
-    this.middle = middle;
-    this.spread = spread;
-    this.samples.push(middle);
-    while (time - this.samples[0].time > FLING_WINDOW && this.samples.length > 2) {
-      this.samples.shift();
-    }
-  }
-
-  private fling(time: number) {
-    const first = this.samples[0];
-    const last = this.samples[this.samples.length - 1];
-    // Up to now rather than up to the last movement, so that slowing down before lifting counts
-    const duration = time - first.time;
-
-    if (duration < 10 || time - last.time > FLING_PAUSE || time - this.pinchEnd < PINCH_PAUSE) {
-      this.release(0, 0);
-      return;
-    }
-
-    let velocityX = (first.x - last.x) / duration;
-    let velocityY = (first.y - last.y) / duration;
-    const speed = Math.sqrt(velocityX * velocityX + velocityY * velocityY);
-
-    if (speed < FLING_MIN_SPEED) {
-      velocityX = velocityY = 0;
-    } else if (speed > FLING_MAX_SPEED) {
-      velocityX *= FLING_MAX_SPEED / speed;
-      velocityY *= FLING_MAX_SPEED / speed;
-    }
-
-    this.release(velocityX, velocityY);
-  }
-
-  private release(velocityX: number, velocityY: number) {
-    this.velocityX = velocityX;
-    this.velocityY = velocityY;
-    // Even without speed, the map may have to spring back from beyond its edge
-    const {x, y} = this.camera;
-    const rx = this.camera.rangeX();
-    const ry = this.camera.rangeY();
-    this.settling = velocityX !== 0 || velocityY !== 0 || x < rx.min || x > rx.max || y < ry.min || y > ry.max;
+  // Always from how it began, not from the last movement. Otherwise going past a limit would shift the map with respect to
+  // the fingers, and every tremble of theirs at a limit would show
+  private follow() {
+    const scale = this.fingers.length === 2 ? Math.max(this.getSpread(), 1) / Math.max(this.heldSpread, 1) : 1;
+    this.camera.hold(this.heldPlace, this.getMiddle(), this.heldSize * scale);
   }
 }

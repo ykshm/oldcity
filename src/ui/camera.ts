@@ -51,9 +51,6 @@ export interface Point {
 const MARGIN = 16;
 const MARGIN_BOTTOM = 72;
 
-// Beyond the limits the map follows the finger with increasing resistance
-const RESISTANCE = 0.55;
-
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 export class Camera {
@@ -94,6 +91,31 @@ export class Camera {
     const ry = this.rangeY();
     this.x = clamp(this.x, rx.min, rx.max);
     this.y = clamp(this.y, ry.min, ry.max);
+  }
+
+  get isWithinRange(): boolean {
+    const rx = this.rangeX();
+    const ry = this.rangeY();
+    return this.x >= rx.min && this.x <= rx.max && this.y >= ry.min && this.y <= ry.max;
+  }
+
+  // Puts a place on the map at a point on the screen, as far as the limits allow. The result depends on nothing but the
+  // arguments, so whoever goes past a limit and comes back finds everything where it was
+  hold(place: Point, screen: Point, tileSize: number) {
+    const size = this.clampTileSize(tileSize);
+    const rx = this.rangeX(size);
+    const ry = this.rangeY(size);
+    if (size === this.tileSize) {
+      // The map may be beyond its limits already, if it was stopped on its way somewhere. It must not jump then, but it
+      // can't go any further
+      rx.min = Math.min(rx.min, this.x);
+      rx.max = Math.max(rx.max, this.x);
+      ry.min = Math.min(ry.min, this.y);
+      ry.max = Math.max(ry.max, this.y);
+    }
+    this.tileSize = size;
+    this.x = clamp(place.x * size - screen.x, rx.min, rx.max);
+    this.y = clamp(place.y * size - screen.y, ry.min, ry.max);
   }
 
   // Changes the size of the screen, keeping the same place in the middle
@@ -157,30 +179,4 @@ export class Camera {
     const share = Math.min(1, spare / 100);
     return {min: -start - before * share, max: mapLength - end + after * share};
   }
-}
-
-
-// Given where the finger has dragged the map to, returns where the map should be shown
-export function withResistance(position: number, range: Range, screenLength: number): number {
-  const limit = clamp(position, range.min, range.max);
-  const excess = Math.abs(position - limit);
-  if (excess === 0) {
-    return position;
-  }
-
-  const shown = screenLength * (1 - 1 / (excess * RESISTANCE / screenLength + 1));
-  return position < limit ? limit - shown : limit + shown;
-}
-
-
-// The inverse of the above
-export function withoutResistance(shown: number, range: Range, screenLength: number): number {
-  const limit = clamp(shown, range.min, range.max);
-  const excess = Math.min(Math.abs(shown - limit), screenLength * 0.95);
-  if (excess === 0) {
-    return shown;
-  }
-
-  const position = (1 / (1 - excess / screenLength) - 1) * screenLength / RESISTANCE;
-  return shown < limit ? limit - position : limit + position;
 }

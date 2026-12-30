@@ -5,7 +5,7 @@
  *
  */
 
-import { Camera, withoutResistance, withResistance } from "../src/ui/camera";
+import { Camera } from "../src/ui/camera";
 
 describe("the camera", () => {
 
@@ -71,15 +71,75 @@ describe("the camera", () => {
         expect(camera.tileSize).toBeCloseTo((294 - 48) / 100);
     });
 
-    it("should resist only beyond the limits, and never more than the finger moves", () => {
-        const range = {min: 0, max: 100};
-        expect(withResistance(50, range, 400)).toBe(50);
-        expect(withResistance(160, range, 400)).toBeGreaterThan(100);
-        expect(withResistance(160, range, 400)).toBeLessThan(160);
-        expect(withResistance(-60, range, 400)).toBeGreaterThan(-60);
+    describe("holding a place under the fingers", () => {
+        it("should keep it there while the size changes", () => {
+            const place = camera.screenToMap(100, 200);
+            camera.hold(place, {x: 130, y: 260}, 40);
+            expect(camera.tileSize).toBe(40);
+            expect(camera.screenToMap(130, 260).x).toBeCloseTo(place.x);
+            expect(camera.screenToMap(130, 260).y).toBeCloseTo(place.y);
+        });
 
-        for (const position of [-300, -10, 50, 130, 900]) {
-            expect(withoutResistance(withResistance(position, range, 400), range, 400)).toBeCloseTo(position);
-        }
+        it("should stop dead at the edges of the map", () => {
+            camera.centreOn(0, 0);
+            const {x, y} = camera;
+            const place = camera.screenToMap(100, 200);
+            camera.hold(place, {x: 300, y: 500}, 32);
+            expect(camera).toMatchObject({x, y, tileSize: 32});
+            camera.hold(place, {x: 100, y: 200}, 32);
+            expect(camera).toMatchObject({x, y});
+        });
+
+        it("should stop dead at the smallest size, with the map in the middle", () => {
+            const place = camera.screenToMap(100, 200);
+            camera.hold(place, {x: 100, y: 200}, 0.1);
+            const {x, y, tileSize} = camera;
+            expect(tileSize).toBe(camera.minTileSize);
+            expect(camera.getCentre().x).toBeCloseTo(60);
+            expect(camera.getCentre().y).toBeCloseTo(50);
+            for (const [dx, dy, size] of [[1, -3, 0.2], [-40, 60, 1], [5, 5, 3]]) {
+                camera.hold(place, {x: 100 + dx, y: 200 + dy}, size);
+                expect(camera).toMatchObject({x, y, tileSize});
+            }
+        });
+
+        it("should stop dead at the largest size", () => {
+            const place = camera.screenToMap(100, 200);
+            camera.hold(place, {x: 100, y: 200}, 60);
+            const {x, y} = camera;
+            camera.hold(place, {x: 100, y: 200}, 90);
+            expect(camera).toMatchObject({x, y, tileSize: 48});
+        });
+
+        it("should find everything where it was after going past a limit and back", () => {
+            const {x, y} = camera;
+            const place = camera.screenToMap(100, 200);
+            camera.hold(place, {x: 390, y: 10}, 1);
+            camera.hold(place, {x: 100, y: 200}, 32);
+            expect(camera.x).toBeCloseTo(x);
+            expect(camera.y).toBeCloseTo(y);
+        });
+
+        it("should never be out of range, whatever the size", () => {
+            for (const corner of [{x: 0, y: 0}, {x: 390, y: 664}, {x: 10, y: 600}]) {
+                camera.tileSize = 32;
+                camera.centreOn(60, 50);
+                const place = camera.screenToMap(corner.x, corner.y);
+                for (let size = 48; size > 1; size -= 0.5) {
+                    camera.hold(place, corner, size);
+                    expect(camera.isWithinRange).toBe(true);
+                }
+            }
+        });
+
+        it("should not jump if the map was stopped beyond its limits, but go no further", () => {
+            camera.x = camera.rangeX().max + 50;
+            const start = camera.x;
+            const place = camera.screenToMap(200, 300);
+            camera.hold(place, {x: 180, y: 300}, 32);
+            expect(camera.x).toBe(start);
+            camera.hold(place, {x: 220, y: 300}, 32);
+            expect(camera.x).toBeCloseTo(start - 20);
+        });
     });
 });
