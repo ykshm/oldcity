@@ -176,14 +176,16 @@ async function checkTimeAndSaving(browser, url) {
     window.oldCity.city.speed = v;
     window.oldCity.city.setPaused(false);
   }, speed);
-  await page.evaluate(() => { window.oldCity.city.simulation.budget.autoBudget = false; });
   await setSpeed(3);
-  await page.waitForFunction(() => window.oldCity.city.date.year >= 1902, null, {timeout: 60000});
+  await page.waitForFunction(() => {
+    // Reaching the size of a town is announced in a sheet, for which time stops
+    window.oldCity.sheets.sheet.close();
+    return window.oldCity.city.date.year >= 1902;
+  }, null, {timeout: 60000});
   await page.waitForFunction(() => window.oldCity.city.population > 0, null, {timeout: 60000});
   await setSpeed(2);
   await pause(100);
-  check('figures: the budget is carried on without asking',
-        !await page.evaluate(() => window.oldCity.city.simulation.budget.awaitingValues));
+  await page.evaluate(() => window.oldCity.sheets.sheet.close());
   const figures = await page.evaluate(() => {
     const {funds, population, date: d} = window.oldCity.city;
     return {funds, population, year: d.year};
@@ -262,11 +264,14 @@ async function checkTimeAndSaving(browser, url) {
   await picture(page, 'start-saved');
 
   await page.locator('#newCityButton').tap();
+  await page.locator('#startCityButton').tap();
   check('overwrite: is asked first', await page.locator('#confirmation').isVisible());
   await picture(page, 'start-confirm');
+  await pause(500);
   await page.locator('#cancelButton').tap();
   check('overwrite: can be declined', !await page.locator('#confirmation').isVisible() &&
         await page.evaluate(() => localStorage.getItem('oldcityGame') !== null));
+  await page.locator('#newCityBack').tap();
 
   await page.locator('#continueButton').tap();
   await page.waitForFunction(() => window.oldCity !== undefined);
@@ -297,7 +302,9 @@ async function checkTimeAndSaving(browser, url) {
   // Starting over
   s = await open(browser, url, DEVICES.iphone14, {storageState});
   await s.page.locator('#newCityButton').tap();
-  await s.page.locator('#overwriteButton').tap();
+  await s.page.locator('#startCityButton').tap();
+  await pause(500);
+  await s.page.locator('#confirmButton').tap();
   await s.page.waitForFunction(() => window.oldCity !== undefined);
   check('overwrite: starts afresh', await text(s.page, 'date') === '1900年1月' && await text(s.page, 'funds') === '$20,000');
   await finish(s, 'overwriting');

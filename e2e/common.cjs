@@ -164,6 +164,7 @@ const picture = async (page, name) => {
 
 const newCity = async (page) => {
   await page.locator('#newCityButton').tap();
+  await page.locator('#startCityButton').tap();
   await page.waitForFunction(() => window.oldCity !== undefined);
 };
 
@@ -180,11 +181,24 @@ const finish = async ({context, problems, outside}, name) => {
 const checkLayout = (page) => page.evaluate(() => {
   const faults = [];
   const boxes = [];
-  for (const e of document.querySelectorAll('button, a')) {
+  // What covers the screen, if anything. Only this can be pressed
+  const cover = ['confirmationBox', 'sheet', 'newCityScreen', 'startScreen'].map((id) => document.getElementById(id))
+    .find((e) => e.getBoundingClientRect().width > 0) || document;
+  for (const e of cover.querySelectorAll('button, a, input, [role="button"], [role="slider"]')) {
     const r = e.getBoundingClientRect();
-    if (r.width === 0)
+    // What scrolls may be out of sight for now
+    const scroller = e.closest('[data-scrollable]');
+    if (r.width === 0 || e.id === 'startScreen')
       continue;
-    const name = e.id || e.dataset.tool;
+    const name = e.id || e.dataset.tool || e.getAttribute('aria-label') || e.textContent;
+    if (scroller !== null && scroller.scrollHeight > scroller.clientHeight) {
+      if (r.width < 44 || r.height < 44)
+        faults.push(`${name} is ${r.width}x${r.height}`);
+      const s = scroller.getBoundingClientRect();
+      if (r.left < s.left || r.right > s.right + 0.5)
+        faults.push(`${name} is cut off`);
+      continue;
+    }
     if (r.width < 44 || r.height < 44)
       faults.push(`${name} is ${r.width}x${r.height}`);
     if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5)
@@ -202,6 +216,14 @@ const checkLayout = (page) => page.evaluate(() => {
       faults.push(`"${e.textContent}" is too small`);
     if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
       faults.push(`"${e.textContent}" does not fit`);
+  }
+  // Lines made of several texts, and rows of buttons
+  for (const e of document.querySelectorAll('.budgetLabel, .summary, .choice, .row, .statistics > div, .problems')) {
+    const parts = [].map.call(e.children, (child) => child.getBoundingClientRect()).filter((r) => r.width > 0);
+    if (parts.length > 0 && Math.max(...parts.map((r) => r.right)) > e.getBoundingClientRect().right + 0.5)
+      faults.push(`"${e.textContent}" is cut off`);
+    if (e.matches('.summary') && parts.some((r, i) => i > 0 && r.left < parts[i - 1].right + 3))
+      faults.push('the summary is too tight');
   }
   const bar = ['funds', 'date', 'paused', 'demand', 'menuButton'].map((id) => document.getElementById(id))
     .filter((e) => e.getBoundingClientRect().width > 0);

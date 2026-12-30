@@ -291,6 +291,21 @@ async function checkHandling(browser, url) {
   check('pressing the outline builds', before.funds - after.funds === 100 && await label(page) === null);
   check('the tool stays', (await placement()).tool === 'residential');
 
+  // Expensive ones take the button
+  before = after;
+  await chooseTool(page, 'coal');
+  await lookAt(page, 20, 28);
+  await tapTile(s, 20, 28);
+  await settled(page);
+  await tapTile(s, 20, 28);
+  check('pressing the outline of a power plant does not build it', isSame(before, await state(page)) &&
+        await label(page) !== null && (await text(page, 'noticeText')).includes('「建てる」'));
+  const plant = await build(page);
+  checkBuilt('... but the button does', plant, 3000);
+  after = await state(page);
+  await chooseTool(page, 'residential');
+  await lookAt(page, 20, 20);
+
   // Moving the outline
   before = after;
   await tapTile(s, 24, 20);
@@ -318,6 +333,7 @@ async function checkHandling(browser, url) {
   check('... and the outline stays on the screen', (await screenPoint(page, p.start.x, p.start.y))[0] < 390);
 
   // Outside of the outline, the map moves
+  await settled(page);
   c = await camera(page);
   await pause(GUARD);
   await touch.gesture([[100, 420]], [[20, 460]], {rest: 150});
@@ -603,8 +619,7 @@ async function checkScreens(browser, url) {
       const things = mark === null ? labels : labels.concat(mark);
       for (const thing of things) {
         for (const bar of bars)
-          // The pause button floats over the map: a mark may be behind it
-          if (overlap(thing, bar) && !(thing === mark && bar.name === 'pauseButton'))
+          if (overlap(thing, bar))
             faults.push(`${bar.name} covers ${thing.name}`);
         if (thing.left < -1 || thing.top < -1 || thing.right > innerWidth + 1 || thing.bottom > innerHeight + 1)
           faults.push(`${thing.name} is off screen`);
