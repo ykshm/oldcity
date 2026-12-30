@@ -572,8 +572,8 @@ async function checkGrid(browser, url) {
     // Reading from the map itself would change how the browser keeps it
     const sample = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
     const read = () => {
-      sample.drawImage(canvas, left - 2, top, 5, 1, 0, 0, 5, 1);
-      return sample.getImageData(0, 0, 5, 1).data;
+      sample.drawImage(canvas, left - 4, top, 8, 1, 0, 0, 8, 1);
+      return sample.getImageData(0, 0, 8, 1).data;
     };
     view.render([]);
     const shown = read();
@@ -582,9 +582,9 @@ async function checkGrid(browser, url) {
     view.render([]);
     const plain = read();
     view.paintForeground = paint;
-    return [0, 1, 2, 3, 4].map((i) => Math.max(...[0, 1, 2].map((n) => Math.abs(shown[4 * i + n] - plain[4 * i + n]))));
+    return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => Math.max(...[0, 1, 2].map((n) => Math.abs(shown[4 * i + n] - plain[4 * i + n]))));
   }, [x, y]);
-  const isShown = (strength) => strength[1] > 25 || strength[2] > 25;
+  const isShown = (strength) => strength[3] > 25 || strength[4] > 25;
 
   await lookAt(page, 53, 70);
   check('grid: not while looking', !isShown(await strengthAt(55, 66)));
@@ -595,7 +595,8 @@ async function checkGrid(browser, url) {
   await lookAt(page, 53, 70);
   for (const [name, x, y] of [['bare land', 55, 66], ['a road', 55, 70], ['trees', 47, 66]]) {
     const strength = await strengthAt(x, y);
-    check(`grid: visible on ${name}, and sharp`, isShown(strength) && strength[4] === 0, strength.join());
+    check(`grid: visible on ${name}, and sharp`, Math.max(strength[3], strength[4]) > 60 &&
+          strength[0] === 0 && strength[7] === 0 && [1, 2, 5, 6].every((i) => strength[i] > 0), strength.join());
   }
   await lookAt(page, 59, 66);
   check('grid: visible on water', isShown(await strengthAt(62, 66)));

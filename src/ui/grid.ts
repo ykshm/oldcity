@@ -13,9 +13,11 @@ import { Frame } from './mapView';
  */
 
 const SMALLEST_TILE = 12; // px. Any smaller, and the lines would hide the map
+const FULL_STRENGTH_TILE = 24; // px. Below this the lines are close together, so they get fainter
+const FAINTEST = 0.4;
 // Next to each other, so that one of them shows on any tile
-const DARK = 'rgba(0, 0, 0, 0.3)';
-const LIGHT = 'rgba(255, 255, 255, 0.3)';
+const DARK = {colour: '0, 0, 0', opacity: 0.6};
+const LIGHT = {colour: '255, 255, 255', opacity: 0.5};
 
 // The places on the canvas of the edges in view, along one axis. Rounded as the map itself is, so the lines are sharp
 export function findEdges(tileSize: number, origin: number, canvasLength: number, mapLength: number): number[] {
@@ -28,9 +30,19 @@ export function findEdges(tileSize: number, origin: number, canvasLength: number
   return edges;
 }
 
+// How strong the lines are, from 0 to 1, given the size of a tile in pixels of the page
+export function getStrength(size: number): number {
+  if (size < SMALLEST_TILE) {
+    return 0;
+  }
+  const share = Math.min(1, (size - SMALLEST_TILE) / (FULL_STRENGTH_TILE - SMALLEST_TILE));
+  return FAINTEST + (1 - FAINTEST) * share;
+}
+
 export function paintGrid(context: CanvasRenderingContext2D, frame: Frame, mapWidth: number, mapHeight: number) {
   const {originX, originY, pixelRatio, tileSize} = frame;
-  if (tileSize < SMALLEST_TILE * pixelRatio) {
+  const strength = getStrength(tileSize / pixelRatio);
+  if (strength === 0) {
     return;
   }
 
@@ -42,12 +54,12 @@ export function paintGrid(context: CanvasRenderingContext2D, frame: Frame, mapWi
   const top = Math.max(0, -originY);
   const right = Math.min(width, Math.round(mapWidth * tileSize) - originX);
   const bottom = Math.min(height, Math.round(mapHeight * tileSize) - originY);
-  // Whole device pixels. Both together are about as wide as one of the page's
-  const thickness = Math.max(1, Math.round(pixelRatio / 2));
+  // Each about as wide as a pixel of the page, but always whole device pixels
+  const thickness = Math.max(1, Math.round(pixelRatio));
 
-  [{colour: DARK, offset: -thickness}, {colour: LIGHT, offset: 0}].forEach(({colour, offset}) => {
+  [{line: DARK, offset: -thickness}, {line: LIGHT, offset: 0}].forEach(({line, offset}) => {
     // One by one: with all of them in one path, it takes the browser much longer
-    context.fillStyle = colour;
+    context.fillStyle = `rgba(${line.colour}, ${line.opacity * strength})`;
     columns.forEach((x) => context.fillRect(x + offset, top, thickness, bottom - top));
     rows.forEach((y) => context.fillRect(left, y + offset, right - left, thickness));
   });

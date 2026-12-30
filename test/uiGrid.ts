@@ -5,7 +5,7 @@
  *
  */
 
-import { findEdges } from "../src/ui/grid";
+import { findEdges, getStrength } from "../src/ui/grid";
 
 describe("the grid", () => {
 
@@ -22,6 +22,14 @@ describe("the grid", () => {
 
     it("should use whole pixels, as the map does", () => {
         expect(findEdges(25.3, 10, 100, 120)).toEqual([15, 41, 66, 91]);
+    });
+
+    it("should get fainter with smaller tiles, and disappear below 12px", () => {
+        expect(getStrength(48)).toBe(1);
+        expect(getStrength(24)).toBe(1);
+        expect(getStrength(18)).toBeCloseTo(0.7);
+        expect(getStrength(12)).toBeCloseTo(0.4);
+        expect(getStrength(11.9)).toBe(0);
     });
 
 });
