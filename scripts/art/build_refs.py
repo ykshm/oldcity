@@ -14,13 +14,11 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from PIL import Image, ImageDraw, ImageFont
 
-from artlib import (COLOURS, GROUND, NEIGHBOURS, OF_LETTER, PALETTE, ROAD, SIZE, Tiles, enlarge, problems, run, save,
+from artlib import (BORDER, COLOURS, GROUND, NEIGHBOURS, OF_LETTER, PALETTE, ROAD, SIZE, Tiles, enlarge, problems, run, save,
                     to_text, town, with_border)
 
 STYLE_ONLY = [('stadium', 779, 4), ('nuclear-plant', 811, 4), ('coal-plant', 745, 4), ('port', 693, 4),
               ('airport', 709, 6)]
-# How wide the border of each of the three is
-BORDER = {'police-station': 2, 'fire-station': 2, 'hospital': 1}
 
 
 def both(im, folder, name):
@@ -28,12 +26,12 @@ def both(im, folder, name):
     save(enlarge(im, 8), os.path.join(folder, name + '-8x.png'))
 
 
-def without_border(im, width):
+def without_border(im):
     """The building as it would be delivered: lawn where the border was, paths up to the edge."""
     out = im.copy()
     for y in range(SIZE):
         for x in range(SIZE):
-            if min(x, y, SIZE - 1 - x, SIZE - 1 - y) < width and im.getpixel((x, y)) not in GROUND | ROAD:
+            if min(x, y, SIZE - 1 - x, SIZE - 1 - y) < BORDER and im.getpixel((x, y)) not in GROUND | ROAD:
                 out.putpixel((x, y), OF_LETTER['g'])
     return out
 
@@ -61,7 +59,7 @@ def main():
     for name, first in NEIGHBOURS:
         im = tiles.building(first, 3)
         both(im, folder, name)
-        plain = without_border(im, BORDER[name])
+        plain = without_border(im)
         found = problems(plain.convert('RGBA'))
         if found:
             print(f'{name}: {found}')

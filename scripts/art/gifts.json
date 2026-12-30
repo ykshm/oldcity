@@ -1,7 +1,7 @@
 {
   "tileSize": 16,
   "columns": 3,
-  "border": { "topRight": "#ff7f00", "leftBottom": "#000000" },
+  "border": { "width": 2, "topRight": "#ff7f00", "leftBottom": "#000000" },
   "gifts": [
     { "id": "mayor-house", "name": "市長公邸", "firstTile": 956 },
     { "id": "library", "name": "図書館", "firstTile": 965 },

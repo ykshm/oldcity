@@ -23,6 +23,7 @@ with open(os.path.join(HERE, 'gifts.json'), encoding='utf-8') as f:
 T = CONFIG['tileSize']
 COLUMNS = CONFIG['columns']
 SIZE = T * COLUMNS
+BORDER = CONFIG['border']['width']
 GIFTS = {g['id']: g for g in CONFIG['gifts']}
 
 # The letter of each colour in a text picture, its value, its use
@@ -148,49 +149,62 @@ def problems(im):
         i = px.index(p)
         found.append(f'{len(other)} colours are not among the 14 ({sum(other.values())} pixels; for example '
                      f'#{bytes(p).hex()} at x={i % SIZE}, y={i // SIZE})')
-    last = SIZE - 1
-    sides = {
-        'top': [(i, 0) for i in range(SIZE)],
-        'right': [(last, i) for i in range(SIZE)],
-        'bottom': [(i, last) for i in range(SIZE)],
-        'left': [(0, i) for i in range(SIZE)],
-    }
-    for side, places in sides.items():
-        colours = [px[y * SIZE + x] for x, y in places]
-        bad = [q for q, c in zip(places, colours) if c not in GROUND | ROAD]
+    for side in SIDES:
+        # For each pixel along the side: the colours from the edge inwards, as deep as the border
+        across = [[px[y * SIZE + x] for x, y in line] for line in side_lines(side)]
+        bad = [q for line, colours in zip(side_lines(side), across)
+               for q, c in zip(line, colours) if c not in GROUND | ROAD]
         if bad:
-            found.append(f'{side} edge: {len(bad)} pixels are neither lawn (g, G) nor path (m, d); '
-                         f'the first is x={bad[0][0]}, y={bad[0][1]}')
-        # The border is cut where a path reaches the edge, so paths must look like paths there
+            found.append(f'{side} edge: {len(bad)} pixels among the outer {BORDER} are neither lawn (g, G) nor '
+                         f'path (m, d); the first is x={bad[0][0]}, y={bad[0][1]}')
+        # The border is cut where a path crosses it, so paths must look like paths there
+        broken = [i for i, colours in enumerate(across)
+                  if BORDER <= i < SIZE - BORDER and len({c in ROAD for c in colours}) > 1]
+        if broken:
+            found.append(f'{side} edge: a path does not go straight through the outer {BORDER} pixels '
+                         f'(at {"x" if side in ("top", "bottom") else "y"}={broken[0]})')
         runs, start = [], None
-        for i, c in enumerate(colours + [None]):
-            if c in ROAD and start is None:
+        for i, colours in enumerate(across + [[None]]):
+            on_path = any(c in ROAD for c in colours)
+            if on_path and start is None:
                 start = i
-            elif c not in ROAD and start is not None:
+            elif not on_path and start is not None:
                 runs.append((start, i))
                 start = None
         for a, b in runs:
-            if a == 0 or b == SIZE:
+            if a < BORDER or b > SIZE - BORDER:
                 found.append(f'{side} edge: a path touches the corner')
             elif not 3 <= b - a <= 8:
-                found.append(f'{side} edge: a path is {b - a} pixels wide (from {places[a]}), not 3 to 8')
+                found.append(f'{side} edge: a path is {b - a} pixels wide (from {side_lines(side)[a][0]}), not 3 to 8')
         if len(runs) > 2:
             found.append(f'{side} edge: {len(runs)} paths reach it, more than 2')
     return found
 
 
+SIDES = ('top', 'right', 'left', 'bottom')
+
+
+def side_lines(side):
+    """For each pixel along a side, the places from the edge inwards, as deep as the border."""
+    last = SIZE - 1
+    at = {'top': lambda i, k: (i, k), 'right': lambda i, k: (last - k, i),
+          'left': lambda i, k: (k, i), 'bottom': lambda i, k: (i, last - k)}[side]
+    return [[at(i, k) for k in range(BORDER)] for i in range(SIZE)]
+
+
 def with_border(im):
-    """Draws the border on the outer pixels, except where a path leaves the lot."""
+    """Draws the border on the outer pixels. A path that crosses all of it cuts it, as at the police station."""
     im = im.convert('RGB')
     out = im.copy()
-    top_right, left_bottom = rgb(CONFIG['border']['topRight']), rgb(CONFIG['border']['leftBottom'])
-    last = SIZE - 1
-    for i in range(SIZE):
-        # The left and bottom come last and own their corners, as in the existing buildings
-        for place, colour in (((i, 0), top_right), ((last, i), top_right),
-                              ((0, i), left_bottom), ((i, last), left_bottom)):
-            if im.getpixel(place) not in ROAD:
-                out.putpixel(place, colour)
+    # The left and the bottom come last and own their corners, as in the existing buildings
+    for side in SIDES:
+        colour = rgb(CONFIG['border']['topRight' if side in ('top', 'right') else 'leftBottom'])
+        for i, line in enumerate(side_lines(side)):
+            if all(im.getpixel(q) in ROAD for q in line) and BORDER <= i < SIZE - BORDER:
+                continue
+            for k, q in enumerate(line):
+                if k <= i < SIZE - k:  # The lines meet at the corners along a diagonal
+                    out.putpixel(q, colour)
     return out
 
 

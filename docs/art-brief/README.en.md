@@ -63,12 +63,12 @@ In `-8x.png` files, one pixel became a square of 8×8. All of them were cut out 
 - The ground is lawn. Fill it with `g` and scatter single pixels of `G` thinly (2 to 4 per 100 pixels of lawn), not at regular distances. A few dots of `t` are fine.
 - Paths and forecourts are `m`. Roads for vehicles are `d` or `m`.
 
-### The outermost pixels
+### The outer 2 pixels
 
-- **Do not draw a border.** Our script draws it on the outermost pixels (top and right `#ff7f00`, left and bottom black). The police station and the fire station in the reference pictures have a border 2 pixels wide; do not copy that either.
-- The outermost pixels are lawn (`g` or `G`). Only where a path leaves the lot, they are the colour of the path (`m` or `d`). There the border is cut, so that the path seems to continue outside.
-- A path that reaches the edge is 3 to 8 pixels wide, at most 2 for each side, and never touches a corner.
-- Do not put walls or roofs on the outermost pixels. At the top and right, at least 1 more pixel of lawn next to the border makes the building easier to see.
+- **Do not draw a border.** Our script draws it on the outer 2 pixels (top and right `#ff7f00`, left and bottom black). It is as wide as that of the existing police station and fire station. Do not copy the borders of the reference pictures either.
+- The outer 2 pixels on all four sides are lawn (`g` or `G`). Only where a path leaves the lot, they are the colour of the path (`m` or `d`). There the border is cut, as at the drive of the existing police station, so that the path seems to continue outside.
+- A path that reaches the edge goes straight through the outer 2 pixels (both have the colour of the path at the same place). It is 3 to 8 pixels wide, at most 2 for each side, and never touches a corner (2×2 pixels). A path that does not continue outside stops before the outer 2 pixels.
+- Do not put anything of the picture on the outer 2 pixels; the border would cover it. The area for the picture is the inner 44×44 pixels (positions 2 to 45). At the top and right, at least 1 more pixel of lawn next to the border makes the building easier to see.
 
 ### Letters
 
@@ -149,7 +149,7 @@ Positions are pixels counted from the left and from the top (0 to 47), and all s
 
 - Layout: one thin, tall tower of stone in the middle of the lot. It becomes narrower to the top and ends in a point. About 32 pixels high and 8 wide at the base.
 - Tower: the left face `w`, the right face `l` or `m`. A dot of `y` at the top. A square base with 2 or 3 steps.
-- Shadow: one long shadow from the base to the lower right: `G` on lawn, `d` on the paving. Where it reaches the outermost pixels, it is `G`.
+- Shadow: one long shadow from the base to the lower right: `G` on lawn, `d` on the paving. Where it reaches the outer 2 pixels, it is `G`.
 - Square: round or octagonal paving in `m` around the tower (about 30 pixels across). Paths in four directions. Trees in the four corners.
 - What sets it apart: no building, only one tower and its long shadow. No statue of a person or an animal.
 
@@ -249,7 +249,7 @@ This repository is published under the GPLv3 with additional terms ([LICENSE](..
 ## 10. Before delivering
 
 - [ ] 48×48 pixels, only the 14 colours, no transparency.
-- [ ] No border was drawn. The outermost pixels are lawn or path.
+- [ ] No border was drawn. The outer 2 pixels are lawn or path.
 - [ ] The light comes from the upper left; the shadow falls to the right and below in one colour.
 - [ ] The building is not outlined in black.
 - [ ] Next to the police station, the fire station and the hospital, the scale, detail and colours match (the previews were opened and looked at).
