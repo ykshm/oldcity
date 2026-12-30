@@ -98,6 +98,8 @@ let celebrations = 0;
 
 // Lets time pass until the given year, answering whatever comes up
 async function playUntil({page}, year) {
+  // The budget of a new year comes up shortly after the year begins
+  let looks = 0;
   for (;;) {
     const now = await status(page);
     if (history.length === 0 || history[history.length - 1].year !== now.year)
@@ -111,7 +113,7 @@ async function playUntil({page}, year) {
       else
         celebrations++;
       await pause(GUARD);
-    } else if (now.year >= year) {
+    } else if (now.year >= year && ++looks === 5) {
       return;
     }
     await pause(200);
