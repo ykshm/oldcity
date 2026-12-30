@@ -1,0 +1,164 @@
+/* Old City, a modified version of micropolisJS.
+ *
+ * This code is released under the GNU GPL v3, with some additional terms.
+ * Please see the files LICENSE and COPYING for details.
+ *
+ */
+
+import { Cell, Construction, findPath, isLineTool, Place, Plan, ToolName } from './construction';
+
+/*
+ * What the player has marked on the map but not built yet, from choosing a tool to building.
+ *
+ * Buildings have one place. Roads etc. run from a start to an end; until the end is chosen, they are one tile long.
+ */
+
+// A second press this soon after the outline appeared or moved is an accidental double tap. It must not build
+const GUARD_TIME = 300; // ms
+
+export type PressResult = 'marked' | 'build' | 'ignored';
+
+export interface Built {
+  tool: ToolName;
+  cost: number;
+  cells: Cell[];
+}
+
+export class Placement {
+  tool: ToolName | null = null;
+  start: Place | null = null;
+  end: Place | null = null;
+  plan: Plan | null = null;
+
+  private isHorizontalFirst = true;
+  private changedAt = -Infinity;
+
+  constructor(private construction: Construction) {}
+
+  get isLine(): boolean {
+    return this.tool !== null && isLineTool(this.tool);
+  }
+
+  get hasCorner(): boolean {
+    const {start, end} = this;
+    return start !== null && end !== null && start.x !== end.x && start.y !== end.y;
+  }
+
+  selectTool(tool: ToolName | null) {
+    this.cancel();
+    this.tool = tool;
+  }
+
+  cancel() {
+    this.start = this.end = this.plan = null;
+  }
+
+  // The player pressed a place on the map. A building's outline can be pressed to build it, if the caller finds that it
+  // is large enough on the screen to be hit reliably
+  press(place: Place, now: number, canBuild: boolean): PressResult {
+    if (this.tool === null) {
+      return 'ignored';
+    }
+
+    if (!this.isLine) {
+      if (canBuild && this.covers(place)) {
+        return this.isGuarded(now) || !this.isBuildable ? 'ignored' : 'build';
+      }
+      this.moveBuilding(place, now);
+    } else if (this.start === null) {
+      this.start = place;
+      this.update(now);
+    } else {
+      this.setEnd(place, now);
+    }
+
+    return 'marked';
+  }
+
+  moveBuilding(place: Place, now: number) {
+    const start = this.construction.clampPlace(this.tool as ToolName, place);
+    if (this.start === null || start.x !== this.start.x || start.y !== this.start.y) {
+      this.start = start;
+      this.update(now);
+    }
+  }
+
+  setEnd(place: Place, now: number) {
+    const start = this.start as Place;
+    const old = this.end;
+    if (old !== null && old.x === place.x && old.y === place.y) {
+      return;
+    }
+
+    // Once there is a direction, stick to it: a line shouldn't flip while its end is being adjusted
+    if (old === null) {
+      this.isHorizontalFirst = Math.abs(place.x - start.x) >= Math.abs(place.y - start.y);
+    } else if (!this.hasCorner) {
+      this.isHorizontalFirst = old.y === start.y;
+    }
+
+    this.end = place.x === start.x && place.y === start.y ? null : place;
+    this.update(now);
+  }
+
+  turnCorner(now: number) {
+    this.isHorizontalFirst = !this.isHorizontalFirst;
+    this.update(now);
+  }
+
+  // Works out the plan again, as the city lives on while the player ponders. Returns true if it changed
+  refresh(): boolean {
+    const old = this.plan;
+    if (old === null) {
+      return false;
+    }
+    this.plan = this.makePlan();
+    return !isSamePlan(old, this.plan);
+  }
+
+  get isBuildable(): boolean {
+    return this.plan !== null && this.plan.verdict === 'ok';
+  }
+
+  isGuarded(now: number): boolean {
+    return now - this.changedAt < GUARD_TIME;
+  }
+
+  // Builds, but only what the player has been shown: returns null if that no longer holds, with the plan brought up to
+  // date
+  build(): Built | null {
+    if (!this.isBuildable || this.refresh()) {
+      return null;
+    }
+
+    const tool = this.tool as ToolName;
+    const cells = (this.plan as Plan).cells;
+    const cost = this.construction.build(tool, this.getPlaces());
+    this.cancel();
+    return {tool, cost, cells};
+  }
+
+  covers(place: Place): boolean {
+    return this.plan !== null && this.plan.cells.some((cell) => cell.x === place.x && cell.y === place.y);
+  }
+
+  private update(now: number) {
+    this.changedAt = now;
+    this.plan = this.makePlan();
+  }
+
+  private makePlan(): Plan {
+    return this.construction.preview(this.tool as ToolName, this.getPlaces());
+  }
+
+  private getPlaces(): Place[] {
+    const start = this.start as Place;
+    return this.end === null ? [start] : findPath(start, this.end, this.isHorizontalFirst);
+  }
+}
+
+
+function isSamePlan(a: Plan, b: Plan): boolean {
+  return a.verdict === b.verdict && a.cost === b.cost && a.cells.length === b.cells.length &&
+         a.cells.every((cell, i) => cell.state === b.cells[i].state && cell.x === b.cells[i].x && cell.y === b.cells[i].y);
+}

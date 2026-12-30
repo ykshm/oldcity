@@ -5,16 +5,13 @@
  *
  */
 
-import { COALBASE, POLICESTBASE, RESBASE, ROADS } from './tileIcons';
 import { City } from './city';
 import { byId, setText, setVisible } from './dom';
-import { TILE_PIXELS } from './camera';
-import { drawTile } from './mapView';
+import { Notice, NoticeKind } from './notices';
 import { strings } from './strings';
 
 /*
- * The parts that lie over the map: the bar with the figures at the top, the tools at the bottom, the pause button, and
- * the line in which short notices appear.
+ * The bar with the figures at the top, the line below it in which announcements appear, and the pause button.
  */
 
 // The largest demand the simulation reports (see valves.js)
@@ -30,17 +27,19 @@ export class Hud {
   private demand = byId('demand');
   private demandBars = Array.prototype.slice.call(document.querySelectorAll('#demand .bar')) as HTMLElement[];
   private pauseButton = byId('pauseButton');
-  private notice = byId('notice');
+  private notice = byId<HTMLButtonElement>('notice');
+  private noticeText = byId('noticeText');
   private noticeTimer = 0;
+  // An answer to something the player did. For a moment, it hides the simulation's announcement
+  private answer: string | null = null;
+  private announcement: Notice | null = null;
 
-  constructor(private city: City, tileImage: HTMLImageElement, onPause: () => void) {
+  constructor(private city: City, onPause: () => void, onNoticePressed: () => void) {
     this.pauseButton.addEventListener('click', onPause);
     byId('menuButton').addEventListener('click', () => this.showNotice(strings.menuNotReady));
 
-    paintIcon('transport', tileImage, ROADS, 1);
-    paintIcon('zones', tileImage, RESBASE, 3);
-    paintIcon('power', tileImage, COALBASE, 4);
-    paintIcon('facilities', tileImage, POLICESTBASE, 3);
+    setText(byId('noticeAction'), strings.showPlace);
+    this.notice.addEventListener('click', onNoticePressed);
 
     this.update();
   }
@@ -62,11 +61,39 @@ export class Hud {
     this.updateDemand();
   }
 
+  // Answers something the player did
   showNotice(text: string) {
     window.clearTimeout(this.noticeTimer);
-    this.notice.textContent = text;
-    this.notice.classList.add('isShown');
-    this.noticeTimer = window.setTimeout(() => this.notice.classList.remove('isShown'), NOTICE_TIME);
+    this.answer = text;
+    this.noticeTimer = window.setTimeout(() => {
+      this.answer = null;
+      this.updateNotice();
+    }, NOTICE_TIME);
+    this.updateNotice();
+  }
+
+  // Shows what the simulation has to say. Null if nothing
+  showAnnouncement(notice: Notice | null) {
+    this.announcement = notice;
+    this.updateNotice();
+  }
+
+  private updateNotice() {
+    const {announcement, answer, notice} = this;
+    const isShown = answer !== null || announcement !== null;
+    notice.classList.toggle('isShown', isShown);
+    if (!isShown) {
+      // The text stays while it fades
+      notice.disabled = true;
+      return;
+    }
+
+    const kind: NoticeKind = answer === null && announcement !== null ? announcement.kind : 'neutral';
+    const hasPlace = answer === null && announcement !== null && announcement.place !== null;
+    setText(this.noticeText, answer !== null ? answer : strings.announcements[(announcement as Notice).subject]);
+    ['good', 'neutral', 'bad', 'disaster'].forEach((name) => notice.classList.toggle(name, name === kind));
+    notice.classList.toggle('hasPlace', hasPlace);
+    notice.disabled = !hasPlace;
   }
 
   private updateDemand() {
@@ -86,13 +113,3 @@ export class Hud {
   }
 }
 
-
-function paintIcon(tool: string, tileImage: HTMLImageElement, firstTile: number, size: number) {
-  const canvas = document.querySelector(`#toolbar [data-tool="${tool}"] canvas`) as HTMLCanvasElement;
-  canvas.width = canvas.height = size * TILE_PIXELS;
-  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
-
-  for (let i = 0; i < size * size; i++) {
-    drawTile(context, tileImage, firstTile + i, i % size * TILE_PIXELS, Math.floor(i / size) * TILE_PIXELS);
-  }
-}

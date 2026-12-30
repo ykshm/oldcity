@@ -8,12 +8,15 @@
 :root {
   --top-bar: 48px;
   --bottom-bar: 64px;
+  --tool-row: 56px;
+  --action-bar: 58px;
   --panel: rgba(22, 24, 30, 0.88);
   --background: #161b22;
   --text: #ffffff;
   --text-dim: #c9ced6;
   --button: #38424f;
   --primary: #2f7bf6;
+  --blocked: #b91c1c;
   --danger: #c93a3a;
   --residential: #3ecf5b;
   --commercial: #5b9dff;
@@ -121,6 +124,86 @@ svg {
   pointer-events: none;
 }
 
+/* What is currently in between the bottom bar and the map */
+#gameScreen {
+  --row: 0px;
+  --actions: 0px;
+}
+
+#gameScreen.hasRow { --row: var(--tool-row); }
+#gameScreen.hasActions { --actions: var(--action-bar); }
+
+#buildArea {
+  position: absolute;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--row) + var(--action-bar));
+  pointer-events: none;
+}
+
+
+/* What belongs to places on the map. The script moves them */
+
+#planLabel, #inspection {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+#planLabel {
+  max-width: 300px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #1f5fe0;
+  box-shadow: 0 0 0 1.5px #ffffff, 0 2px 6px rgba(0, 0, 0, 0.4);
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#planLabel.blocked {
+  background: var(--blocked);
+}
+
+#planLabel.nothing {
+  background: #38424f;
+}
+
+#planNote {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: pre;
+}
+
+#inspection {
+  width: 224px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(22, 24, 30, 0.94);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  line-height: 19px;
+  pointer-events: none;
+}
+
+#inspection strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+
+#inspection dl > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+#inspection dt {
+  color: var(--text-dim);
+}
+
 
 /* The bar at the top */
 
@@ -220,12 +303,20 @@ svg {
 
 #notice {
   position: absolute;
-  top: calc(var(--top-bar) + var(--safe-top) + 8px);
+  top: calc(var(--top-bar) + var(--safe-top) + 4px);
   left: calc(8px + var(--safe-left));
   right: calc(8px + var(--safe-right));
-  padding: 7px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
   border-radius: 8px;
   background: var(--panel);
+  color: inherit;
+  font-size: 15px;
+  line-height: 18px;
+  text-align: left;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -237,13 +328,39 @@ svg {
   visibility: visible;
 }
 
+#notice.isShown.hasPlace {
+  pointer-events: auto;
+}
+
+#notice.good { background: rgba(20, 92, 45, 0.94); }
+#notice.bad { background: rgba(122, 74, 0, 0.95); }
+#notice.disaster { background: rgba(178, 24, 24, 0.96); font-weight: 700; }
+
+#noticeText {
+  flex: 1 1 auto;
+}
+
+#noticeAction {
+  display: none;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+#notice.hasPlace #noticeAction {
+  display: block;
+}
+
 
 /* Pausing */
 
 #pauseButton {
   position: absolute;
   right: calc(8px + var(--safe-right));
-  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 8px);
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--row) + var(--actions) + 8px);
   width: 48px;
   height: 48px;
   border-radius: 12px;
@@ -288,8 +405,7 @@ svg {
   background: var(--panel);
 }
 
-#toolbar button {
-  flex: 1 1 0;
+#toolbar button, #toolRow button {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -300,6 +416,10 @@ svg {
   line-height: 18px;
 }
 
+#toolbar button {
+  flex: 1 1 0;
+}
+
 #toolbar .icon {
   width: 32px;
   height: 32px;
@@ -307,22 +427,122 @@ svg {
   image-rendering: pixelated;
 }
 
-#toolbar button[aria-pressed="true"] {
+#toolbar button[aria-pressed="true"], #toolRow button[aria-pressed="true"] {
   background: #ffffff;
   color: #14181e;
 }
 
-#toolbar button:disabled {
-  color: #8d949e;
+#toolRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom));
+  display: flex;
+  gap: 2px;
+  height: var(--tool-row);
+  padding: 3px calc(4px + var(--safe-right)) 3px calc(4px + var(--safe-left));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--panel);
+}
+
+/* Shares the space according to the length of the names */
+#toolRow button {
+  flex: 1 1 auto;
+  flex-direction: row;
+  gap: 5px;
+  height: 49px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+#toolRow .icon {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+}
+
+/* Those of one tile are enlarged, the others reduced */
+#toolRow .road, #toolRow .rail, #toolRow .wire, #toolRow .park {
+  image-rendering: pixelated;
+}
+
+#toolRow .residential { box-shadow: 0 0 0 2px var(--residential); }
+#toolRow .commercial { box-shadow: 0 0 0 2px var(--commercial); }
+#toolRow .industrial { box-shadow: 0 0 0 2px var(--industrial); }
+
+.icon.residential, .icon.commercial, .icon.industrial {
+  background: none;
+}
+
+.texts span {
+  display: block;
+  text-align: left;
+}
+
+.price {
+  font-variant-numeric: tabular-nums;
+}
+
+.tooExpensive .price {
+  color: #ff8f8f;
+  font-weight: 700;
+}
+
+.tooExpensive[aria-pressed="true"] .price {
+  color: var(--blocked);
+}
+
+.tooExpensive .icon {
+  opacity: 0.45;
+}
+
+#actionBar {
+  position: absolute;
+  left: calc(8px + var(--safe-left));
+  right: calc(8px + var(--safe-right));
+  bottom: calc(var(--bottom-bar) + var(--safe-bottom) + var(--row) + 8px);
+  display: flex;
+  gap: 8px;
+  height: 50px;
+}
+
+#actionBar button {
+  flex: 0 0 88px;
+  border-radius: 12px;
+  background: rgba(22, 24, 30, 0.94);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 4px rgba(0, 0, 0, 0.5);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#actionBar #turnButton {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+#turnButton svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 0 auto;
+}
+
+#actionBar #buildButton {
+  flex: 1 1 auto;
+  background: var(--primary);
+  font-size: 18px;
+}
+
+#actionBar #buildButton:disabled {
+  background: #4a525e;
+  color: #b4bac3;
   cursor: default;
 }
 
-#toolbar button:disabled .icon {
-  opacity: 0.35;
-  filter: grayscale(1);
-}
-
-#pauseButton:active, #menuButton:active, .wide:active {
+#pauseButton:active, #menuButton:active, .wide:active, #actionBar button:enabled:active {
   filter: brightness(1.35);
 }
 
@@ -443,7 +663,49 @@ svg {
 @media (orientation: landscape) and (max-height: 500px) {
   :root {
     --bottom-bar: 48px;
+    --tool-row: 50px;
+    --action-bar: 0px;
   }
+
+  /* The buttons for building go beside the row of tools instead of above it */
+  #toolRow {
+    right: calc(284px + var(--safe-right));
+    padding: 2px 4px 2px calc(4px + var(--safe-left));
+    border-radius: 0 10px 0 0;
+  }
+
+  #toolRow button {
+    height: 45px;
+  }
+
+  #actionBar {
+    left: auto;
+    right: calc(6px + var(--safe-right));
+    bottom: calc(var(--bottom-bar) + var(--safe-bottom) + 3px);
+    width: 272px;
+    gap: 6px;
+    height: 44px;
+  }
+
+  #actionBar button {
+    flex-basis: 66px;
+  }
+
+  #actionBar #turnButton {
+    flex-basis: 62px;
+  }
+
+  #turnButton svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  #actionBar #buildButton {
+    font-size: 16px;
+  }
+
+  /* The bulldozer has no row, but the buttons take the same space */
+  #gameScreen.hasTool { --row: var(--tool-row); }
 
   #toolbar {
     padding-top: 2px;

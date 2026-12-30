@@ -11,7 +11,10 @@ import { MapGenerator } from '../mapGenerator';
 import * as Messages from '../messages';
 import { Simulation as UntypedSimulation } from '../simulation';
 import { Storage as UntypedStorage } from '../storage';
+import { Construction } from './construction';
+import { inspect, Inspection } from './inspection';
 import { Sprite } from './mapView';
+import { Announcement } from './notices';
 
 /*
  * The city being played: the simulation, the passing of time, and saving and loading.
@@ -43,6 +46,8 @@ export interface ScreenState {
   tileSize: number;
   speed: number;
   population: number;
+  // How many of MILESTONES the city has passed. Absent in cities saved by earlier versions
+  milestones?: number;
 }
 
 export interface SavedCity {
@@ -65,14 +70,26 @@ STEP_INTERVALS[Simulation.SPEED_FAST] = 10;
 const SPRITE_STEP = 1000 / 60;
 const MAX_SPRITE_STEPS = 4;
 
+// Announced when the population first reaches these figures
+const MILESTONES: Array<[string, number]> = [
+  [Messages.REACHED_TOWN, 2000],
+  [Messages.REACHED_CITY, 10000],
+  [Messages.REACHED_CAPITAL, 50000],
+  [Messages.REACHED_METROPOLIS, 100000],
+  [Messages.REACHED_MEGALOPOLIS, 500000],
+];
+
 export class City {
   readonly map: any;
   readonly simulation: any;
+  readonly construction: Construction;
 
   // Called when any of the figures below may have changed
   onFiguresChanged: () => void = () => undefined;
   // Called after each step of the simulation
   onStep: () => void = () => undefined;
+  // Called when the simulation has news for the player
+  onAnnouncement: (announcement: Announcement) => void = () => undefined;
 
   demand: Demand;
 
@@ -88,6 +105,7 @@ export class City {
   private populationHint: number;
   private loadedMonth = -1;
   private census = CensusState.Reliable;
+  private milestones = 0;
 
   constructor(map: any, level: number, readonly name: string, saved: SavedCity | null) {
     this.map = map;
@@ -107,8 +125,11 @@ export class City {
       this.populationHint = saved.population;
       this.loadedMonth = saved.date.month;
       this.census = CensusState.Loaded;
+      this.milestones = saved.screen && saved.screen.milestones !== undefined ? saved.screen.milestones :
+        MILESTONES.filter(([, population]) => saved.population >= population).length;
     }
 
+    this.construction = new Construction(map, this.simulation.budget);
     this.listen();
   }
 
@@ -138,6 +159,11 @@ export class City {
 
   get isPaused(): boolean {
     return this.simulation.isPaused();
+  }
+
+  // What the player gets to know about a place on the map
+  inspect(x: number, y: number): Inspection {
+    return inspect(this.map, x, y, this.simulation.blockMaps);
   }
 
   setPaused(paused: boolean) {
@@ -178,7 +204,8 @@ export class City {
     this.simulation.save(data);
 
     const state: ScreenState = {centreX: screen.centreX, centreY: screen.centreY, tileSize: screen.tileSize,
-                                speed: this.speed, population: this.population};
+                                speed: this.speed, population: this.population,
+                                milestones: this.milestones};
     data.screen = state;
     Storage.saveGame(data);
   }
@@ -204,6 +231,25 @@ export class City {
     simulation.addEventListener(Messages.BUDGET_NEEDED, () => {
       this.budgetNeeded = true;
     });
+
+    simulation.addEventListener(Messages.FRONT_END_MESSAGE, (announcement: Announcement) => {
+      if (this.isNews(announcement.subject)) {
+        this.onAnnouncement(announcement);
+      }
+    });
+  }
+
+  // The simulation congratulates us again after loading, and whenever the city has shrunk and grown back. Once is enough
+  private isNews(subject: string): boolean {
+    const index = MILESTONES.map(([message]) => message).indexOf(subject);
+    if (index === -1) {
+      return true;
+    }
+    if (index < this.milestones) {
+      return false;
+    }
+    this.milestones = index + 1;
+    return true;
   }
 
   // The simulation publishes a fresh count shortly after the month changes

@@ -5,13 +5,44 @@
  *
  */
 
-import { POLICESTATION, POWERPLANT, ROADS, RZB } from '../tileValues';
+import { AIRPORTBASE, COALBASE, CZB, FIRESTBASE, FOUNTAIN, FULLSTADIUM, IZB, LHPOWER, LHRAIL, NUCLEARBASE,
+         POLICESTBASE, PORTBASE, ROADS, RZB } from '../tileValues';
+import { TILE_PIXELS } from './camera';
+import { ToolName } from './construction';
+import { drawTile } from './mapView';
 
 /*
- * The first (top left) tiles of the buildings that serve as icons. tileValues.ts names their centre tiles.
+ * Pictures of the tools, cut from the tile image.
  */
 
-export { ROADS };
-export const RESBASE = RZB - 4 + 8 * 9; // A residential zone with some buildings
-export const COALBASE = POWERPLANT - 5;
-export const POLICESTBASE = POLICESTATION - 4;
+interface Icon {
+  tile: number; // The top left one
+  size: number; // In tiles
+}
+
+const ICONS: {[tool: string]: Icon} = {
+  airport: {tile: AIRPORTBASE, size: 6},
+  coal: {tile: COALBASE, size: 4},
+  commercial: {tile: CZB - 4 + 9 * 11, size: 3}, // For the zones, one with buildings
+  fire: {tile: FIRESTBASE, size: 3},
+  industrial: {tile: IZB - 4 + 9 * 2, size: 3},
+  nuclear: {tile: NUCLEARBASE, size: 4},
+  park: {tile: FOUNTAIN, size: 1},
+  police: {tile: POLICESTBASE, size: 3},
+  port: {tile: PORTBASE, size: 4},
+  rail: {tile: LHRAIL, size: 1},
+  residential: {tile: RZB - 4 + 9 * 8, size: 3},
+  road: {tile: ROADS, size: 1},
+  stadium: {tile: FULLSTADIUM - 5, size: 4},
+  wire: {tile: LHPOWER, size: 1},
+};
+
+export function paintIcon(canvas: HTMLCanvasElement, tileImage: HTMLImageElement, tool: ToolName) {
+  const {tile, size} = ICONS[tool];
+  canvas.width = canvas.height = size * TILE_PIXELS;
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+
+  for (let i = 0; i < size * size; i++) {
+    drawTile(context, tileImage, tile + i, i % size * TILE_PIXELS, Math.floor(i / size) * TILE_PIXELS);
+  }
+}

@@ -29,6 +29,13 @@ export interface Viewport {
   bottom: number;
 }
 
+export interface Area {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface Range {
   min: number;
   max: number;
@@ -55,6 +62,10 @@ export class Camera {
   tileSize = INITIAL_TILE_SIZE;
   viewport: Viewport = {width: 1, height: 1, left: 0, top: 0, right: 1, bottom: 1};
 
+  // How much more is hidden at the bottom while there are things to build with. This doesn't count as a change of the
+  // viewport, or the map would jump whenever they appear
+  bottomInset = 0;
+
   constructor(readonly mapWidth: number, readonly mapHeight: number) {}
 
   // The size at which the whole map fits between the bars
@@ -75,7 +86,7 @@ export class Camera {
 
   rangeY(tileSize: number = this.tileSize): Range {
     const v = this.viewport;
-    return this.range(this.mapHeight * tileSize, v.top, v.bottom, MARGIN, MARGIN_BOTTOM);
+    return this.range(this.mapHeight * tileSize, v.top, v.bottom - this.bottomInset, MARGIN, MARGIN_BOTTOM);
   }
 
   clampPosition() {
@@ -105,6 +116,46 @@ export class Camera {
     this.x = mapX * this.tileSize - (v.left + v.right) / 2;
     this.y = mapY * this.tileSize - (v.top + v.bottom) / 2;
     this.clampPosition();
+  }
+
+  // The part of the screen where nothing hides the map
+  getClearArea(): Area {
+    const {left, top, right, bottom} = this.viewport;
+    return {left, top, right, bottom: bottom - this.bottomInset};
+  }
+
+  // Where on the screen a rectangle of the map is
+  mapToScreen(area: Area): Area {
+    const {tileSize, x, y} = this;
+    return {left: area.left * tileSize - x, top: area.top * tileSize - y,
+            right: area.right * tileSize - x, bottom: area.bottom * tileSize - y};
+  }
+
+  // The position with the given place in the middle of the clear area
+  getPositionCentring(mapX: number, mapY: number, tileSize: number = this.tileSize): Point {
+    const {left, top, right, bottom} = this.getClearArea();
+    const rx = this.rangeX(tileSize);
+    const ry = this.rangeY(tileSize);
+    return {x: clamp(mapX * tileSize - (left + right) / 2, rx.min, rx.max),
+            y: clamp(mapY * tileSize - (top + bottom) / 2, ry.min, ry.max)};
+  }
+
+  // Returns the position that brings a rectangle of the map into the clear, moving the map no more than necessary
+  getPositionShowing(area: Area, margin: number): Point {
+    const clear = this.getClearArea();
+    const screen = this.mapToScreen(area);
+    const shift = (start: number, end: number, clearStart: number, clearEnd: number) => {
+      if (end - start > clearEnd - clearStart) {
+        return (start + end - clearStart - clearEnd) / 2;
+      }
+      return Math.min(start - clearStart, 0) + Math.max(end - clearEnd, 0);
+    };
+    const rx = this.rangeX();
+    const ry = this.rangeY();
+    return {
+      x: clamp(this.x + shift(screen.left, screen.right, clear.left + margin, clear.right - margin), rx.min, rx.max),
+      y: clamp(this.y + shift(screen.top, screen.bottom, clear.top + margin, clear.bottom - margin), ry.min, ry.max),
+    };
   }
 
   screenToMap(screenX: number, screenY: number): Point {

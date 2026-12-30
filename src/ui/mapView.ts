@@ -48,8 +48,18 @@ function getPixelRatio(): number {
   return Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
 }
 
+// What it takes to paint something at a place on the map. All in device pixels
+export interface Frame {
+  tileSize: number;
+  originX: number;
+  originY: number;
+  pixelRatio: number;
+}
+
 export class MapView {
   readonly animator: TileAnimator;
+  // Paints on top of the map
+  paintForeground: (context: CanvasRenderingContext2D, frame: Frame) => void = () => undefined;
 
   private context: CanvasRenderingContext2D;
   private pixelRatio = 1;
@@ -130,6 +140,8 @@ export class MapView {
     for (const sprite of sprites) {
       this.paintSprite(sprite, scale, originX, originY);
     }
+
+    this.paintForeground(context, {originX, originY, pixelRatio: this.pixelRatio, tileSize});
   }
 
   private updateBlocks(left: number, top: number, right: number, bottom: number) {
