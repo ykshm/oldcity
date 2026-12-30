@@ -16,10 +16,12 @@ import { TileUtils } from '../tileUtils';
  *
  * The rules are those of AnimationManager.getTiles, and the sequences are read from there. The difference is that the
  * last frame is remembered per place on the map rather than per place on the screen, so moving the map doesn't disturb
- * the animations, and that looking up a tile doesn't create garbage.
+ * the animations, that looking up a tile doesn't create garbage, and that the frames change less often.
  */
 
-const ANIMATION_PERIOD = 50; // ms
+// ms. Time is only looked at when the screen is refreshed, so this lasts six times 1/60s, or 100ms. A period of exactly
+// 100ms would last six times or seven, depending on rounding
+export const ANIMATION_PERIOD = 95;
 const BLINK_PERIOD = 500;
 
 const NEVER_SHOWN = -1;

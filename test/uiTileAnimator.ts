@@ -5,7 +5,7 @@
  *
  */
 
-import { TileAnimator } from "../src/ui/tileAnimator";
+import { ANIMATION_PERIOD, TileAnimator } from "../src/ui/tileAnimator";
 const { AnimationManager } = require("../src/animationManager.js");
 const { GameMap } = require("../src/gameMap.js");
 
@@ -33,7 +33,7 @@ describe("tile animation on the new screen", () => {
 
     it("should show the same frames as the original", () => {
         const map = makeMap();
-        const original = new AnimationManager(map);
+        const original = new AnimationManager(map, ANIMATION_PERIOD);
         const animator = new TileAnimator(map);
 
         for (let i = 0; i < 300; i++) {
@@ -52,13 +52,33 @@ describe("tile animation on the new screen", () => {
         }
     });
 
+    it("should show ten frames a second, evenly, whatever the refresh rate", () => {
+        for (const rate of [30, 60, 120]) {
+            const animator = new TileAnimator(makeMap());
+            const steps: number[] = [];
+            let last = -1;
+            for (let i = 1; i <= 10 * rate; i++) {
+                // Refreshes are never exactly on time
+                const now = 5000 + (i * 1000 + i % 3) / rate;
+                animator.advance(now, false);
+                const frame = animator.getFrame(80 | ANIMATED, 0, 0);
+                if (frame !== last) {
+                    steps.push(i);
+                }
+                last = frame;
+            }
+            expect(steps.length).toBe(100);
+            steps.slice(1).forEach((step, i) => expect(step - steps[i]).toBe(rate / 10));
+        }
+    });
+
     it("should leave rubble when an explosion has run its course", () => {
         const map = new GameMap(1, 1);
         map.setTile(0, 0, 860, ANIMATED);
         const animator = new TileAnimator(map);
 
         for (let i = 0; i < 12; i++) {
-            animator.advance(i * 60, false);
+            animator.advance(i * 100, false);
             animator.getFrame(map.getTile(0, 0).getRawValue(), 0, 0);
         }
 

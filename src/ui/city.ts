@@ -16,6 +16,7 @@ import { Construction, Place } from './construction';
 import { inspect, Inspection } from './inspection';
 import { Sprite } from './mapView';
 import { Announcement } from './notices';
+import { SpriteMotion } from './spriteMotion';
 
 /*
  * The city being played: the simulation, the passing of time, and saving and loading.
@@ -102,15 +103,19 @@ export interface SavedCity {
 
 const enum CensusState { Reliable, Loaded, Counting }
 
-// How long the simulation makes us wait between steps, in ms (see Simulation.prototype._simFrame)
-const STEP_INTERVALS: number[] = [];
-STEP_INTERVALS[Simulation.SPEED_SLOW] = 100;
-STEP_INTERVALS[Simulation.SPEED_MED] = 50;
-STEP_INTERVALS[Simulation.SPEED_FAST] = 10;
+// How long the simulation makes us wait between steps, in ms (see Simulation.prototype._simFrame). As in the current
+// version by the original developer: 3, 10 and 30 steps a second. A month takes 64 steps
+export const STEP_INTERVALS: number[] = [];
+STEP_INTERVALS[Simulation.SPEED_SLOW] = 333;
+STEP_INTERVALS[Simulation.SPEED_MED] = 100;
+STEP_INTERVALS[Simulation.SPEED_FAST] = 33;
 
-// Vehicles move this many times a second. In the original it was once per screen refresh
-const SPRITE_STEP = 1000 / 60;
-const MAX_SPRITE_STEPS = 4;
+// How long vehicles, monsters etc. take from one step to the next, in ms. From the same version.
+// The distance of a step is up to the simulation
+const SPRITE_INTERVALS: number[] = [];
+SPRITE_INTERVALS[Simulation.SPEED_SLOW] = 1000 / 15;
+SPRITE_INTERVALS[Simulation.SPEED_MED] = 1000 / 30;
+SPRITE_INTERVALS[Simulation.SPEED_FAST] = 1000 / 30;
 
 // Announced when the population first reaches these figures
 const MILESTONES: Array<[string, number]> = [
@@ -142,7 +147,7 @@ export class City {
   private isHeld = false;
   private timer = 0;
   private lastStepTime = 0;
-  private spriteTime = 0;
+  private motion = new SpriteMotion();
   private isYearOver = false;
   private isShort = false;
   private upkeep: Upkeep;
@@ -222,6 +227,11 @@ export class City {
 
   get sprites(): Sprite[] {
     return this.simulation.spriteManager.spriteList;
+  }
+
+  // The same as they should be painted at this moment, which may be on the way to where they are
+  getSpritesToPaint(): Sprite[] {
+    return this.motion.place(this.sprites);
   }
 
   get isPaused(): boolean {
@@ -375,23 +385,21 @@ export class City {
     this.schedule();
   }
 
-  // Moves the vehicles, given the time since the last call. Returns true if any may have moved
+  // Moves the vehicles, given the time since the last call. Returns true if any have to be painted anew
   moveSprites(elapsed: number): boolean {
     if (!this.isRunning || this.isPaused) {
       return false;
     }
 
-    // Screens don't refresh at exactly 60Hz. Without this we would now and then move twice, or not at all
-    this.spriteTime += Math.abs(elapsed - SPRITE_STEP) < 1.5 ? SPRITE_STEP : elapsed;
-    // Rounding errors must not cost us a step either
-    const steps = Math.floor(this.spriteTime / SPRITE_STEP + 0.001);
-    this.spriteTime = Math.max(0, this.spriteTime - steps * SPRITE_STEP);
-
-    for (let i = 0; i < Math.min(steps, MAX_SPRITE_STEPS); i++) {
+    // The last one may be about to disappear
+    const hadSprites = this.sprites.length > 0;
+    const steps = this.motion.countSteps(elapsed, SPRITE_INTERVALS[this.speed]);
+    for (let i = 0; i < steps; i++) {
+      this.motion.remember(this.sprites);
       this.simulation.spriteManager.moveObjects(this.simulation._constructSimData());
     }
 
-    return steps > 0;
+    return hadSprites || this.sprites.length > 0;
   }
 
   // Throws if there is no room

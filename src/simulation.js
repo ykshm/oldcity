@@ -192,7 +192,7 @@ Simulation.prototype._simFrame = function() {
     return;
 
   // Default to slow speed
-  var threshold = 100;
+  var threshold = 333;
 
   switch (this._speed) {
     case Simulation.SPEED_PAUSED:
@@ -203,11 +203,11 @@ Simulation.prototype._simFrame = function() {
       break;
 
     case Simulation.SPEED_MED:
-      threshold = 50;
+      threshold = 100;
       break;
 
     case Simulation.SPEED_FAST:
-      threshold = 10;
+      threshold = 33;
       break;
 
     default:

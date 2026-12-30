@@ -97,7 +97,7 @@ async function checkBudget(browser, url) {
   await setSpeed(page, 3);
 
   // Opens by itself in January
-  await waitForPage(page, 'budget', 90000);
+  await waitForPage(page, 'budget', 240000);
   check('budget: comes up in January', (await text(page, 'date')).endsWith('年1月') &&
         /年の予算$/.test(await text(page, 'sheetTitle')), `${await text(page, 'date')}, ${await text(page, 'sheetTitle')}`);
   let t = await time(page);
@@ -156,7 +156,7 @@ async function checkBudget(browser, url) {
 
   // The next year uses them. Closing leaves them, and pays
   await setSpeed(page, 3);
-  await waitForPage(page, 'budget', 90000);
+  await waitForPage(page, 'budget', 240000);
   before = await budget(page);
   shown = await summary(page);
   const income = await page.evaluate(() => {
@@ -191,7 +191,7 @@ async function checkBudget(browser, url) {
 
   // Left alone during the year, the bill can be closed by the page going away
   await setSpeed(page, 3);
-  await waitForPage(page, 'budget', 90000);
+  await waitForPage(page, 'budget', 240000);
   shown = await summary(page);
   before = await budget(page);
   await page.goto('about:blank');
@@ -208,7 +208,7 @@ async function checkBudget(browser, url) {
   const year = await page.evaluate(() => window.oldCity.city.date.year);
   const funds = (await budget(page)).funds;
   await setSpeed(page, 3);
-  await page.waitForFunction((y) => window.oldCity.city.date.year > y && window.oldCity.city.date.month > 0, year, {timeout: 90000});
+  await page.waitForFunction((y) => window.oldCity.city.date.year > y && window.oldCity.city.date.month > 0, year, {timeout: 240000});
   check('budget: an automatic one does not come up', await openPage(page) === null && (await budget(page)).funds !== funds);
 
   // Until the money runs out
@@ -217,7 +217,7 @@ async function checkBudget(browser, url) {
     city.simulation.budget.setTax(0);
     city.simulation.budget.setFunds(100);
   });
-  await waitForPage(page, 'budget', 90000);
+  await waitForPage(page, 'budget', 240000);
   check('budget: without enough money, an automatic one comes up', (await text(page, 'sheetBody')).includes('自動予算をオフ'));
   await picture(page, 'budget-short');
   shown = await summary(page);
@@ -282,7 +282,7 @@ async function checkSheets(browser, url) {
 
   // State of the city, after a year's evaluation
   await setSpeed(page, 3);
-  await page.waitForFunction(() => window.oldCity.city.date.year >= 1902, null, {timeout: 90000});
+  await page.waitForFunction(() => window.oldCity.city.date.year >= 1902, null, {timeout: 240000});
   await page.evaluate(() => window.oldCity.city.setPaused(true));
   await page.locator('#figures').tap();
   await waitForPage(page, 'status');
@@ -416,7 +416,7 @@ async function checkCelebration(browser, url) {
   await newCity(page);
   await buildTown(page);
   await setSpeed(page, 3);
-  await waitForPage(page, 'congratulations', 90000);
+  await waitForPage(page, 'congratulations', 240000);
   check('celebration: tells of the new size', /になりました$/.test(await text(page, 'sheetTitle')), await text(page, 'sheetTitle'));
   await picture(page, 'congratulations');
   await press(page, '続ける');
@@ -560,7 +560,7 @@ async function checkScreens(browser, url) {
     await page.waitForFunction(() => window.oldCity !== undefined);
     await makeTown(page);
     await setSpeed(page, 3);
-    await page.waitForFunction(() => window.oldCity.city.date.year >= 1901, null, {timeout: 90000});
+    await page.waitForFunction(() => window.oldCity.city.date.year >= 1901, null, {timeout: 240000});
     await page.evaluate(() => window.oldCity.city.setPaused(true));
     // Something for the history, large figures, and the longest name
     await page.evaluate(() => {
@@ -570,7 +570,7 @@ async function checkScreens(browser, url) {
       city.startDisaster('monster');
       city.onAnnouncement({subject: 'Need more roads'});
       city.simulation.budget.setFunds(12345678);
-      city.simulation._census.totalPop = 90000;
+      city.simulation._census.totalPop = 240000;
       city.simulation._census.landValueAverage = 200;
       city.upkeep = {roads: 9000, rails: 3000, policeStations: 60, fireStations: 60};
     });

@@ -198,16 +198,6 @@ async function checkTimeAndSaving(browser, url) {
   await page.waitForFunction((old) => document.getElementById('date').textContent !== old, date, {timeout: 20000});
   check('time: passes', true, `${date} to ${await text(page, 'date')}`);
 
-  // 48 steps of 50ms, as the original would have taken. Timers are never early, but may be late
-  const steps = await page.evaluate(() => new Promise((resolve) => {
-    let count = 0;
-    const city = window.oldCity.city;
-    const original = city.onStep;
-    city.onStep = () => { count++; original(); };
-    setTimeout(() => { city.onStep = original; resolve(count); }, 3000);
-  }));
-  check('time: about 20 steps a second', steps >= 45 && steps <= 60, `${steps} in 3 seconds`);
-
   // Fast, to see the town grow and pass a new year, with its budget
   const setSpeed = (speed) => page.evaluate((v) => {
     window.oldCity.city.speed = v;
@@ -218,8 +208,8 @@ async function checkTimeAndSaving(browser, url) {
     // Reaching the size of a town is announced in a sheet, for which time stops
     window.oldCity.sheets.sheet.close();
     return window.oldCity.city.date.year >= 1902;
-  }, null, {timeout: 60000});
-  await page.waitForFunction(() => window.oldCity.city.population > 0, null, {timeout: 60000});
+  }, null, {timeout: 180000});
+  await page.waitForFunction(() => window.oldCity.city.population > 0, null, {timeout: 180000});
   await setSpeed(2);
   await pause(100);
   await page.evaluate(() => window.oldCity.sheets.sheet.close());
@@ -234,17 +224,79 @@ async function checkTimeAndSaving(browser, url) {
         [].some.call(document.querySelectorAll('.bar'), (b) => parseFloat(b.style.height) > 0)));
 
   // Vehicles, or in this case a tornado
-  const moves = await page.evaluate(() => new Promise((resolve) => {
+  const makeTornado = (move) => page.evaluate((isMoving) => {
     const {city, camera: c} = window.oldCity;
     const manager = city.simulation.spriteManager;
     c.centreOn(20, 50);
+    manager.spriteList = [];
     const tornado = manager.makeSprite(6, 20 * 16, 50 * 16);
-    tornado.count = 1000;
-    tornado.move = () => undefined;
-    const start = manager.spriteCycle;
-    setTimeout(() => resolve(manager.spriteCycle - start), 2000);
+    tornado.count = 100000;
+    tornado.move = () => { if (isMoving) tornado.x += tornado.x < 40 * 16 ? 8 : -20 * 16; };
+  }, move);
+  await makeTornado(false);
+  // How often things happen. A step may be late, never early
+  for (const [speed, name, seconds, steps, moves] of [[1, 'slow', 6, 3, 15], [2, 'normal', 3, 10, 30], [3, 'fast', 3, 30, 30]]) {
+    await setSpeed(speed);
+    await pause(400);
+    const seen = await page.evaluate((time) => new Promise((resolve) => {
+      const {city, view} = window.oldCity;
+      const {animator} = view;
+      const manager = city.simulation.spriteManager;
+      const count = {steps: 0, moves: 0, frames: 0, refreshes: 0};
+      const frameTimes = [];
+      const {onStep} = city;
+      const {advance} = animator;
+      city.onStep = () => { count.steps++; onStep(); };
+      animator.advance = (now, isPaused) => {
+        const result = advance.call(animator, now, isPaused);
+        count.refreshes++;
+        if (animator.isStepping) {
+          count.frames++;
+          frameTimes.push(now);
+        }
+        return result;
+      };
+      const start = manager.spriteCycle;
+      setTimeout(() => {
+        city.onStep = onStep;
+        animator.advance = advance;
+        count.moves = manager.spriteCycle - start;
+        const gaps = frameTimes.slice(1).map((t, i) => t - frameTimes[i]);
+        resolve({...count, shortest: Math.min(...gaps), longest: Math.max(...gaps)});
+      }, time);
+    }), seconds * 1000);
+    const perSecond = (n) => (n / seconds).toFixed(1);
+    const detail = `${perSecond(seen.steps)} steps, ${perSecond(seen.moves)} moves, ${perSecond(seen.frames)} pictures ` +
+      `(${seen.shortest.toFixed(0)} to ${seen.longest.toFixed(0)}ms apart), ${perSecond(seen.refreshes)} refreshes a second`;
+    check(`time: ${steps} steps a second when ${name}`, seen.steps >= steps * seconds * 0.85 - 1 && seen.steps <= steps * seconds + 1, detail);
+    check(`vehicles: move ${moves} times a second when ${name}`, near(seen.moves, moves * seconds, 3), detail);
+    check(`tiles: change 10 times a second when ${name}`, near(seen.frames, 10 * seconds, 2), detail);
+  }
+
+  // Between two steps they are shown on the way, except where they jump
+  await makeTornado(true);
+  await pause(300);
+  const places = await page.evaluate(() => new Promise((resolve) => {
+    const {city, view} = window.oldCity;
+    const {render} = view;
+    const list = [];
+    view.render = (sprites) => {
+      render.call(view, sprites);
+      list.push([sprites[0].x, city.sprites[0].x]);
+      if (list.length === 200) {
+        view.render = render;
+        resolve(list);
+      }
+    };
   }));
-  check('vehicles: move 60 times a second', near(moves, 120, 6), `${moves} in 2 seconds`);
+  const ways = places.slice(1).map(([x], i) => x - places[i][0]).filter((way) => way > -100);
+  check('vehicles: are shown moving evenly', ways.filter((way) => near(way, 4, 0.1)).length > ways.length * 0.9 &&
+        Math.max(...ways) < 17, `${ways.slice(0, 12).map((way) => way.toFixed(1)).join(' ')}`);
+  check('vehicles: are not shown crossing the map in a jump', ways.length >= 190 && places.every(([x, is]) => x > is - 9),
+        `${places.length - 1 - ways.length} jumps`);
+  await makeTornado(false);
+  await setSpeed(2);
+  await pause(100);
   await picture(page, 'sprite');
   await page.evaluate(() => { window.oldCity.city.simulation.spriteManager.spriteList = []; });
 

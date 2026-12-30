@@ -545,7 +545,7 @@ export class Game {
 
     const isMoving = this.gestures.isActive();
     this.gestures.step(elapsed);
-    const haveSpritesMoved = this.city.moveSprites(elapsed) && this.city.sprites.length > 0;
+    const haveSpritesMoved = this.city.moveSprites(elapsed);
     const havePicturesChanged = this.view.animator.advance(now, this.city.isPaused);
 
     this.refreshMarks(now);
@@ -579,7 +579,7 @@ export class Game {
 
   private render() {
     this.needsRender = false;
-    this.view.render(this.city.sprites);
+    this.view.render(this.city.getSpritesToPaint());
     this.labels.position();
   }
 
