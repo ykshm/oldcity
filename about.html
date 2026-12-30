@@ -17,68 +17,78 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#161b22">
+    <meta name="color-scheme" content="dark">
     <meta name="description" content="Old City は、ブラウザで遊べるオープンソースの都市シミュレーションです。micropolisJS の改変版です。">
-    <link rel="stylesheet" media="screen" type="text/css" href="css/style.css">
+    <link rel="stylesheet" type="text/css" href="css/pages.css?<%= htmlWebpackPlugin.options.gitHash %>">
+    <link rel="icon" type="image/png" sizes="32x32" href="images/icon-32.png">
+    <link rel="apple-touch-icon" href="images/icon-180.png">
     <title>Old City について</title>
   </head>
   <body>
-    <header id="aboutHeader" class="chunk border-bottom padding10">
-      <div class="left inlineblock">
-        <h1 id="title" class="white fontlarge"><a href="index.html">Old City</a></h1>
-      </div>
-      <nav class="white right padding10 inlineblock">
-        <ul>
-          <li class="padding10"><a href="about.html">About</a></li>
-          <li class="padding10"><a href="https://github.com/ykshm/oldcity">GitHub</a></li>
-        </ul>
-      </nav>
+    <header>
+      <a class="back" id="backToGame" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg>ゲームに戻る</a>
     </header>
-    <main id="aboutMain">
-      <div id="aboutContainer" class="mintcream open padding10">
-        <h2 class="alignCenter chunk">Old City について</h2>
-        <p>
-          Old City は、ブラウザで遊べる都市シミュレーションです。Graeme McCutcheon 氏の <a href="https://github.com/graememcc/micropolisJS">micropolisJS</a> を改変した版であり、元のプログラムではありません。
-        </p>
-        <h3 class="alignCenter chunk">この版で変えたこと</h3>
-        <p>改変の開始日は 2026年12月30日です。シミュレーションの規則は変えていません。</p>
-        <ul>
-          <li>スマートフォン向けの画面と操作(作業中)</li>
-          <li>表示名を Old City に変更</li>
-          <li>Tweetボタン、寄付の案内、外部フォントの読み込みを削除</li>
-        </ul>
-        <h3 class="alignCenter chunk">由来と著作権者</h3>
-        <p>
-          micropolisJS は、GPLで公開された都市シミュレーション <a href="http://code.google.com/p/micropolis/">Micropolis</a> のソースコードを、手作業で JavaScript と HTML5 に移植したものです。Micropolis は、かつて Electronic Arts が販売していた商用ゲームを、オープンソースとして公開したものです。Old City は、Electronic Arts とその関係者のいずれとも関係がなく、承認も受けていません。
-        </p>
-        <p>
-          micropolisJS の作者は <a rel="author" href="http://www.graememcc.co.uk">Graeme McCutcheon</a> 氏と、<a href="https://github.com/graememcc/micropolisJS/graphs/contributors">開発に参加した人たち</a>です。著作権表示は次のとおりです。
-        </p>
-        <p lang="en">Copyright (C) Graeme McCutcheon, 2013. Adapted from the original Micropolis source code release, and so released under the GNU General Public License V3.</p>
-        <p lang="en">
-          "Micropolis is a registered trademark of <a href="https://www.micropolis.com">Micropolis Corporation (Micropolis GmbH)</a> and is licensed here as a courtesy of the owner under the <a href="name_license.html">Micropolis Public Name License</a>."
-        </p>
-        <h3 class="alignCenter chunk">ライセンス</h3>
-        <p>
-          コードのライセンスは GNU GPL v3 で、追加の条件が付いています。このプログラムは無保証です。全文は <a href="LICENSE">LICENSE</a>(著作権表示と追加の条件)と <a href="COPYING">COPYING</a>(GNU GPL v3)にあります。「Micropolis」の名前の使い方には、<a href="name_license.html">Micropolis Public Name License</a> も適用されます。
-        </p>
-        <p>
-          この版のソースコードは <a href="https://github.com/ykshm/oldcity">https://github.com/ykshm/oldcity</a> で公開しています。
-        </p>
-        <h3 class="alignCenter chunk">広告、通信、保存</h3>
-        <ul>
-          <li>広告と課金はありません。</li>
-          <li>ゲームがこのサイト以外へ通信することはありません(外部へのリンクを開いた場合を除きます)。</li>
-          <li>都市のデータは、お使いのブラウザの中だけに保存します。ブラウザのサイトデータを消すと、都市のデータも消えます。</li>
-        </ul>
-      </div>
+    <main>
+      <h1>Old City について</h1>
+      <p>
+        Old City は、ブラウザで遊べる都市シミュレーションです。Graeme McCutcheon 氏の <a href="https://github.com/graememcc/micropolisJS">micropolisJS</a> を改変した版であり、元のプログラムではありません。
+      </p>
+      <h2>この版で変えたこと</h2>
+      <p>改変の開始日は 2026年12月30日、最後に変えた日は 2026年12月30日です。</p>
+      <ul>
+        <li>画面と操作を、スマートフォンの縦持ちとタッチ操作のために作り直しました。</li>
+        <li>表示を日本語にしました。</li>
+        <li>表示名を Old City に変えました。</li>
+        <li>都市を自動で保存し、続きから再開できるようにしました。</li>
+        <li>最初の資金を、難易度で変わるようにしました(元のゲームと同じ額です)。</li>
+        <li>JavaScript へ移植されたときの誤りを直し、シミュレーションを元のゲームの規則に合わせました。交通、火災の延焼、犯罪、病院などが対象です。詳細は<a href="https://github.com/ykshm/oldcity/blob/main/docs/simulation-fixes.md">修正の記録</a>にあります。</li>
+        <li>Tweetボタン、寄付の案内、外部フォントの読み込みを削除しました。</li>
+      </ul>
+      <h2>由来と著作権者</h2>
+      <p>
+        micropolisJS は、GPLで公開された都市シミュレーション <a href="http://code.google.com/p/micropolis/">Micropolis</a> のソースコードを、手作業で JavaScript と HTML5 に移植したものです。Micropolis は、かつて Electronic Arts が販売していた商用ゲームを、オープンソースとして公開したものです。Old City は、Electronic Arts とその関係者のいずれとも関係がなく、承認も受けていません。
+      </p>
+      <p>
+        micropolisJS の作者は <a rel="author" href="http://www.graememcc.co.uk">Graeme McCutcheon</a> 氏と、<a href="https://github.com/graememcc/micropolisJS/graphs/contributors">開発に参加した人たち</a>です。著作権表示は次のとおりです。
+      </p>
+      <p lang="en">Copyright (C) Graeme McCutcheon, 2013. Adapted from the original Micropolis source code release, and so released under the GNU General Public License V3.</p>
+      <p lang="en">
+        "Micropolis is a registered trademark of <a href="https://www.micropolis.com">Micropolis Corporation (Micropolis GmbH)</a> and is licensed here as a courtesy of the owner under the <a href="name_license.html">Micropolis Public Name License</a>."
+      </p>
+      <h2>ライセンス</h2>
+      <p>
+        コードのライセンスは GNU GPL v3 で、追加の条件が付いています。このプログラムは無保証です。全文は <a href="LICENSE.txt">LICENSE</a>(著作権表示と追加の条件)と <a href="COPYING.txt">COPYING</a>(GNU GPL v3)にあります。「Micropolis」の名前の使い方には、<a href="name_license.html">Micropolis Public Name License</a> も適用されます。
+      </p>
+      <p>
+        この版のソースコードは <a href="https://github.com/ykshm/oldcity">https://github.com/ykshm/oldcity</a> で公開しています。
+      </p>
+      <h2>広告、通信、保存</h2>
+      <ul>
+        <li>広告と課金はありません。</li>
+        <li>ゲームがこのサイト以外へ通信することはありません(外部へのリンクを開いた場合を除きます)。</li>
+        <li>都市のデータは、お使いのブラウザの中だけに保存します。ブラウザのサイトデータを消すと、都市のデータも消えます。長い間開かないと、ブラウザが自動で消すことがあります。</li>
+        <li>ホーム画面に追加すると、全画面で遊べます。追加したものとブラウザとでは、都市が別々に保存されることがあります。</li>
+      </ul>
     </main>
-    <footer id="aboutFooter" class="alignCenter chunk white padding10">
-      <div class="open">Old City は <a href="https://github.com/graememcc/micropolisJS">micropolisJS</a> の改変版です。元のプログラムではありません。</div>
-      <div id="build" class="open">Build: <%= htmlWebpackPlugin.options.gitHash %></div>
-        <div class="nameLicense">
-          Micropolis is a registered trademark of <a href="https://www.micropolis.com">Micropolis Corporation (Micropolis GmbH)</a> and is licensed here as a courtesy of the owner under the <a href="name_license.html">Micropolis Public Name License</a>.
-        </div>
+    <footer>
+      <p>Old City は <a href="https://github.com/graememcc/micropolisJS">micropolisJS</a> の改変版です。元のプログラムではありません。</p>
+      <p lang="en">
+        Micropolis is a registered trademark of <a href="https://www.micropolis.com">Micropolis Corporation (Micropolis GmbH)</a> and is licensed here as a courtesy of the owner under the <a href="name_license.html">Micropolis Public Name License</a>.
+      </p>
+      <p>Build: <%= htmlWebpackPlugin.options.gitHash %></p>
     </footer>
+    <script>
+      // The game opens this page in a tab of its own. Closing it leads back to the game as it was. If the browser
+      // doesn't allow that, the link does what it says
+      document.getElementById('backToGame').addEventListener('click', function(e) {
+        if (window.history.length > 1)
+          return;
+        e.preventDefault();
+        window.close();
+        window.setTimeout(function() { window.location.href = 'index.html'; }, 300);
+      });
+    </script>
   </body>
 </html>

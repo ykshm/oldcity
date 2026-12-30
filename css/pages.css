@@ -1,0 +1,100 @@
+/* Old City, a modified version of micropolisJS.
+ *
+ * This code is released under the GNU GPL v3, with some additional terms.
+ * Please see the files LICENSE and COPYING for details.
+ *
+ */
+
+/* The pages of text: about.html and name_license.html. The colours are those of app.css */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: #161b22;
+  color: #e6e9ee;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  max-width: calc(680px + env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px));
+  margin: 0 auto;
+  padding: 0 calc(16px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px))
+           calc(16px + env(safe-area-inset-left, 0px));
+  overflow-wrap: break-word;
+}
+
+/* It covers the text that scrolls below the clock, when opened from the home screen */
+header {
+  position: sticky;
+  top: 0;
+  margin: 0 -16px;
+  padding: env(safe-area-inset-top, 0px) 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  background: #161b22;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 0 12px;
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.back svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+h1 {
+  margin: 20px 0 12px;
+  color: #ffffff;
+  font-size: 24px;
+  line-height: 1.4;
+}
+
+h2 {
+  margin: 32px 0 8px;
+  color: #ffffff;
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+p {
+  margin: 0 0 14px;
+}
+
+ul, ol {
+  margin: 0 0 14px;
+  padding-left: 1.4em;
+}
+
+li {
+  margin-bottom: 8px;
+}
+
+a {
+  color: #8dbbff;
+}
+
+footer {
+  margin-top: 32px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  color: #c9ced6;
+  font-size: 14px;
+}

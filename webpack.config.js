@@ -36,8 +36,10 @@ function copyStaticAssets() {
       recursivelyCopy('css'),
       recursivelyCopy('images'),
       recursivelyCopy('sprites'),
-      'LICENSE',
-      'COPYING',
+      'manifest.webmanifest',
+      // With an extension, or browsers would download them instead of showing them
+      {from: 'LICENSE', to: 'LICENSE.txt', toType: 'file'},
+      {from: 'COPYING', to: 'COPYING.txt', toType: 'file'},
     ]
   });
 }

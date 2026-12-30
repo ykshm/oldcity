@@ -77,6 +77,14 @@ body {
   touch-action: none;
 }
 
+/* Opened from the home screen there are no toolbars, and Safari has been known to leave the area of the status bar out
+   of 100dvh */
+@media (display-mode: standalone) {
+  #app {
+    height: 100vh;
+  }
+}
+
 button {
   border: 0;
   background: none;
