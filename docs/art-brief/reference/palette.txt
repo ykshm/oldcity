@@ -1,0 +1,14 @@
+k #000000 black: windows, openings, short edge lines
+d #3f3f3f dark gray: roofs, roads, dark faces
+m #7f7f7f mid gray: paving, paths, walls
+l #bfbfbf light gray: walls in the light
+w #ffffff white: marks, lines, small highlights
+t #cc7f66 reddish brown: earth, dots
+s #997f4c brown: shadow on earth, wood
+g #00e600 green: lawn
+G #007f00 dark green: shadow on lawn, trees, dots
+b #6666e6 light blue: water, blue walls in the light
+B #0000e6 blue: blue walls in the shade
+y #ffff00 yellow: letters, small marks
+o #ff7f00 orange: small marks
+r #ff0000 red: red walls, small marks
