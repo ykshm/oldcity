@@ -1,0 +1,187 @@
+# Draws mayor-house-c.png (48x48 pixels, 14-colour palette) programmatically using Python 3 and Pillow.
+# usage: python3 -I art/gifts/incoming/mayor-house/source/mayor-house-c-draw.txt art/gifts/incoming/mayor-house/mayor-house-c.png
+
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save
+
+
+def build_c():
+    g = [['g'] * SIZE for _ in range(SIZE)]
+
+    def put(x, y, c):
+        if 0 <= x < SIZE and 0 <= y < SIZE:
+            g[y][x] = c
+
+    def hline(x0, x1, y, c):
+        for x in range(x0, x1 + 1):
+            put(x, y, c)
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            hline(x0, x1, y, c)
+
+    # 1. Irregular sparse lawn texture dots (G and t)
+    for x, y in [
+        (4, 3), (11, 3), (25, 3), (39, 3), (44, 5),
+        (3, 10), (44, 12), (3, 18), (44, 20), (4, 25),
+        (14, 28), (33, 28), (43, 27), (3, 33), (44, 34),
+        (3, 41), (44, 42), (10, 45), (18, 44), (29, 44), (37, 45),
+    ]:
+        put(x, y, 'G')
+    for x, y in [(7, 4), (42, 8), (5, 29), (42, 29), (6, 45), (41, 45)]:
+        put(x, y, 't')
+
+    # 2. Formal parterre garden (lower ~44% of lot)
+    rect(22, 26, 25, 47, 'm')
+
+    plaza = {
+        32: (21, 26), 33: (19, 28), 34: (18, 29), 35: (18, 29), 36: (18, 29),
+        37: (18, 29), 38: (18, 29), 39: (18, 29), 40: (19, 28), 41: (21, 26),
+    }
+    for y, (x0, x1) in plaza.items():
+        hline(x0, x1, y, 'm')
+    rect(15, 36, 17, 37, 'm')
+    rect(30, 36, 32, 37, 'm')
+
+    # Stone-curbed round flowerbed inside octagonal plaza
+    hline(22, 25, 34, 'l')
+    for y in range(35, 39):
+        hline(20, 27, y, 'l')
+        hline(21, 26, y, 'G')
+    hline(22, 25, 39, 'd')
+    for fx, fy, fc in [
+        (22, 35, 'y'), (24, 35, 'r'), (21, 36, 'w'), (23, 36, 'r'), (25, 36, 'y'),
+        (22, 37, 'o'), (24, 37, 'w'), (26, 37, 'r'), (23, 38, 'y'), (25, 38, 'o'),
+    ]:
+        put(fx, fy, fc)
+
+    # Symmetrical low boxwood hedge enclosures (G)
+    rect(5, 30, 16, 31, 'G')
+    rect(31, 30, 42, 31, 'G')
+    rect(5, 42, 16, 43, 'G')
+    rect(31, 42, 42, 43, 'G')
+    rect(5, 31, 6, 42, 'G')
+    rect(41, 31, 42, 42, 'G')
+
+    # 4 separated round trees (2 left, 2 right)
+    for tx, ty in [(9, 35), (13, 39), (34, 39), (38, 35)]:
+        hline(tx - 1, tx + 1, ty - 2, 'G')
+        hline(tx - 2, tx + 2, ty - 1, 'G')
+        hline(tx - 2, tx + 2, ty, 'G')
+        hline(tx - 1, tx + 1, ty + 1, 'G')
+        put(tx - 1, ty - 1, 'g')
+        put(tx, ty - 1, 'g')
+        put(tx, ty + 2, 's')
+
+    # 3. Symmetrical 2-story mansion in 2:1 cabinet oblique projection
+    rect(10, 25, 41, 26, 'G')
+    rect(19, 26, 30, 27, 'G')
+    for y in range(17, 26):
+        rx = 43 - (y - 16) // 2
+        hline(rx + 1, min(44, rx + 3), y + 1, 'G')
+    rect(22, 25, 25, 29, 'm')
+
+    # Bright white left wall ('w')
+    for x in range(8, 12):
+        y_top = 9 + 2 * (12 - x) - 1
+        y_bot = 16 + 2 * (12 - x)
+        for y in range(y_top, y_bot + 1):
+            put(x, y, 'w')
+    for wx, wy in [(9, 17), (9, 18), (11, 13), (11, 14), (9, 21), (9, 22), (11, 16), (11, 17)]:
+        put(wx, wy, 'k')
+
+    # Main front wall ('l' with 'm' eave shadow)
+    for y in range(17, 25):
+        dz = y - 16
+        x_left = 12 - (dz + 1) // 2 + 1
+        x_right = 43 - (dz + 1) // 2
+        hline(x_left, x_right, y, 'm' if y == 17 else 'l')
+
+    # 2 rows of 1x2 windows on left and right wings
+    for wx in (13, 16, 18, 32, 35, 38):
+        put(wx, 18, 'k')
+        put(wx, 19, 'k')
+    for wx in (11, 14, 17, 31, 34, 37):
+        put(wx, 22, 'k')
+        put(wx, 23, 'k')
+
+    # Pitched hipped roof (lit 't' on upper/left faces, shaded 's' on front/right faces)
+    for ry in range(6, 17):
+        taper = max(0, 10 - ry)
+        x0 = 12 + taper
+        x1 = 43 - taper
+        for rx in range(x0, x1 + 1):
+            d_top = ry - 6
+            d_bot = 16 - ry
+            d_left = rx - x0
+            d_right = x1 - rx
+            if ry <= 9 and d_right > d_top + 1:
+                put(rx, ry, 't')
+            elif d_left <= d_bot + 1 and rx <= 22:
+                put(rx, ry, 't')
+            else:
+                put(rx, ry, 's')
+
+    # Two symmetrical chimneys on main ridge
+    for cx in (19, 35):
+        put(cx, 4, 't')
+        put(cx + 1, 4, 'k')
+        put(cx, 5, 't')
+        put(cx + 1, 5, 's')
+        put(cx, 6, 't')
+        put(cx + 1, 6, 's')
+        put(cx + 2, 6, 'd')
+
+    # Central projecting 2-story pavilion
+    for y in range(17, 26):
+        dz = 25 - y
+        sh = dz // 3
+        px0, px1 = 19 + sh, 28 + sh
+        put(px0 - 1, y, 'w')
+        hline(px0, px1, y, 'm' if y == 17 else 'l')
+        put(px1 + 1, y, 'm')
+
+    # Intersecting hipped pediment roof over central pavilion
+    for dy in range(0, 6):
+        y = 16 - dy
+        x0 = 21 + dy
+        x1 = 30 - dy
+        mid = (x0 + x1) // 2
+        for rx in range(x0, x1 + 1):
+            put(rx, y, 't' if rx <= mid else 's')
+    hline(21, 30, 17, 'w')
+    hline(24, 27, 16, 'l')
+
+    for wx in (22, 25, 28):
+        put(wx, 19, 'k')
+        put(wx, 20, 'k')
+
+    # Portico with 4 vertical white columns and central doorway
+    hline(20, 27, 21, 'w')
+    rect(20, 22, 27, 25, 'd')
+    rect(23, 23, 24, 25, 'k')
+    for cx in (20, 22, 25, 27):
+        for y in range(22, 26):
+            put(cx, y, 'w')
+    hline(20, 27, 26, 'l')
+    hline(21, 26, 27, 'd')
+
+    return g
+
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I mayor-house-c-draw.txt OUT.png', file=sys.stderr)
+        sys.exit(2)
+    grid = build_c()
+    im = Image.new('RGB', (SIZE, SIZE))
+    im.putdata([OF_LETTER[c] for row in grid for c in row])
+    save(im, sys.argv[1])
+
+
+if __name__ == '__main__':
+    main()
