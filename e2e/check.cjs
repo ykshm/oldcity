@@ -539,12 +539,20 @@ async function measureFrames(browser, url, storageState) {
   check('drawing: the reduced copy of the map looks the same', difference.isCopy && difference.isDropped &&
         difference.largest === 0, JSON.stringify(difference));
 
-  // Saving takes a few milliseconds, so it waits until the map stands still
+  // Saving takes a few milliseconds, so it waits until the map stands still, for up to 10 seconds. One that is overdue
+  // from the movements above would not wait that long, so it gets the time to happen first
+  await settled(page);
+  await pause(1500);
   await page.evaluate(() => {
     const g = window.oldCity;
     const original = g.city.save.bind(g.city);
     window.saves = [];
-    g.city.save = (screen) => { window.saves.push(g.gestures.isActive()); original(screen); };
+    window.saveTimes = [];
+    g.city.save = (screen) => {
+      window.saves.push(g.gestures.isActive());
+      window.saveTimes.push(performance.now());
+      original(screen);
+    };
   });
   await touch.send('touchStart', [[300, 300]]);
   // The answer may come before the page has dealt with the touch
@@ -557,18 +565,39 @@ async function measureFrames(browser, url, storageState) {
     window.cancelled = 0;
     addEventListener('pointercancel', () => window.cancelled++, true);
     g.hasUnsavedChanges = true;
-    g.scheduleSave(0);
+    window.due = performance.now();
+    g.autoSave.schedule(0);
   });
-  for (let i = 0; i < 4; i++) {
-    await touch.move([[300, 300]], [[100, 400]], 25);
-    await touch.move([[100, 400]], [[300, 300]], 25);
-  }
-  const early = await page.evaluate(() => window.saves.length);
+  const moveUntil = async (isDone) => {
+    for (let i = 0; !(await page.evaluate(isDone)); i++)
+      await touch.move([i % 2 === 0 ? [300, 300] : [100, 400]], [i % 2 === 0 ? [100, 400] : [300, 300]], 25);
+  };
+  await moveUntil(() => performance.now() - window.due > 5000);
+  const {early, moved} = await page.evaluate(() => ({early: window.saves.length, moved: performance.now() - window.due}));
   await touch.send('touchEnd', []);
   await page.waitForFunction(() => window.saves.length > 0, null, {timeout: 10000});
   const saves = await page.evaluate(() => window.saves);
   check('saving: waits until the map stands still', isNoticed && early === 0 && saves.every((isMoving) => !isMoving),
-        `touch noticed: ${isNoticed}, ${early} early, then ${saves.join()}, ${await page.evaluate(() => window.cancelled)} touches cancelled`);
+        `touch noticed: ${isNoticed}, ${early} early in ${(moved / 1000).toFixed(1)}s, then ${saves.join()}, ` +
+        `${await page.evaluate(() => window.cancelled)} touches cancelled`);
+
+  // A finger that never leaves the map
+  await touch.send('touchStart', [[300, 300]]);
+  await page.waitForFunction(() => window.oldCity.gestures.isActive(), null, {timeout: 3000});
+  await page.evaluate(() => {
+    const g = window.oldCity;
+    window.saves = [];
+    window.saveTimes = [];
+    window.due = performance.now();
+    g.hasUnsavedChanges = true;
+    g.autoSave.schedule(0);
+  });
+  await moveUntil(() => window.saves.length > 0 || performance.now() - window.due > 20000);
+  const forced = await page.evaluate(() => ({saves: window.saves, delays: window.saveTimes.map((t) => t - window.due)}));
+  await touch.send('touchEnd', []);
+  check('saving: waits for no longer than 10 seconds', forced.saves.length === 1 && forced.saves[0] &&
+        forced.delays[0] >= 9990 && forced.delays[0] < 11500,
+        `${forced.delays.map((delay) => (delay / 1000).toFixed(2)).join()}s after it was due, moving: ${forced.saves.join()}`);
 
   // Everything else that competes with the frames
   const others = await page.evaluate(() => {
@@ -623,7 +652,7 @@ async function checkFailedSaves(browser, url, storageState) {
         const g = window.oldCity;
         g.city.setPaused(false);
         g.hasUnsavedChanges = true;
-        g.scheduleSave(0);
+        g.autoSave.schedule(0);
       });
       await pause(300);
     }
@@ -638,7 +667,7 @@ async function checkFailedSaves(browser, url, storageState) {
       return g.city.simulation._cityTime * 16 + g.city.simulation._phaseCycle;
     });
     for (let i = 0; i < 3; i++) {
-      await page.evaluate(() => { const g = window.oldCity; g.hasUnsavedChanges = true; g.scheduleSave(0); });
+      await page.evaluate(() => { const g = window.oldCity; g.hasUnsavedChanges = true; g.autoSave.schedule(0); });
       await pause(300);
     }
     const after = await page.evaluate(() => {
@@ -653,7 +682,7 @@ async function checkFailedSaves(browser, url, storageState) {
       await picture(page, 'storage-full-menu');
       await page.evaluate(() => { window.isFull = false; });
       await page.locator('#sheetClose').tap();
-      await page.evaluate(() => { const g = window.oldCity; g.hasUnsavedChanges = true; g.scheduleSave(0); });
+      await page.evaluate(() => { const g = window.oldCity; g.hasUnsavedChanges = true; g.autoSave.schedule(0); });
       await pause(500);
       await page.locator('#menuButton').tap();
       await pause(500);

@@ -7,6 +7,7 @@
 
 import { getGift, GiftId } from '../giftTable';
 import { WELCOME } from '../messages';
+import { AutoSave } from './autoSave';
 import { Camera } from './camera';
 import { City, SavedCity } from './city';
 import { Place, ToolName } from './construction';
@@ -31,8 +32,6 @@ import { ToolPanel } from './toolPanel';
  * The game screen: ties the city to the map, the fingers and the figures, and keeps it all going.
  */
 
-const SAVE_INTERVAL = 30 * 1000;
-const SAVE_RETRY = 1000; // If the map is moving just when it's time to save
 const SAVE_SOON = 400; // After a decision in a sheet. By then the sheet has moved away
 const SAVE_WARNING_TIME = 8000;
 const REFRESH_INTERVAL = 250; // ms between looks at whether the city affects what is marked on it
@@ -87,7 +86,11 @@ export class Game {
   private needsRender = true;
   private areFiguresStale = false;
 
-  private saveTimer = 0;
+  private autoSave = new AutoSave(() => this.gestures.isActive(), () => {
+    if (this.hasUnsavedChanges) {
+      this.save();
+    }
+  });
   private hasUnsavedChanges = false;
   private hasSaveFailed = false;
 
@@ -118,7 +121,7 @@ export class Game {
         this.hud.update();
         this.checkGifts();
         this.hasUnsavedChanges = this.needsRender = true;
-        this.scheduleSave(SAVE_SOON);
+        this.autoSave.schedule(SAVE_SOON);
       },
       onDisaster: (disaster, place) => {
         this.hasUnsavedChanges = this.needsRender = true;
@@ -208,7 +211,7 @@ export class Game {
     this.isCovered = true;
     this.isAwake = false;
     this.city.setRunning(false);
-    window.clearTimeout(this.saveTimer);
+    this.autoSave.cancel();
     this.cleanups.forEach((cleanUp) => cleanUp());
     this.sheets.dispose();
     this.hud.dispose();
@@ -419,6 +422,7 @@ export class Game {
     if (built !== null) {
       this.marks.celebrate(built, now);
       this.hasUnsavedChanges = true;
+      this.autoSave.scheduleAfterBuilding();
       this.lastDecision = now;
       this.hud.update();
     } else {
@@ -582,7 +586,7 @@ export class Game {
     this.needsRender = true;
     this.measure();
     this.city.setRunning(true);
-    this.scheduleSave(SAVE_INTERVAL);
+    this.autoSave.schedule();
     this.lastFrame = performance.now();
     window.requestAnimationFrame(this.frame);
 
@@ -599,7 +603,7 @@ export class Game {
     this.isAwake = false;
     this.city.setRunning(false);
     this.gestures.reset();
-    window.clearTimeout(this.saveTimer);
+    this.autoSave.cancel();
     if (this.hasUnsavedChanges) {
       this.save();
     }
@@ -655,22 +659,6 @@ export class Game {
     this.needsRender = false;
     this.view.render(this.city.getSpritesToPaint());
     this.labels.position();
-  }
-
-  private scheduleSave(delay: number) {
-    window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => {
-      // Saving takes long enough to make a moving map stutter
-      if (this.gestures.isActive()) {
-        this.scheduleSave(SAVE_RETRY);
-        return;
-      }
-
-      if (this.hasUnsavedChanges) {
-        this.save();
-      }
-      this.scheduleSave(SAVE_INTERVAL);
-    }, delay);
   }
 
   private save() {

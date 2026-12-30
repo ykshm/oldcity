@@ -599,6 +599,58 @@ async function checkLiving(browser, url) {
 }
 
 
+// What was built is saved soon, once for everything built in a row
+async function checkSaving(browser, url) {
+  const s = await open(browser, url, DEVICES.iphone14);
+  const {page} = s;
+  await newCity(page);
+  await prepareMap(page);
+  await lookAt(page, 25, 30);
+  await page.evaluate(() => {
+    const g = window.oldCity;
+    const saveCity = g.city.save.bind(g.city);
+    const build = g.placement.build.bind(g.placement);
+    window.builds = [];
+    window.saves = [];
+    g.city.save = (screen) => {
+      saveCity(screen);
+      window.saves.push({time: performance.now(), stored: localStorage.getItem('oldcityGame')});
+    };
+    g.placement.build = () => {
+      window.builds.push(performance.now());
+      return build();
+    };
+    // The one that happens every 30 seconds must not get in between
+    g.autoSave.cancel();
+    g.autoSave.schedule();
+  });
+
+  await chooseTool(page, 'residential');
+  for (const x of [22, 25, 28]) {
+    await tapTile(s, x, 30);
+    await page.locator('#buildButton').tap();
+    await pause(GUARD);
+  }
+  await page.waitForFunction(() => window.saves.length > 0, null, {timeout: 10000}).catch(() => undefined);
+  await pause(4000);
+  const {builds, isComplete, saves} = await page.evaluate(() => {
+    const {map} = window.oldCity.city;
+    const zones = [22, 25, 28].map((x) => map.getTileValue(x, 30));
+    const last = window.saves[window.saves.length - 1];
+    const stored = last && JSON.parse(last.stored).map;
+    const saved = stored && [22, 25, 28].map((x) => stored[30 * 120 + x].value & 0x3ff);
+    return {builds: window.builds, saves: window.saves.map(({time}) => time),
+            isComplete: zones.every((tile) => tile === 244) && String(saved) === String(zones)};
+  });
+  const last = builds[builds.length - 1];
+  check('saving: soon after building, once for three buildings', builds.length === 3 && saves.length === 1 && isComplete &&
+        saves[0] - last > 2900 && saves[0] - last < 4500,
+        `${builds.length} built in ${((last - builds[0]) / 1000).toFixed(1)}s, ` +
+        `saved ${saves.map((time) => ((time - last) / 1000).toFixed(2)).join()}s after the last, complete: ${isComplete}`);
+  await finish(s, 'saving');
+}
+
+
 async function checkGrid(browser, url) {
   const s = await open(browser, url, DEVICES.iphone14, {cpu: 4});
   const {page} = s;
@@ -827,6 +879,7 @@ run(async (browser, url) => {
   await checkInspection(browser, url);
   await checkAnnouncements(browser, url);
   await checkLiving(browser, url);
+  await checkSaving(browser, url);
   await checkGrid(browser, url);
   await measurePlans(browser, url);
   await checkScreens(browser, url);
