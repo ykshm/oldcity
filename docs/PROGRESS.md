@@ -57,7 +57,7 @@
 |---|---|---|
 | 1 | 表示名「Old City」、改変版の明記、由来と商標表示、README と about の書き換え。Tweet、寄付の案内、Google Fonts を外す | 済み(169fc09) |
 | 2 | 土台: `jest.config` の改名、`getBuildId` の例外処理、保存のキー、再開の不具合、シミュレーションの結果を改修前後で比べるテスト | 済み(ce14128)。詳細は `docs/stage1-foundation.md` |
-| 3 | 画面の案を3つ示し、持ち主が選ぶ(`docs/design/screen-proposals.md`) | 見本を作成中 |
+| 3 | 画面の案を3つ示し、持ち主が選ぶ(`docs/design/screen-proposals.md`、見本は `docs/design/mockups/`) | 見本を持ち主に送った。選択待ち |
 | 4 | 画面の骨組み。文言を1か所に集めて日本語にする | 未着手 |
 | 5 | 地図の操作 | 未着手 |
 | 6 | ダイアログ(予算、評価、災害、設定、調査) | 未着手 |
