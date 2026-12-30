@@ -16,6 +16,7 @@ module.exports = {
   testEnvironment: "node",
   testMatch: ["**/test/*.ts", "**/test/**/*.ts"],
   transform: {
-    "^.+\\.ts$": "ts-jest"
+    // The simulation itself is written as .js ES modules, so those need transforming too
+    "^.+\\.[tj]s$": "ts-jest"
   }
 };

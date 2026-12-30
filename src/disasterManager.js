@@ -30,6 +30,20 @@ var DisasterManager = EventEmitter(function(map, spriteManager, gameLevel) {
 });
 
 
+var saveProps = ['disastersEnabled'];
+
+DisasterManager.prototype.save = function(saveData) {
+  for (var i = 0, l = saveProps.length; i < l; i++)
+    saveData[saveProps[i]] = this[saveProps[i]];
+};
+
+
+DisasterManager.prototype.load = function(saveData) {
+  for (var i = 0, l = saveProps.length; i < l; i++)
+    this[saveProps[i]] = saveData[saveProps[i]];
+};
+
+
 var DisChance = [479, 239, 59];
 
 DisasterManager.prototype.doDisasters = function(census) {

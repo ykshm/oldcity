@@ -159,6 +159,7 @@ Simulation.prototype.save = function(saveData) {
   this._valves.save(saveData);
   this.budget.save(saveData);
   this._census.save(saveData);
+  this.disasterManager.save(saveData);
 };
 
 
@@ -171,6 +172,7 @@ Simulation.prototype.load = function(saveData) {
   this._valves.load(saveData);
   this.budget.load(saveData);
   this._census.load(saveData);
+  this.disasterManager.load(saveData);
 };
 
 

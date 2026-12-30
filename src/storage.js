@@ -51,6 +51,11 @@ var transitionOldSave = function(savedGame) {
       savedGame.cityCentreX = Math.floor(savedGame.width / 2);
       savedGame.cityCentreY = Math.floor(savedGame.height / 2);
 
+      /* falls through */
+    case 3:
+      // Disasters were always off after loading a version 3 game
+      savedGame.disastersEnabled = false;
+
       break;
 
     default:
@@ -66,8 +71,8 @@ var Storage = {
 };
 
 
-Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(3));
-Object.defineProperty(Storage, 'KEY', MiscUtils.makeConstantDescriptor('micropolisJSGame'));
+Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(4));
+Object.defineProperty(Storage, 'KEY', MiscUtils.makeConstantDescriptor('oldcityGame'));
 Object.defineProperty(Storage, 'canStore', MiscUtils.makeConstantDescriptor(window.localStorage !== undefined));
 
 

@@ -97,11 +97,12 @@ function addProductionConfigTo(options) {
 
 function getBuildId() {
   // Technically don't need to use the webpack plugin, as not passing it to Webpack...
-  const gitPlugin = new GitRevisionPlugin({
-    commitHashCommand: `log -1 --pretty=format:'%h' main`
-  });
-
-  return gitPlugin.commithash().slice(0, 12);
+  try {
+    return new GitRevisionPlugin().commithash().slice(0, 12);
+  } catch (e) {
+    // There may be no git history, for example when building from an unpacked archive
+    return 'unknown';
+  }
 }
 
 function commonOptions() {

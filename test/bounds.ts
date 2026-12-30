@@ -17,18 +17,23 @@ describe("the Bounds class", () => {
             jest.mock("../src/debugAssert");
         });
 
-        it("should assert if constructed with a zero width", () => {
-            // tslint:disable-next-line:no-unused-expression
-            new Bounds(STARTX, STARTY, 0, HEIGHT);
+        // Upstream deliberately commented out the asserts in the Bounds constructor in 46b9d79 ("Remove the stripping
+        // of debug asserts for the moment"): the plugin that stripped asserts from production builds had disappeared,
+        // and an assert that reaches players raises an alert. The tests were not updated at that time. They now
+        // describe the current behaviour: an empty region is accepted silently, and contains nothing.
 
-            expect(assert).toHaveBeenCalled();
+        it("should accept a zero width without asserting, and contain nothing", () => {
+            const bounds = new Bounds(STARTX, STARTY, 0, HEIGHT);
+
+            expect(assert).not.toHaveBeenCalled();
+            expect(bounds.contains(new Position(STARTX, STARTY))).toBe(false);
         });
 
-        it("should assert if constructed with a zero height", () => {
-            // tslint:disable-next-line:no-unused-expression
-            new Bounds(STARTX, STARTY, WIDTH, 0);
+        it("should accept a zero height without asserting, and contain nothing", () => {
+            const bounds = new Bounds(STARTX, STARTY, WIDTH, 0);
 
-            expect(assert).toHaveBeenCalled();
+            expect(assert).not.toHaveBeenCalled();
+            expect(bounds.contains(new Position(STARTX, STARTY))).toBe(false);
         });
     });
 
