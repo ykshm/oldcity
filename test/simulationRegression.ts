@@ -110,7 +110,8 @@ function recordMessages(simulation: any, Messages: any): string[] {
     return messages;
 }
 
-function playScenario(): string[] {
+// Both scenarios play the first twelve years in the same way
+function playScenario(withDisasters: boolean): string[] {
     const {BaseTool, GameTools, MapGenerator, Messages, Simulation} = loadModules();
     const results: string[] = [];
     seedRandom(1989);
@@ -132,6 +133,12 @@ function playScenario(): string[] {
     };
     const checkpoint = (label: string) => results.push(`${label}: ${summarise(simulation, messages)}`);
 
+    const buildTransport = (row: number) => {
+        for (let x = 0; x < 3 * COLUMNS; x++) {
+            build(row % 3 === 2 ? "rail" : "road", ORIGIN_X + x, ORIGIN_Y + 8 * row + 3);
+        }
+    };
+
     checkpoint("new map");
 
     // With the initial funds only: one coal plant, and more than can be paid for
@@ -145,9 +152,7 @@ function playScenario(): string[] {
     const zones = ["residential", "residential", "commercial", "industrial", "residential", "industrial"];
     for (let row = 0; row < ROWS; row++) {
         const top = ORIGIN_Y + 8 * row;
-        for (let x = 0; x < 3 * COLUMNS; x++) {
-            build(row % 3 === 2 ? "rail" : "road", ORIGIN_X + x, top + 3);
-        }
+        buildTransport(row);
         for (let column = 0; column < COLUMNS; column++) {
             build(zones[(row + column) % zones.length], ORIGIN_X + 3 * column + 1, top + 1);
             build(zones[(row + 2 * column) % zones.length], ORIGIN_X + 3 * column + 1, top + 5);
@@ -203,6 +208,25 @@ function playScenario(): string[] {
     run(loaded, 2 * TICKS_PER_YEAR);
     results.push(`loaded copy: ${summarise(loaded, loadedMessages)}`);
 
+    const finish = () => {
+        results.push(`built: ${JSON.stringify(built)}`);
+        results.push(`messages: ${messages.filter((m, i) => messages.indexOf(m) === i).sort().join("; ")}`);
+        return results;
+    };
+
+    if (!withDisasters) {
+        // Repair the roads that the low budgets have ruined, and keep them that way, so that there is traffic
+        simulation.budget.roadPercent = simulation.budget.firePercent = simulation.budget.policePercent = 1;
+        for (let row = 0; row < ROWS; row++) {
+            buildTransport(row);
+        }
+        for (let i = 1; i <= 6; i++) {
+            run(simulation, 3 * TICKS_PER_YEAR);
+            checkpoint(`peace ${i}`);
+        }
+        return finish();
+    }
+
     // Every disaster the player can ask for, then the random ones
     const disasters: Array<[string, () => void]> = [
         ["monster", () => simulation.spriteManager.makeMonster()],
@@ -223,9 +247,7 @@ function playScenario(): string[] {
         checkpoint(`random disasters ${i}`);
     }
 
-    results.push(`built: ${JSON.stringify(built)}`);
-    results.push(`messages: ${messages.filter((m, i) => messages.indexOf(m) === i).sort().join("; ")}`);
-    return results;
+    return finish();
 }
 
 const ORIGIN_X = 20;
@@ -278,6 +300,23 @@ const EXPECTED_SCENARIO: string[] = [
     ' Roads need funding; Tax too high; Tornado sighted',
 ];
 
+// The disasters above cut the power, and most of the city empties. Without them it keeps growing for thirty years.
+// The checkpoints before these are the same as above
+const EXPECTED_WITHOUT_DISASTERS: string[] = [
+    "loaded copy: 1914/1, funds 199218, pop 21180, score 411, traffic 678, tiles 0e804cb7, state 0a087727",
+    "peace 1: 1915/1, funds 197468, pop 28160, score 470, traffic 1690, tiles c357e5d9, state 6380e0b3",
+    "peace 2: 1918/1, funds 197582, pop 28200, score 404, traffic 1784, tiles 6db75acf, state b7443a34",
+    "peace 3: 1921/1, funds 197896, pop 38360, score 468, traffic 3282, tiles 43b9156b, state 80d3f83a",
+    "peace 4: 1924/1, funds 197978, pop 34900, score 459, traffic 3498, tiles 3123ecc6, state 0ddccc6c",
+    "peace 5: 1927/1, funds 198453, pop 33980, score 421, traffic 5130, tiles 7be54cad, state 58322eeb",
+    "peace 6: 1930/1, funds 198845, pop 39800, score 472, traffic 5180, tiles 4c8155b4, state a3323c6f",
+    'built: {"coal":1,"nuclear":3,"road":374,"residential":98,"commercial":36,"industrial":56,"rail":155,' +
+    '"wire":98,"police":1,"fire":1,"stadium":1,"port":1,"airport":1,"park":20,"bulldozer":2}',
+    'messages: Blackouts reported; Fire station needed; Fire station needs funding; High crime;' +
+    ' High pollution; More railways needed; Now a city; Now a town; Police need funding;' +
+    ' Police station needed; Roads need funding; Tax too high',
+];
+
 describe("the simulation", () => {
 
     beforeEach(() => {
@@ -301,10 +340,17 @@ describe("the simulation", () => {
     });
 
     it("should play the scenario to the recorded result", () => {
-        expect(playScenario()).toEqual(EXPECTED_SCENARIO);
+        expect(playScenario(true)).toEqual(EXPECTED_SCENARIO);
     });
 
     it("should give the same result when the scenario is played again", () => {
-        expect(playScenario()).toEqual(EXPECTED_SCENARIO);
+        expect(playScenario(true)).toEqual(EXPECTED_SCENARIO);
+    });
+
+    it("should play the scenario without disasters to the recorded result", () => {
+        const results = playScenario(false);
+
+        expect(results.slice(results.findIndex((line) => line.startsWith("loaded copy"))))
+            .toEqual(EXPECTED_WITHOUT_DISASTERS);
     });
 });
