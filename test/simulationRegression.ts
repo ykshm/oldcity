@@ -8,7 +8,7 @@
 // Guards the rules of the simulation. A fixed scenario is played with a seeded random number generator and a fake
 // clock, and the outcome is compared with recorded values. A failure means that the simulation no longer behaves as it
 // did: do not update the recorded values unless the rules were meant to change. See docs/stage1-foundation.md, and
-// docs/simulation-fixes.md for the one time they were updated.
+// docs/simulation-fixes.md for the times they were updated.
 
 // Some settings, such as auto-bulldoze, are shared by everything created from the same modules. Every city in this file
 // therefore gets a fresh copy of the modules. They are untyped Javascript, hence the "any"
@@ -252,30 +252,30 @@ const EXPECTED_MAPS: {[seed: number]: string} = {
 const EXPECTED_SCENARIO: string[] = [
     "new map: 1900/1, funds 20000, pop 0, score 500, traffic 0, tiles 7c473cd0, state ac1d2b80",
     "zones built: 1900/1, funds 216702, pop 0, score 500, traffic 0, tiles da124024, state 07eadfe2",
-    "3 years on: 1903/1, funds 215918, pop 10340, score 283, traffic 872, tiles 8463c213, state 435405d4",
-    "services, year 1: 1904/1, funds 196319, pop 15980, score 416, traffic 2284, tiles d4871b42, state 65cac2be",
-    "services, year 2: 1905/1, funds 196199, pop 17140, score 208, traffic 3810, tiles 1e78e9e9, state 0947bbbb",
-    "services, year 3: 1906/1, funds 196338, pop 25640, score 346, traffic 3708, tiles f09266a5, state 9610e974",
-    "services, year 4: 1907/1, funds 196606, pop 31900, score 404, traffic 5168, tiles 9651eb6d, state 5d38459c",
-    "services, year 5: 1908/1, funds 196857, pop 30140, score 202, traffic 5450, tiles f18b475a, state fdeb0db2",
-    "services, year 6: 1909/1, funds 197069, pop 28380, score 287, traffic 5482, tiles 798331a4, state 0506df96",
-    "manual budget: 1912/1, funds 201225, pop 25980, score 77, traffic 4318, tiles eff415bd, state 499bfe06",
-    "loaded copy: 1914/1, funds 202180, pop 36360, score 344, traffic 2442, tiles cf7eef34, state 468cdd45",
-    "monster: 1912/7, funds 201225, pop 28360, score 77, traffic 1262, tiles dd0b6f08, state cdc89b7d",
-    "tornado: 1913/1, funds 201680, pop 30540, score 159, traffic 1332, tiles 58ed2817, state 8f3d3ada",
-    "fire: 1913/7, funds 201680, pop 32520, score 159, traffic 1672, tiles 66398d56, state b39661b3",
-    "flood: 1914/1, funds 202249, pop 35380, score 251, traffic 1398, tiles 1a39abe7, state 956175d9",
-    "crash: 1914/7, funds 202249, pop 38240, score 251, traffic 1290, tiles 90e96705, state 0f09ca82",
-    "meltdown: 1915/1, funds 202770, pop 39640, score 156, traffic 1190, tiles 3f4f8882, state 8d7e7b25",
-    "random disasters 1: 1920/1, funds 205816, pop 44540, score 212, traffic 306, tiles f75a8ab6, state 712a1159",
-    "random disasters 2: 1925/1, funds 209861, pop 47520, score 40, traffic 348, tiles f5438ced, state 8a6db568",
-    "random disasters 3: 1930/1, funds 214276, pop 46580, score 84, traffic 376, tiles cad6bf35, state 3895c407",
+    "3 years on: 1903/1, funds 215892, pop 10060, score 477, traffic 908, tiles 815fa155, state c8643729",
+    "services, year 1: 1904/1, funds 196385, pop 16420, score 521, traffic 1112, tiles 96306310, state e77481f4",
+    "services, year 2: 1905/1, funds 196035, pop 12620, score 446, traffic 2746, tiles 0c257cb1, state e1562e2b",
+    "services, year 3: 1906/1, funds 195860, pop 15560, score 454, traffic 3060, tiles 328d6280, state 07fe94cf",
+    "services, year 4: 1907/1, funds 195971, pop 24600, score 484, traffic 2986, tiles 48d3b024, state 9b4a0246",
+    "services, year 5: 1908/1, funds 195948, pop 20300, score 377, traffic 3150, tiles 71107faa, state 121665e1",
+    "services, year 6: 1909/1, funds 196029, pop 23860, score 431, traffic 3576, tiles a8e3bb4a, state 23295cd1",
+    "manual budget: 1912/1, funds 198834, pop 15420, score 248, traffic 1784, tiles bc6201f1, state ba019be2",
+    "loaded copy: 1914/1, funds 199218, pop 21180, score 411, traffic 678, tiles 0e804cb7, state 0a087727",
+    "monster: 1912/7, funds 198834, pop 15420, score 248, traffic 326, tiles cc4b14e6, state c7673113",
+    "tornado: 1913/1, funds 199018, pop 19060, score 374, traffic 352, tiles 7cdf199c, state 567d6a2e",
+    "fire: 1913/7, funds 199018, pop 21860, score 374, traffic 512, tiles e5ebcb6f, state 90783a7a",
+    "flood: 1914/1, funds 199263, pop 21660, score 343, traffic 266, tiles b5d54332, state 57513971",
+    "crash: 1914/7, funds 199263, pop 22000, score 343, traffic 502, tiles 5b708255, state cb13b61c",
+    "meltdown: 1915/1, funds 199556, pop 24440, score 177, traffic 464, tiles e17a08ee, state 617d5052",
+    "random disasters 1: 1920/1, funds 200336, pop 10400, score 9, traffic 316, tiles f667b1af, state f6bf5f0e",
+    "random disasters 2: 1925/1, funds 199573, pop 3020, score 1, traffic 156, tiles 44a54740, state 2feaba94",
+    "random disasters 3: 1930/1, funds 198401, pop 1060, score 2, traffic 0, tiles 1fa175ea, state c6399ede",
     'built: {"coal":1,"nuclear":3,"road":342,"residential":98,"commercial":36,"industrial":56,"rail":144,' +
     '"wire":98,"police":1,"fire":1,"stadium":1,"port":1,"airport":1,"park":20,"bulldozer":2}',
     'messages: Blackouts reported; Fire station needed; Fire station needs funding; Fire!;' +
-    ' Flooding reported; High crime; High pollution; Monster sighted; More railways needed;' +
-    ' More roads needed; Now a city; Now a town; Nuclear Meltdown; Plane crashed; Police need funding;' +
-    ' Police station needed; Roads need funding; Tax too high; Tornado sighted; Train crashed',
+    ' Flooding reported; High crime; High pollution; Monster sighted; More railways needed; Now a city;' +
+    ' Now a town; Nuclear Meltdown; Plane crashed; Police need funding; Police station needed;' +
+    ' Roads need funding; Tax too high; Tornado sighted',
 ];
 
 describe("the simulation", () => {

@@ -292,8 +292,8 @@ Evaluation.prototype.getScore = function(simData) {
     // If the city is growing, scale score by percentage growth in population
     scale = (this.cityPopDelta / this.cityPop) + 1.0;
   } else if (this.cityPopDelta < 0) {
-    // If the city is shrinking, scale down by up to 5% based on level of outward migration
-    scale = 0.95 + Math.floor(this.cityPopDelta / (this.cityPop - this.cityPopDelta));
+    // If the city is shrinking, scale down by 5%, and by the percentage of the population that has left
+    scale = 0.95 + (this.cityPopDelta / (this.cityPop - this.cityPopDelta));
   }
 
   score = Math.round(score * scale);

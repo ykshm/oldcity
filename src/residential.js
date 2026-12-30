@@ -51,7 +51,7 @@ var getZonePopulation = function(map, x, y, tileValue) {
   if (tileValue === TileValues.FREEZ)
     return getFreeZonePopulation(map, x, y, tileValue);
 
-  var populationIndex = Math.floor((tileValue - TileValues.RZB) / 9) % 4 + 1;
+  var populationIndex = Math.floor((tileValue - TileValues.RZB) / 9) % 4;
   return populationIndex * 8 + 16;
 };
 

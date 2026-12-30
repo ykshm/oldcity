@@ -301,11 +301,88 @@ describe("the corrected porting errors", () => {
         expect(flooded).toBe(1);
     });
 
-    it("should report the population of a residential zone given its tile", () => {
-        const {getZonePopulation} = modules.Residential;
-        const value = T.RZB + 9;
+    describe("residential zones", () => {
+        const HOUSED = 8;
 
-        expect(getZonePopulation(map, 10, 10, new modules.Tile(value))).toBe(getZonePopulation(map, 10, 10, value));
+        // The population of the zone as the census counts it
+        const populationAfterScan = (simulation: any) => {
+            scan(simulation, modules.Residential, 10, 10);
+            return modules.Residential.getZonePopulation(map, 10, 10, map.getTileValue(10, 10));
+        };
+
+        it("should hold 16, 24, 32 or 40 people, whatever the land value", () => {
+            const {getZonePopulation} = modules.Residential;
+            for (let i = 0; i < 16; i++) {
+                const value = T.RZB + i * 9;
+                expect(getZonePopulation(map, 10, 10, value)).toBe(16 + (i % 4) * 8);
+                expect(getZonePopulation(map, 10, 10, new modules.Tile(value))).toBe(16 + (i % 4) * 8);
+            }
+        });
+
+        it("should empty step by step, down to single houses and then an empty zone", () => {
+            const simulation = newSimulation();
+            map.putZone(10, 10, T.RZB + 27, 3);
+            // The zone tries to reach a road each time, and there is none
+            fixRandom(0);
+
+            expect([1, 2, 3].map(() => populationAfterScan(simulation))).toEqual([32, 24, 16]);
+
+            expect(populationAfterScan(simulation)).toBe(HOUSED);
+            expect(map.getTileValue(10, 10)).toBe(T.FREEZ);
+            expect(map.getTile(10, 10).isZone()).toBe(true);
+            const houses = tileValuesAround(10, 10);
+            houses.splice(4, 1);
+            expect(houses.every((value) => value >= T.LHTHR && value <= T.HHTHR)).toBe(true);
+            // Nothing outside the zone changes
+            expect(map.getTileValue(8, 10)).toBe(T.DIRT);
+            expect(map.getTileValue(12, 10)).toBe(T.DIRT);
+
+            const populations = [];
+            for (let i = 0; i < HOUSED; i++) {
+                populations.push(populationAfterScan(simulation));
+            }
+            expect(populations).toEqual([7, 6, 5, 4, 3, 2, 1, 0]);
+            // Exactly what a new residential zone looks like
+            expect(tileValuesAround(10, 10)).toEqual([240, 241, 242, 243, 244, 245, 246, 247, 248]);
+        });
+
+        it("should grow through every density", () => {
+            const simulation = newSimulation();
+            map.putZone(10, 10, T.RZB, 3);
+            map.addTileFlags(10, 10, F.POWERBIT);
+            roadBetween(8, 12, 12);
+            simulation.blockMaps.landValueMap.worldSet(10, 10, 250);
+            simulation._valves.resValve = 1500;
+            simulation._traffic.makeTraffic = () => modules.Traffic.ROUTE_FOUND;
+            fixRandom(0);
+            // The roll for growth is the only one that needs a value other than 0
+            jest.spyOn(require("../src/random").Random, "getRandom16Signed").mockReturnValue(-32768);
+
+            expect([1, 2, 3, 4].map(() => populationAfterScan(simulation))).toEqual([24, 32, 40, 40]);
+        });
+    });
+
+    it.each([
+        [900, 1000, 0.85],
+        [990, 1000, 0.94],
+        [400, 1000, 0.35],
+    ])("should scale the score by the share of people who left: %s remain of %s", (now, before, scale) => {
+        const simulation = newSimulation();
+        const {evaluation} = simulation;
+        evaluation.doProblems(simulation._census, simulation.budget, simulation.blockMaps);
+        simulation.budget.cityTax = 0;
+        const scoreFor = (delta: number) => {
+            evaluation.cityPop = now;
+            evaluation.cityPopDelta = delta;
+            evaluation.cityScore = 0;
+            evaluation.getScore(simulation._constructSimData());
+            return evaluation.cityScore;
+        };
+
+        const unchanged = scoreFor(0);
+        expect(unchanged).toBeGreaterThan(400);
+        // The score is rounded on the way
+        expect(Math.abs(scoreFor(now - before) - unchanged * scale)).toBeLessThanOrEqual(1);
     });
 
     it.each([[0, 1], [1, 0], [2, -1]])("should judge the need for hospitals when there are %s", (hospitals, need) => {
