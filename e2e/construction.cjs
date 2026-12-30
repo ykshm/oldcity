@@ -7,7 +7,7 @@
 
 // Building, inspecting places and announcements, on simulated iPhones. See README.md
 
-const {DEVICES, camera, check, checkLayout, finish, near, newCity, open, pause, picture, run, settled, text} =
+const {DEVICES, camera, check, checkLayout, finish, mapPoint, near, newCity, open, pause, picture, run, settled, text} =
   require('./common.cjs');
 
 const BUILDINGS = {residential: 'zones', commercial: 'zones', industrial: 'zones', coal: 'power', nuclear: 'power',
@@ -489,6 +489,13 @@ async function checkAnnouncements(browser, url) {
   await say('More residential needed');
   await pause(300);
   check('news: is not repeated right away', !await isShown());
+  for (let i = 0; i < 5; i++) {
+    await say('Not enough power');
+    await pause(1200);
+  }
+  await pause(300);
+  check('news: a power cut that goes on is mentioned once', !await isShown() && await page.evaluate(() =>
+    window.oldCity.notices.history.filter((entry) => entry.subject === 'Not enough power')[0].count) === 1);
 
   await lookAt(page, 30, 30);
   await say('Fire!', {showable: true, x: 90, y: 80});
@@ -497,10 +504,46 @@ async function checkAnnouncements(browser, url) {
   await picture(page, 'news-disaster');
   await say('Stadium needed');
   check('news: a disaster is not replaced by wishes', await text(page, 'noticeText') === '火災が発生しました');
-  await page.locator('#notice').tap();
+
+  // The map works as if nothing were in front of it
+  await pause(GUARD);
+  const box = await page.locator('#notice').boundingBox();
+  const button = await page.locator('#noticeAction').boundingBox();
+  check('news: is as wide as its text', box.width < 280, `${Math.round(box.width)}px`);
+  check('news: has a button large enough for a finger', button.width >= 44 && button.height >= 44,
+        `${Math.round(button.width)}x${Math.round(button.height)}`);
+  const under = [box.x + 50, box.y + box.height / 2];
+  const was = await camera(page);
+  await s.touch.gesture([under], [[under[0] + 60, under[1] + 80]]);
+  const is = await camera(page);
+  check('news: the map can be dragged from there', near(was.x - is.x, 60, 0.01) && near(was.y - is.y, 80, 0.01));
+  await chooseTool(page, 'road');
+  const place = await mapPoint(page, ...under);
+  await tapAt(s.touch, under, 50);
+  const start = await page.evaluate(() => window.oldCity.placement.start);
+  check('news: the place behind it can be marked', start !== null && start.x === Math.floor(place.x) &&
+        start.y === Math.floor(place.y), JSON.stringify([start, place]));
+  await pause(500);
+  check('news: what is marked is moved clear of it', await isShown());
+  await page.evaluate(() => {
+    const {camera: c, placement: p} = window.oldCity;
+    c.y = p.start.y * c.tileSize - document.getElementById('notice').getBoundingClientRect().top - 5;
+    c.x = p.start.x * c.tileSize - 60;
+    window.oldCity.needsRender = true;
+  });
+  await pause(400);
+  check('news: makes way for what is marked', !await isShown());
+  await picture(page, 'news-made-way');
+  await page.locator('#cancelPlanButton').tap();
+  await pause(GUARD);
+  check('news: and comes back', await isShown());
+  await page.locator('#toolbar [data-tool="view"]').tap();
+  await pause(GUARD);
+
+  await page.locator('#noticeAction').tap();
   await settled(page);
   const {centre} = await camera(page);
-  check('news: pressing it shows the place', near(centre.x, 90.5, 0.1) && near(centre.y, 80.5, 0.1), `${centre.x}, ${centre.y}`);
+  check('news: the button shows the place', near(centre.x, 90.5, 0.1) && near(centre.y, 80.5, 0.1), `${centre.x}, ${centre.y}`);
   await pause(300);
   check('news: and puts it away', !await isShown());
 

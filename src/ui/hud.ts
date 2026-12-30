@@ -5,6 +5,7 @@
  *
  */
 
+import { Area } from './camera';
 import { City } from './city';
 import { byId, setText, setVisible } from './dom';
 import { Notice, NoticeKind } from './notices';
@@ -18,13 +19,15 @@ import { strings } from './strings';
 const DEMAND_RANGES = [2000, 1500, 1500];
 const DEMAND_BAR_HEIGHT = 12; // px either side of the axis
 const NOTICE_TIME = 3000;
+// The button to go to a place may appear just where the player was about to press the map
+const GUARD_TIME = 400; // ms
 
 export interface HudListener {
   onPause(): void;
   onMenu(): void;
   // The figures at the top were pressed
   onFigures(): void;
-  // The announcement was pressed
+  // The button in the announcement was pressed
   onNotice(): void;
 }
 
@@ -36,9 +39,11 @@ export class Hud {
   private demand = byId('demand');
   private demandBars = Array.prototype.slice.call(document.querySelectorAll('#demand .bar')) as HTMLElement[];
   private pauseButton = byId('pauseButton');
-  private notice = byId<HTMLButtonElement>('notice');
+  private notice = byId('notice');
   private noticeText = byId('noticeText');
   private noticeTimer = 0;
+  private noticeArea: Area | null = null;
+  private offeredAt = 0;
   // An answer to something the player did. For a moment, it hides the simulation's announcement
   private answer: string | null = null;
   private announcement: Notice | null = null;
@@ -48,8 +53,11 @@ export class Hud {
     byId('menuButton').addEventListener('click', () => listener.onMenu());
     byId('figures').addEventListener('click', () => listener.onFigures());
 
-    setText(byId('noticeAction'), strings.showPlace);
-    this.notice.addEventListener('click', () => listener.onNotice());
+    byId('noticeAction').addEventListener('click', () => {
+      if (performance.now() - this.offeredAt >= GUARD_TIME) {
+        listener.onNotice();
+      }
+    });
 
     this.update();
   }
@@ -92,22 +100,48 @@ export class Hud {
     this.updateNotice();
   }
 
+  // Where on the screen the announcement is, or null if there is none. An answer to the player doesn't count: it is
+  // about what the player is doing
+  getAnnouncementArea(): Area | null {
+    if (this.answer !== null || this.announcement === null) {
+      return null;
+    }
+    if (this.noticeArea === null) {
+      const {bottom, left, right, top} = this.notice.getBoundingClientRect();
+      this.noticeArea = {bottom, left, right, top};
+    }
+    return this.noticeArea;
+  }
+
+  // The size of the screen has changed
+  forgetLayout() {
+    this.noticeArea = null;
+  }
+
+  // Hides the announcement for as long as it covers something more important
+  setInTheWay(isInTheWay: boolean) {
+    this.notice.classList.toggle('isInTheWay', isInTheWay);
+  }
+
   private updateNotice() {
     const {announcement, answer, notice} = this;
     const isShown = answer !== null || announcement !== null;
+    const wasShown = notice.classList.contains('isShown');
     notice.classList.toggle('isShown', isShown);
+    this.noticeArea = null;
     if (!isShown) {
       // The text stays while it fades
-      notice.disabled = true;
       return;
     }
 
     const kind: NoticeKind = answer === null && announcement !== null ? announcement.kind : 'neutral';
     const hasPlace = answer === null && announcement !== null && announcement.place !== null;
+    if (hasPlace && !(notice.classList.contains('hasPlace') && wasShown)) {
+      this.offeredAt = performance.now();
+    }
     setText(this.noticeText, answer !== null ? answer : strings.announcements[(announcement as Notice).subject]);
     ['good', 'neutral', 'bad', 'disaster'].forEach((name) => notice.classList.toggle(name, name === kind));
     notice.classList.toggle('hasPlace', hasPlace);
-    notice.disabled = !hasPlace;
   }
 
   private updateDemand() {

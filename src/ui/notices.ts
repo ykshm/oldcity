@@ -11,11 +11,11 @@ import { Text as UntypedText } from '../text';
 /*
  * Decides which of the simulation's announcements are shown, and for how long.
  *
- * The simulation repeats itself: as long as the city needs homes, it says so every minute or so. An announcement that
- * was on the screen not long ago is left out, and one that is still there just stays. Disasters are different: they
- * take precedence, and stay longer.
+ * The simulation repeats itself: as long as the city needs homes, it says so every minute or so. What is known already is
+ * left out for a long while. Something that happened is different: it is news every time. Disasters also take
+ * precedence, and stay longer.
  *
- * Everything is kept in the history, whether it was shown or not.
+ * Everything but the repetitions is kept in the history, whether it was shown or not.
  */
 
 const Text = UntypedText as any;
@@ -43,10 +43,15 @@ export interface HistoryEntry extends Notice {
 const SHOW_TIME = 5000;
 const SHOW_TIME_DISASTER = 12000;
 const SHORTEST_TIME = 2500;        // Time to read one before the next replaces it
-const REPEAT_TIME = 60 * 1000;     // Not shown again within this time after it disappeared
-const REPEAT_TIME_DISASTER = 10 * 1000;
+// How long it takes before a lasting condition is worth mentioning again. Both must have passed since it was shown
+const REPEAT_TIME = 60 * 1000;
+const REPEAT_MONTHS = 12;
 const DISASTER_SILENCE = 20 * 1000; // As in the original: no good or neutral news this soon after a disaster
 const HISTORY_LENGTH = 100;
+
+// What happened, as opposed to what is the case. Disasters and accidents belong here too
+const EVENTS = [Messages.REACHED_CAPITAL, Messages.REACHED_CITY, Messages.REACHED_MEGALOPOLIS, Messages.REACHED_METROPOLIS,
+                Messages.REACHED_TOWN, Messages.WELCOME];
 
 const PRIORITIES: {[kind: string]: number} = {good: 1, neutral: 0, bad: 2, disaster: 3};
 
@@ -58,6 +63,11 @@ export function getNoticeKind(subject: string): NoticeKind | null {
          Text.neutralMessages[subject] ? 'neutral' : null;
 }
 
+// Does it report something that lasts, and is therefore repeated until the player does something about it?
+export function isCondition(subject: string): boolean {
+  return getNoticeKind(subject) !== 'disaster' && EVENTS.indexOf(subject) === -1;
+}
+
 export class Notices {
   // Most recent first
   readonly history: HistoryEntry[] = [];
@@ -67,7 +77,8 @@ export class Notices {
   private shownAt = 0;
   private endsAt = 0;
   private lastDisaster = -Infinity;
-  private lastSeen: {[subject: string]: number} = {};
+  private lastSeen: {[subject: string]: {month: number, time: number}} = {};
+  private month = 0;
 
   constructor(private isOnMap: (x: number, y: number) => boolean) {}
 
@@ -82,7 +93,16 @@ export class Notices {
                      this.isOnMap(data.x, data.y);
     const place = hasPlace ? {x: (data as any).x, y: (data as any).y} : null;
     const notice: Notice = {kind, place, sprite: data && data.sprite || null, subject};
-    const wasRecent = this.wasSeenRecently(notice, now);
+    this.month = date.year * 12 + date.month;
+    const {current} = this;
+    const isShown = current !== null && current.subject === subject;
+    if (isCondition(subject) && this.wasSeenRecently(subject, now)) {
+      if (isShown) {
+        // It now refers to the latest place
+        this.current = notice;
+      }
+      return isShown;
+    }
     this.record(notice, date);
 
     if (kind === 'disaster') {
@@ -91,17 +111,11 @@ export class Notices {
       return false;
     }
 
-    const {current} = this;
-    if (current !== null && current.subject === subject) {
-      // It stays, and now refers to the latest place
+    if (isShown) {
+      // It happened again. It stays longer, and refers to the latest place
       this.current = notice;
       this.endsAt = Math.max(this.endsAt, now + getShowTime(kind));
-      this.lastSeen[subject] = this.endsAt;
       return true;
-    }
-
-    if (wasRecent) {
-      return false;
     }
 
     if (current === null || kind === 'disaster' ||
@@ -139,9 +153,6 @@ export class Notices {
 
   // Ends the current one, for example because the player pressed it
   dismiss(now: number) {
-    if (this.current !== null) {
-      this.lastSeen[this.current.subject] = now;
-    }
     this.current = null;
 
     if (this.next !== null) {
@@ -150,19 +161,16 @@ export class Notices {
   }
 
   private show(notice: Notice, now: number) {
-    if (this.current !== null) {
-      this.lastSeen[this.current.subject] = now;
-    }
     this.current = notice;
     this.next = null;
     this.shownAt = now;
     this.endsAt = now + getShowTime(notice.kind);
-    this.lastSeen[notice.subject] = this.endsAt;
+    this.lastSeen[notice.subject] = {month: this.month, time: now};
   }
 
-  private wasSeenRecently({subject, kind}: Notice, now: number): boolean {
+  private wasSeenRecently(subject: string, now: number): boolean {
     const last = this.lastSeen[subject];
-    return last !== undefined && now - last < (kind === 'disaster' ? REPEAT_TIME_DISASTER : REPEAT_TIME);
+    return last !== undefined && (now - last.time < REPEAT_TIME || this.month - last.month < REPEAT_MONTHS);
   }
 
   private record(notice: Notice, date: {year: number, month: number}) {

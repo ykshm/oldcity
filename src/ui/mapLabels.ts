@@ -9,7 +9,7 @@ import { Area, Camera } from './camera';
 import { Place } from './construction';
 import { byId, setText, setVisible } from './dom';
 import { Inspection } from './inspection';
-import { placeLabel, Size } from './labelLayout';
+import { overlaps, placeLabel, Size } from './labelLayout';
 import { Placement } from './placement';
 import { strings } from './strings';
 
@@ -30,6 +30,7 @@ export class MapLabels {
   private planTitle = byId('planTitle');
   private planNote = byId('planNote');
   private planSize: Size | null = null;
+  private planPosition = {left: 0, top: 0};
 
   private card = byId('inspection');
   private cardSize: Size | null = null;
@@ -131,6 +132,18 @@ export class MapLabels {
     return [{bottom, left, right, top}];
   }
 
+  // Does this part of the screen hide some of what would be built, or its label?
+  isPlanBehind(area: Area): boolean {
+    const {plan} = this.placement;
+    if (plan === null) {
+      return false;
+    }
+    const {left, top} = this.planPosition;
+    const {width, height} = this.getPlanSize() as Size;
+    return overlaps({bottom: top + height, left, right: left + width, top}, area) ||
+           plan.cells.some((cell) => overlaps(this.camera.mapToScreen(toArea(cell, cell)), area));
+  }
+
   // Call whenever the map may have moved
   position() {
     if (this.placement.plan === null && this.inspected === null) {
@@ -149,7 +162,8 @@ export class MapLabels {
       const all = toArea({x: Math.min(...xs), y: Math.min(...ys)}, {x: Math.max(...xs), y: Math.max(...ys)});
       const last = end || start;
       const targets = this.placement.isLine ? [all, toArea(last, last)] : [all];
-      move(this.planLabel, placeLabel(size, targets.map((t) => this.camera.mapToScreen(t)), top, obstacles));
+      this.planPosition = placeLabel(size, targets.map((t) => this.camera.mapToScreen(t)), top, obstacles);
+      move(this.planLabel, this.planPosition);
     }
 
     if (this.inspected !== null) {

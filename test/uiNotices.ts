@@ -8,7 +8,7 @@
 import * as Messages from "../src/messages";
 import { inspect } from "../src/ui/inspection";
 import { placeLabel } from "../src/ui/labelLayout";
-import { getNoticeKind, Notices } from "../src/ui/notices";
+import { getNoticeKind, isCondition, Notices } from "../src/ui/notices";
 import { strings } from "../src/ui/strings";
 const { GameMap } = require("../src/gameMap.js");
 const { Simulation } = require("../src/simulation.js");
@@ -43,27 +43,58 @@ describe("announcements", () => {
         expect(notices.current).toBeNull();
     });
 
-    it("should not come back over and over", () => {
+    // Announces it every ten seconds, and counts how often it appears
+    const countAppearances = (message: string, seconds: number, monthsPerMinute: number) => {
         const notices = make();
         let appearances = 0;
-        for (let now = 0; now < 120000; now += 100) {
+        for (let now = 0; now < seconds * 1000; now += 100) {
             const wasShown = notices.current !== null;
             if (now % 10000 === 0) {
-                notices.announce({subject: Messages.NEED_MORE_ROADS}, DATE, now);
+                const months = Math.floor(now / 60000 * monthsPerMinute);
+                notices.announce({subject: message}, {year: 1900 + Math.floor(months / 12), month: months % 12}, now);
             }
             notices.advance(now);
             appearances += !wasShown && notices.current !== null ? 1 : 0;
         }
+        return {appearances, notices};
+    };
+
+    it("should mention what lasts only once a year, and only once a minute", () => {
+        // Fast: a year takes 15 seconds. Slow: two minutes
+        expect(countAppearances(Messages.NOT_ENOUGH_POWER, 180, 48).appearances).toBe(3);
+        const {appearances, notices} = countAppearances(Messages.NOT_ENOUGH_POWER, 180, 6);
         expect(appearances).toBe(2);
         expect(notices.history).toHaveLength(1);
-        expect(notices.history[0].count).toBe(12);
+        expect(notices.history[0].count).toBe(2);
     });
 
-    it("should stay, and refer to the latest place, when repeated while shown", () => {
+    it("should always mention what happened", () => {
+        const notices = make();
+        for (const now of [0, 13000, 26000]) {
+            notices.advance(now);
+            expect(notices.announce({subject: Messages.PLANE_CRASHED}, DATE, now)).toBe(true);
+        }
+    });
+
+    it("should know what lasts from what happened", () => {
+        const events = Object.keys(Text.messageText).filter((message) => !isCondition(message));
+        expect(events.sort()).toEqual(Messages.DISASTER_MESSAGES.concat(Messages.CRASHES, [
+            Messages.WELCOME, Messages.REACHED_TOWN, Messages.REACHED_CITY, Messages.REACHED_CAPITAL,
+            Messages.REACHED_METROPOLIS, Messages.REACHED_MEGALOPOLIS]).sort());
+    });
+
+    it("should refer to the latest place when repeated while shown", () => {
         const notices = make();
         notices.announce({subject: Messages.HEAVY_TRAFFIC, data: {x: 1, y: 1}}, DATE, 0);
-        notices.announce({subject: Messages.HEAVY_TRAFFIC, data: {x: 2, y: 2}}, DATE, 4000);
-        expect(notices.advance(6000)).toBe(false);
+        expect(notices.announce({subject: Messages.HEAVY_TRAFFIC, data: {x: 2, y: 2}}, DATE, 4000)).toBe(true);
+        expect(notices.current).toMatchObject({place: {x: 2, y: 2}});
+        // Or it would stay for as long as the traffic does
+        expect(notices.advance(5000)).toBe(true);
+        expect(notices.current).toBeNull();
+
+        notices.announce({subject: Messages.FIRE_REPORTED, data: {x: 1, y: 1}}, DATE, 10000);
+        notices.announce({subject: Messages.FIRE_REPORTED, data: {x: 2, y: 2}}, DATE, 20000);
+        expect(notices.advance(31000)).toBe(false);
         expect(notices.current).toMatchObject({place: {x: 2, y: 2}});
     });
 

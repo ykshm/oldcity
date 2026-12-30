@@ -329,24 +329,23 @@ svg {
 }
 
 
-/* Notices */
+/* Notices. They lie on the map, but only the button in them reacts to the finger */
 
 #notice {
   position: absolute;
   top: calc(var(--top-bar) + var(--safe-top) + 4px);
   left: calc(8px + var(--safe-left));
-  right: calc(8px + var(--safe-right));
   display: flex;
   align-items: center;
-  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 16px - var(--safe-left) - var(--safe-right));
   height: 44px;
   padding: 0 12px;
   border-radius: 8px;
-  background: var(--panel);
-  color: inherit;
+  background: rgba(22, 24, 30, 0.76);
   font-size: 15px;
   line-height: 18px;
-  text-align: left;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -358,30 +357,39 @@ svg {
   visibility: visible;
 }
 
-#notice.isShown.hasPlace {
-  pointer-events: auto;
+/* What would be built is more important */
+#notice.isInTheWay {
+  opacity: 0;
+  visibility: hidden;
 }
 
-#notice.good { background: rgba(20, 92, 45, 0.94); }
-#notice.bad { background: rgba(122, 74, 0, 0.95); }
-#notice.disaster { background: rgba(178, 24, 24, 0.96); font-weight: 700; }
-
-#noticeText {
-  flex: 1 1 auto;
-}
+#notice.good { background: rgba(20, 92, 45, 0.8); }
+#notice.bad { background: rgba(122, 74, 0, 0.82); }
+#notice.disaster { background: rgba(178, 24, 24, 0.84); font-weight: 700; }
 
 #noticeAction {
   display: none;
   flex: 0 0 auto;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.2);
-  font-size: 13px;
+  align-items: center;
+  height: 44px;
+  margin-right: -12px;
+  padding: 0 8px 0 10px;
+  font-size: 14px;
   font-weight: 700;
 }
 
+#noticeAction span {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
 #notice.hasPlace #noticeAction {
-  display: block;
+  display: flex;
+}
+
+#notice.isShown.hasPlace:not(.isInTheWay) #noticeAction {
+  pointer-events: auto;
 }
 
 
@@ -572,7 +580,7 @@ svg {
   cursor: default;
 }
 
-#pauseButton:active, #menuButton:active, #figures:active, .wide:active, #actionBar button:enabled:active,
+#pauseButton:active, #menuButton:active, #figures:active, #noticeAction:active, .wide:active, #actionBar button:enabled:active,
 #sheet button:enabled:active, #sheet a:active, #newCityScreen button:active {
   filter: brightness(1.35);
 }

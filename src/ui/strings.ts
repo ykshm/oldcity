@@ -195,6 +195,7 @@ export const strings = {
     [Messages.REACHED_MEGALOPOLIS]: '人口が500,000人になり、巨大都市になりました',
   } as {[subject: string]: string},
   showPlace: '場所を見る',
+  showPlaceShort: '見る',
 
   close: '閉じる',
   on: 'オン',

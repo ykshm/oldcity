@@ -399,9 +399,9 @@ async function checkSheets(browser, url) {
   await page.evaluate(() => { window.oldCity.camera.centreOn(5, 5); });
   await setSpeed(page, 1);
   await page.evaluate(() => window.oldCity.city.startDisaster('fire'));
-  await pause(300);
+  await pause(500);
   const target = await page.evaluate(() => window.oldCity.notices.current && window.oldCity.notices.current.place);
-  await page.locator('#notice').tap();
+  await page.locator('#noticeAction').tap();
   await settled(page);
   at = await camera(page);
   check('disasters: the announcement leads there', target && near(at.centre.x, target.x, 14) && near(at.centre.y, target.y, 14));

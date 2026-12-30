@@ -62,8 +62,10 @@
           </button>
         </header>
 
-        <div role="status">
-          <button id="notice" type="button" disabled><span id="noticeText"></span><span id="noticeAction"></span></button>
+        <!-- Lets touches through to the map, except for the button -->
+        <div id="notice">
+          <span id="noticeText" role="status"></span>
+          <button id="noticeAction" type="button" data-label="showPlace"><span data-text="showPlaceShort"></span></button>
         </div>
 
         <button id="pauseButton" type="button">

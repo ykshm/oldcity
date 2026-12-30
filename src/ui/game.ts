@@ -264,6 +264,7 @@ export class Game {
 
     camera.setViewport(viewport);
     this.measureInset();
+    this.hud.forgetLayout();
     // The fingers' positions refer to the old layout
     this.gestures.reset();
     this.view.resize(viewport.width, viewport.height);
@@ -559,6 +560,9 @@ export class Game {
     if (isMoving || haveSpritesMoved || havePicturesChanged || this.marks.isMoving(now) || this.needsRender) {
       this.render();
     }
+
+    const announced = this.hud.getAnnouncementArea();
+    this.hud.setInTheWay(announced !== null && this.labels.isPlanBehind(announced));
 
     if (this.areFiguresStale) {
       this.areFiguresStale = false;
