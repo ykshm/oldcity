@@ -112,6 +112,25 @@ export class MapLabels {
       });
   }
 
+  // The size of the label for what would be built
+  getPlanSize(): Size | null {
+    if (this.planSize === null && this.placement.plan !== null) {
+      this.planSize = measure(this.planLabel);
+    }
+    return this.planSize;
+  }
+
+  // The size of the card about the place being inspected, which must be in view
+  getCardSize(): Size {
+    return this.cardSize = this.cardSize || measure(this.card);
+  }
+
+  // What floats on top of the map
+  getObstacles(): Area[] {
+    const {bottom, left, right, top} = byId('pauseButton').getBoundingClientRect();
+    return [{bottom, left, right, top}];
+  }
+
   // Call whenever the map may have moved
   position() {
     if (this.placement.plan === null && this.inspected === null) {
@@ -120,24 +139,22 @@ export class MapLabels {
 
     const clear = this.camera.getClearArea();
     const top = {...clear, top: clear.top + NOTICE_HEIGHT};
-    const button = byId('pauseButton').getBoundingClientRect();
-    const obstacles = [{bottom: button.bottom, left: button.left, right: button.right, top: button.top}];
+    const obstacles = this.getObstacles();
 
     const {plan, start, end} = this.placement;
     if (plan !== null && start !== null) {
-      this.planSize = this.planSize || measure(this.planLabel);
+      const size = this.getPlanSize() as Size;
       const xs = plan.cells.map((cell) => cell.x);
       const ys = plan.cells.map((cell) => cell.y);
       const all = toArea({x: Math.min(...xs), y: Math.min(...ys)}, {x: Math.max(...xs), y: Math.max(...ys)});
       const last = end || start;
       const targets = this.placement.isLine ? [all, toArea(last, last)] : [all];
-      move(this.planLabel, placeLabel(this.planSize, targets.map((t) => this.camera.mapToScreen(t)), top, obstacles));
+      move(this.planLabel, placeLabel(size, targets.map((t) => this.camera.mapToScreen(t)), top, obstacles));
     }
 
     if (this.inspected !== null) {
-      this.cardSize = this.cardSize || measure(this.card);
       const target = this.camera.mapToScreen(toArea(this.inspected, this.inspected));
-      move(this.card, placeLabel(this.cardSize, [target], top, obstacles));
+      move(this.card, placeLabel(this.getCardSize(), [target], top, obstacles));
     }
   }
 }

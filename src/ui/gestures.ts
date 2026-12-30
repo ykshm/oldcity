@@ -36,6 +36,8 @@ export interface Draggable {
   // Is there something to drag here?
   grab(x: number, y: number): boolean;
   dragTo(x: number, y: number): void;
+  // The finger let go of it
+  drop(): void;
 }
 
 interface CameraState {
@@ -310,6 +312,7 @@ export class Gestures {
     if (this.isDragging) {
       this.isDragging = false;
       this.release(0, 0);
+      this.draggable.drop();
       return;
     }
 

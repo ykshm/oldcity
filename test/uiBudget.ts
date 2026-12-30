@@ -1,0 +1,91 @@
+/* Old City, a modified version of micropolisJS.
+ *
+ * This code is released under the GNU GPL v3, with some additional terms.
+ * Please see the files LICENSE and COPYING for details.
+ *
+ */
+
+import { BudgetSettings, BudgetSituation, calculateBudget, estimateIncome, estimateNeeds } from "../src/ui/budgetPlan";
+const { Budget } = require("../src/budget.js");
+
+// A year's budget, as the simulation has it
+function setUp(level: number, funds: number, census: any, taxRate: number = 7) {
+    const budget = new Budget();
+    budget.autoBudget = false;
+    budget.totalFunds = funds;
+    budget.cityTax = taxRate;
+    budget.collectTax(level, census);
+    return budget;
+}
+
+const makeCensus = (roads: number, rails: number, policeStations: number, fireStations: number, totalPop: number = 900) =>
+    ({fireStationPop: fireStations, landValueAverage: 85, policeStationPop: policeStations, railTotal: rails,
+      roadTotal: roads, totalPop});
+
+const makeSituation = (budget: any): BudgetSituation => ({
+    funds: budget.totalFunds,
+    getIncome: () => budget.taxFund,
+    isDue: true,
+    isInhabited: true,
+    isShort: false,
+    needs: {fire: budget.fireMaintenanceBudget, police: budget.policeMaintenanceBudget, road: budget.roadMaintenanceBudget},
+    settings: {funding: {fire: 100, police: 100, road: 100}, taxRate: budget.cityTax},
+    year: 1900,
+});
+
+const settle = (budget: any, {funding}: BudgetSettings) => {
+    budget.roadPercent = funding.road / 100;
+    budget.policePercent = funding.police / 100;
+    budget.firePercent = funding.fire / 100;
+    budget.doBudgetWindow();
+};
+
+describe("the figures of the budget screen", () => {
+
+    it("should estimate what the simulation will ask for and collect", () => {
+        for (const level of [0, 1, 2]) {
+            for (const taxRate of [0, 1, 7, 13, 20]) {
+                const census = makeCensus(333, 71, 3, 2);
+                const budget = setUp(level, 5000, census, taxRate);
+                expect(estimateIncome(900, 85, taxRate, level)).toBe(budget.taxFund);
+                expect(estimateNeeds({fireStations: 2, policeStations: 3, rails: 71, roads: 333}, level)).toEqual(
+                    {fire: budget.fireMaintenanceBudget, police: budget.policeMaintenanceBudget,
+                     road: budget.roadMaintenanceBudget});
+            }
+        }
+    });
+
+    it("should be what happens to the funds", () => {
+        const census = makeCensus(737, 41, 7, 3);
+        for (const funds of [0, 150, 1000, 20000]) {
+            for (const taxRate of [0, 3, 20]) {
+                for (const [road, police, fire] of [[100, 100, 100], [57, 29, 83], [1, 99, 50], [100, 0, 0], [0, 0, 0]]) {
+                    const settings = {funding: {fire, police, road}, taxRate};
+                    const budget = setUp(1, funds, census, taxRate);
+                    const result = calculateBudget(makeSituation(budget), settings);
+                    settle(budget, settings);
+                    expect(budget.totalFunds).toBe(result.fundsAfter);
+                    expect(result.fundsAfter).toBe(Math.max(0, funds + result.balance));
+                }
+            }
+        }
+    });
+
+    it("should pay for roads first, then fire departments, then the police", () => {
+        const budget = setUp(1, 100, makeCensus(1000, 0, 5, 5), 0);
+        const situation = makeSituation(budget);
+        const settings = {funding: {fire: 100, police: 100, road: 10}, taxRate: 0};
+        expect(calculateBudget({...situation, funds: 690}, settings)).toMatchObject(
+            {allocated: {fire: 500, police: 100, road: 90}, fundsAfter: 0, isShort: true, spending: 690});
+        expect(calculateBudget({...situation, funds: 1090}, settings)).toMatchObject(
+            {allocated: {fire: 500, police: 500, road: 90}, fundsAfter: 0, isShort: false});
+    });
+
+    it("should have nothing to pay without residents", () => {
+        const budget = setUp(0, 1000, makeCensus(100, 0, 1, 1, 0));
+        expect(calculateBudget({...makeSituation(budget), isInhabited: false}, makeSituation(budget).settings)).toMatchObject(
+            {balance: 0, fundsAfter: 1000, income: 0, spending: 0});
+        expect(budget.totalFunds).toBe(1000);
+    });
+
+});

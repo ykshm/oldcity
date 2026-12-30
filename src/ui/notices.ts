@@ -116,6 +116,11 @@ export class Notices {
     return false;
   }
 
+  // Where to look now for what was reported: a monster moves about, as long as it is there
+  locate({place, sprite}: Notice, sprites: any[]): {x: number, y: number} | null {
+    return sprite !== null && sprites.indexOf(sprite) !== -1 ? {x: sprite.worldX, y: sprite.worldY} : place;
+  }
+
   // Call regularly. Returns true if what is shown has changed
   advance(now: number): boolean {
     if (this.current === null) {

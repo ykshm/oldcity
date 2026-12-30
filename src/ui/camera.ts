@@ -140,24 +140,6 @@ export class Camera {
             y: clamp(mapY * tileSize - (top + bottom) / 2, ry.min, ry.max)};
   }
 
-  // Returns the position that brings a rectangle of the map into the clear, moving the map no more than necessary
-  getPositionShowing(area: Area, margin: number): Point {
-    const clear = this.getClearArea();
-    const screen = this.mapToScreen(area);
-    const shift = (start: number, end: number, clearStart: number, clearEnd: number) => {
-      if (end - start > clearEnd - clearStart) {
-        return (start + end - clearStart - clearEnd) / 2;
-      }
-      return Math.min(start - clearStart, 0) + Math.max(end - clearEnd, 0);
-    };
-    const rx = this.rangeX();
-    const ry = this.rangeY();
-    return {
-      x: clamp(this.x + shift(screen.left, screen.right, clear.left + margin, clear.right - margin), rx.min, rx.max),
-      y: clamp(this.y + shift(screen.top, screen.bottom, clear.top + margin, clear.bottom - margin), ry.min, ry.max),
-    };
-  }
-
   screenToMap(screenX: number, screenY: number): Point {
     return {x: (screenX + this.x) / this.tileSize, y: (screenY + this.y) / this.tileSize};
   }

@@ -18,6 +18,9 @@
   --primary: #2f7bf6;
   --blocked: #b91c1c;
   --danger: #c93a3a;
+  --sheet: #1b222c;
+  --well: #10151b;
+  --line: rgba(255, 255, 255, 0.14);
   --residential: #3ecf5b;
   --commercial: #5b9dff;
   --industrial: #ffd23e;
@@ -215,10 +218,21 @@ svg {
   display: flex;
   align-items: center;
   height: calc(var(--top-bar) + var(--safe-top));
-  padding: var(--safe-top) var(--safe-right) 0 calc(12px + var(--safe-left));
+  padding: var(--safe-top) var(--safe-right) 0 0;
   background: var(--panel);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Pressing it leads to the state of the city */
+#figures {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--top-bar);
+  padding-left: calc(12px + var(--safe-left));
+  cursor: pointer;
 }
 
 /* The width leaves room for a growing number, so that what follows stays in place */
@@ -542,8 +556,594 @@ svg {
   cursor: default;
 }
 
-#pauseButton:active, #menuButton:active, .wide:active, #actionBar button:enabled:active {
+#pauseButton:active, #menuButton:active, #figures:active, .wide:active, #actionBar button:enabled:active,
+#sheet button:enabled:active, #sheet a:active, #newCityScreen button:active {
   filter: brightness(1.35);
+}
+
+
+/* The sheet that comes up from the bottom, and what is in it */
+
+#sheetLayer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.45);
+  animation: appear 0.2s;
+}
+
+#sheetLayer.isClosing {
+  background: transparent;
+  pointer-events: none;
+  transition: background 0.2s;
+}
+
+/* The space at the sides is for the notch, with the phone held sideways */
+#sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: calc(560px + var(--safe-left) + var(--safe-right));
+  max-height: 85%;
+  margin: 0 auto;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  border-radius: 16px 16px 0 0;
+  outline: none;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--line);
+  animation: rise 0.22s ease-out;
+  transition: transform 0.2s ease-out;
+}
+
+#sheet.isDragged {
+  transition: none;
+}
+
+#sheetLayer.isClosing #sheet {
+  transform: translateY(100%) !important;
+}
+
+/* What just appeared under a finger must not react. The layer behind it still catches the press */
+#sheet.isGuarded {
+  pointer-events: none;
+}
+
+@keyframes appear { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #sheetLayer, #sheet {
+    animation: none;
+    transition: none;
+  }
+}
+
+#sheetHeader {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 60px;
+  padding: 10px 6px 0 16px;
+  touch-action: none;
+}
+
+/* The handle */
+#sheetHeader::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: 2px;
+  background: #7a838f;
+}
+
+#sheetTitle {
+  flex: 1 1 auto;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+#sheetHeader button {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+}
+
+#sheetHeader svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+}
+
+#sheetBack {
+  margin-left: -14px;
+}
+
+#sheetBody {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+#sheetBody button, #sheetBody a {
+  touch-action: pan-y;
+}
+
+#sheetFooter {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--line);
+}
+
+#sheetFooter button, .shortcuts button, #startCityButton {
+  flex: 1 1 0;
+  height: 50px;
+  border-radius: 12px;
+  background: var(--button);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+#sheetFooter .primary, #startCityButton { background: var(--primary); }
+#sheetFooter .danger { background: var(--danger); }
+
+#sheetFooter button:disabled {
+  background: #2b323c;
+  color: #9aa2ad;
+  cursor: default;
+}
+
+#sheetBody h3, #newCityScreen h3, #newCityName label {
+  display: block;
+  margin: 14px 0 6px;
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+#sheetBody h3:first-child {
+  margin-top: 0;
+}
+
+.note {
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.shortcuts {
+  display: flex;
+  gap: 8px;
+}
+
+/* One of several, side by side */
+.choice {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--well);
+}
+
+.choice button {
+  flex: 1 1 0;
+  min-height: 46px;
+  border-radius: 9px;
+  font-size: 16px;
+  line-height: 20px;
+  touch-action: pan-y;
+}
+
+.choice button[aria-checked="true"] {
+  background: #ffffff;
+  color: #14181e;
+  font-weight: 700;
+}
+
+.choice span {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.choice span + span {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* One below the other */
+.rows {
+  list-style: none;
+}
+
+.shortcuts ~ .rows {
+  margin-top: 10px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  color: inherit;
+  font-size: 16px;
+  text-align: left;
+  text-decoration: none;
+}
+
+#sheet[data-page="disasters"] .row:first-child, #sheet[data-page="settings"] .row:first-child, .history li:first-child .row {
+  border-top: 0;
+}
+
+.row svg {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  color: #8d96a2;
+}
+
+.rowTexts {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rowTitle, .rowNote {
+  display: block;
+  line-height: 21px;
+}
+
+.rowNote {
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.row:disabled {
+  color: #9aa2ad;
+  cursor: default;
+}
+
+.radio {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #8d96a2;
+  border-radius: 50%;
+}
+
+.row:disabled .radio {
+  opacity: 0.4;
+}
+
+.choiceRow[aria-checked="true"] .radio {
+  border: 7px solid #ffffff;
+}
+
+.choiceRow[aria-checked="true"] .rowTitle {
+  font-weight: 700;
+}
+
+.switch {
+  min-height: 64px;
+}
+
+.switchState {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.switchTrack {
+  flex: 0 0 auto;
+  position: relative;
+  width: 54px;
+  height: 32px;
+  border-radius: 16px;
+  background: #515b68;
+  transition: background 0.15s;
+}
+
+.switchTrack::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: #ffffff;
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked="true"] .switchTrack {
+  background: var(--primary);
+}
+
+.switch[aria-checked="true"] .switchTrack::after {
+  transform: translateX(22px);
+}
+
+/* Announcements in the past */
+.dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: #7a838f;
+}
+
+.dot.good { background: #3ecf5b; }
+.dot.bad { background: #f0a030; }
+.dot.disaster { background: #ff5a5a; }
+
+.rowAction {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--button);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.congratulations {
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+
+/* The budget */
+
+.summary {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--well);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.summary dt {
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.summary dd {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.summary.long {
+  padding: 8px 6px;
+}
+
+.summary.long dd {
+  font-size: 13px;
+}
+
+.positive { color: #74dd8a; }
+.negative { color: #ff8f8f; }
+
+.warning {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(122, 74, 0, 0.95);
+  font-size: 14px;
+}
+
+.budgetRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  column-gap: 16px;
+}
+
+.budgetRow {
+  padding-top: 8px;
+}
+
+.budgetLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.budgetLabel strong {
+  font-size: 18px;
+}
+
+.budgetDetail {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+.slider {
+  display: flex;
+  gap: 4px;
+}
+
+.step {
+  flex: 0 0 48px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--button);
+}
+
+.step svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+}
+
+.step:disabled {
+  background: #2b323c;
+  color: #7a838f;
+}
+
+/* As high as a finger. The track ends half a knob before the edges */
+.sliderLine {
+  position: relative;
+  flex: 1 1 auto;
+  height: 44px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.sliderTrack {
+  position: absolute;
+  top: 19px;
+  left: 18px;
+  right: 18px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--commercial) calc(var(--share) * 100%), #4b5563 0);
+}
+
+.sliderKnob {
+  position: absolute;
+  top: 7px;
+  left: calc(18px + (100% - 36px) * var(--share) - 15px);
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+
+/* The state of the city */
+
+.approvalBar {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #6b7583;
+}
+
+.approvalBar div {
+  height: 100%;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--sheet);
+}
+
+.approvalLegend {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.problems {
+  display: flex;
+  gap: 6px;
+  counter-reset: problem;
+  list-style: none;
+}
+
+.problems li {
+  flex: 0 1 25%;
+  padding: 6px 0;
+  border-radius: 8px;
+  background: #2d3642;
+  text-align: center;
+}
+
+.problems li::before {
+  counter-increment: problem;
+  content: counter(problem) " ";
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.demandRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 25px;
+}
+
+.demandTrack {
+  position: relative;
+  flex: 1 1 auto;
+  height: 12px;
+  border-radius: 2px;
+  background: #2d3642;
+}
+
+.demandTrack::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 1px;
+  background: #ffffff;
+}
+
+.demandTrack div {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.demandWord {
+  flex: 0 0 104px;
+  font-size: 14px;
+}
+
+.statistics > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  line-height: 22px;
+}
+
+.statistics dt {
+  flex: 0 0 auto;
+  color: var(--text-dim);
+}
+
+.statistics dd {
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.statistics small {
+  margin-left: 8px;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 
@@ -569,7 +1169,7 @@ svg {
 }
 
 #startContent h1 {
-  margin-bottom: 40px;
+  margin-bottom: 20px;
   font-size: 40px;
   line-height: 1.2;
 }
@@ -593,6 +1193,17 @@ svg {
 
 .wide.primary { background: var(--primary); }
 .wide.danger { background: var(--danger); }
+
+#savedMap {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100vh - 360px);
+  max-height: calc(100dvh - 360px - var(--safe-top) - var(--safe-bottom));
+  margin: 0 auto 16px;
+  border-radius: 12px;
+}
 
 #startScreen .wide {
   touch-action: pan-y;
@@ -619,6 +1230,133 @@ svg {
   padding: 12px 16px;
   color: var(--text-dim);
   text-underline-offset: 3px;
+}
+
+
+/* Making a new city */
+
+#newCityScreen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--background);
+}
+
+#newCityHeader {
+  flex: 0 0 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+}
+
+#newCityBack {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 14px 0 8px;
+  color: var(--text-dim);
+  font-size: 16px;
+}
+
+#newCityBack svg {
+  width: 24px;
+  height: 24px;
+}
+
+#newCityTitle {
+  position: absolute;
+  left: 90px;
+  right: 90px;
+  font-size: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+
+#newCityContent {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  max-width: 452px;
+  margin: 0 auto;
+  padding: 0 16px 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+#newCityContent > div {
+  flex: 0 0 auto;
+}
+
+#newCityContent button {
+  touch-action: pan-y;
+}
+
+#newCityScreen h3, #newCityName label {
+  margin-top: 6px;
+}
+
+/* A smaller font would make Safari zoom in. The name is at the top, where the keyboard doesn't hide it */
+#cityName {
+  display: block;
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid #5b6572;
+  border-radius: 10px;
+  outline: none;
+  background: var(--well);
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#cityName:focus {
+  border-color: var(--commercial);
+  box-shadow: 0 0 0 1px var(--commercial);
+}
+
+#newCityMapArea {
+  position: relative;
+  margin-top: 12px;
+}
+
+#newCityMap {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 372px);
+  max-height: calc(100dvh - 372px - var(--safe-top) - var(--safe-bottom));
+  margin: 0 auto;
+  border-radius: 10px;
+}
+
+#anotherMapButton {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin-top: 8px;
+  border-radius: 10px;
+  background: var(--button);
+  font-weight: 700;
+}
+
+#newCityFooter {
+  flex: 0 0 auto;
+  display: flex;
+  width: 100%;
+  max-width: 452px;
+  margin: 0 auto;
+  padding: 10px 16px 12px;
 }
 
 #confirmation {
@@ -660,7 +1398,7 @@ svg {
 
 /* Held sideways there is little height to spare: put the names of the tools beside the pictures */
 
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 500px) {
   :root {
     --bottom-bar: 48px;
     --tool-row: 50px;
@@ -720,5 +1458,86 @@ svg {
   #startContent h1 {
     margin-bottom: 16px;
     font-size: 32px;
+  }
+
+  /* The picture goes beside the buttons */
+  #startContent {
+    max-width: 640px;
+    padding-top: calc(16px + var(--safe-top));
+    padding-bottom: calc(12px + var(--safe-bottom));
+  }
+
+  #savedMap:not([hidden]) {
+    float: left;
+    max-width: 46%;
+    max-height: 200px;
+    margin: 0 20px 0 0;
+  }
+
+  #startButtons {
+    overflow: hidden;
+  }
+
+  .budgetLabel {
+    gap: 6px;
+  }
+
+  .budgetDetail {
+    font-size: 13px;
+  }
+
+  #sheet {
+    max-width: calc(660px + var(--safe-left) + var(--safe-right));
+  }
+
+  #sheetHeader {
+    height: 54px;
+    padding-top: 6px;
+  }
+
+  #sheetFooter {
+    padding: 7px 16px 8px;
+  }
+
+  #sheetFooter button {
+    height: 44px;
+  }
+
+  #newCityContent, #newCityFooter {
+    max-width: 700px;
+  }
+
+  #newCityContent {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 20px;
+  }
+
+  #newCityMapArea {
+    grid-row: 1 / 4;
+    grid-column: 1;
+    margin-top: 6px;
+    width: 236px;
+  }
+
+  #newCityMap {
+    max-height: none;
+    height: calc(100vh - 176px);
+    height: calc(100dvh - 176px);
+    max-width: 100%;
+    object-fit: contain;
+  }
+
+  #newCityName, #newCityLevel {
+    grid-column: 2;
+  }
+
+  #newCityFooter {
+    padding: 6px 16px 8px;
+  }
+
+  #startCityButton {
+    height: 44px;
   }
 }

@@ -94,6 +94,12 @@ export class MapView {
     this.painted.fill(NOT_PAINTED);
   }
 
+  // Safari is slow to give back the memory of canvases
+  dispose() {
+    this.blocks.forEach((block) => { block.canvas.width = 0; });
+    this.canvas.width = 0;
+  }
+
   render(sprites: Sprite[]) {
     const {camera, canvas, context, map} = this;
 

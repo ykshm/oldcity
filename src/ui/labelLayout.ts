@@ -19,7 +19,7 @@ export interface Size {
   height: number;
 }
 
-const overlaps = (a: Area, b: Area) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+export const overlaps = (a: Area, b: Area) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 const isEmpty = (a: Area) => a.right <= a.left || a.bottom <= a.top;
 

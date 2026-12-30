@@ -19,6 +19,15 @@ const DEMAND_RANGES = [2000, 1500, 1500];
 const DEMAND_BAR_HEIGHT = 12; // px either side of the axis
 const NOTICE_TIME = 3000;
 
+export interface HudListener {
+  onPause(): void;
+  onMenu(): void;
+  // The figures at the top were pressed
+  onFigures(): void;
+  // The announcement was pressed
+  onNotice(): void;
+}
+
 export class Hud {
   private funds = byId('funds');
   private date = byId('date');
@@ -34,12 +43,13 @@ export class Hud {
   private answer: string | null = null;
   private announcement: Notice | null = null;
 
-  constructor(private city: City, onPause: () => void, onNoticePressed: () => void) {
-    this.pauseButton.addEventListener('click', onPause);
-    byId('menuButton').addEventListener('click', () => this.showNotice(strings.menuNotReady));
+  constructor(private city: City, listener: HudListener) {
+    this.pauseButton.addEventListener('click', () => listener.onPause());
+    byId('menuButton').addEventListener('click', () => listener.onMenu());
+    byId('figures').addEventListener('click', () => listener.onFigures());
 
     setText(byId('noticeAction'), strings.showPlace);
-    this.notice.addEventListener('click', onNoticePressed);
+    this.notice.addEventListener('click', () => listener.onNotice());
 
     this.update();
   }
@@ -59,6 +69,10 @@ export class Hud {
     this.pauseButton.setAttribute('aria-label', city.isPaused ? strings.resume : strings.pause);
 
     this.updateDemand();
+  }
+
+  dispose() {
+    window.clearTimeout(this.noticeTimer);
   }
 
   // Answers something the player did

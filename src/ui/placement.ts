@@ -16,7 +16,11 @@ import { Cell, Construction, findPath, isLineTool, Place, Plan, ToolName } from 
 // A second press this soon after the outline appeared or moved is an accidental double tap. It must not build
 const GUARD_TIME = 300; // ms
 
-export type PressResult = 'marked' | 'build' | 'ignored';
+export type PressResult = 'marked' | 'build' | 'useButton' | 'ignored';
+
+// Whether pressing the outline of a building builds it. If not, it either moves to where it was pressed, as it is too
+// small on the screen to be hit reliably, or stays, as this building is so expensive that it takes the button
+export type OutlineUse = 'build' | 'move' | 'none';
 
 export interface Built {
   tool: ToolName;
@@ -53,16 +57,15 @@ export class Placement {
     this.start = this.end = this.plan = null;
   }
 
-  // The player pressed a place on the map. A building's outline can be pressed to build it, if the caller finds that it
-  // is large enough on the screen to be hit reliably
-  press(place: Place, now: number, canBuild: boolean): PressResult {
+  // The player pressed a place on the map
+  press(place: Place, now: number, outlineUse: OutlineUse): PressResult {
     if (this.tool === null) {
       return 'ignored';
     }
 
     if (!this.isLine) {
-      if (canBuild && this.covers(place)) {
-        return this.isGuarded(now) || !this.isBuildable ? 'ignored' : 'build';
+      if (outlineUse !== 'move' && this.covers(place)) {
+        return this.isGuarded(now) || !this.isBuildable ? 'ignored' : outlineUse === 'build' ? 'build' : 'useButton';
       }
       this.moveBuilding(place, now);
     } else if (this.start === null) {

@@ -12,33 +12,46 @@
  * (user-scalable=no for one), hence the listeners.
  */
 
-export function installPageGuards(mapElement: HTMLElement) {
-  const prevent = (e: Event) => {
-    if (e.cancelable) {
-      e.preventDefault();
-    }
-  };
-  const active = {passive: false};
+const active = {passive: false};
+
+const prevent = (e: Event) => {
+  if (e.cancelable) {
+    e.preventDefault();
+  }
+};
+
+// Text fields need the browser's own menus and selection
+const preventOutsideInput = (e: Event) => {
+  if (!(e.target instanceof HTMLInputElement)) {
+    prevent(e);
+  }
+};
+
+// Double-tap zoom, the long-press magnifier and the emulated mouse events on the map. On iOS this also discourages
+// the swipe from the left edge that goes back a page
+export function guardMap(mapElement: HTMLElement) {
+  mapElement.addEventListener('touchstart', prevent, active);
+}
+
+
+export function installPageGuards() {
 
   // Safari's own pinch events
   ['gesturestart', 'gesturechange', 'gestureend'].forEach((type) => document.addEventListener(type, prevent, active));
 
-  // Double-tap zoom, the long-press magnifier and the emulated mouse events on the map. On iOS this also discourages
-  // the swipe from the left edge that goes back a page
-  mapElement.addEventListener('touchstart', prevent, active);
-
-  // Scrolling and pull-to-refresh, except inside anything meant to scroll
+  // Scrolling and pull-to-refresh, except inside anything that has more to show than fits. Otherwise Safari would
+  // scroll the page instead
   document.addEventListener('touchmove', (e: TouchEvent) => {
     const target = e.target;
-    const isScrollable = target instanceof Element && target.closest('[data-scrollable]') !== null;
-    if (e.touches.length > 1 || !isScrollable) {
+    const scroller = target instanceof Element ? target.closest('[data-scrollable]') : null;
+    if (e.touches.length > 1 || scroller === null || scroller.scrollHeight <= scroller.clientHeight) {
       prevent(e);
     }
   }, active);
 
-  document.addEventListener('contextmenu', prevent);
-  document.addEventListener('selectstart', prevent);
-  document.addEventListener('dblclick', prevent);
+  document.addEventListener('contextmenu', preventOutsideInput);
+  document.addEventListener('selectstart', preventOutsideInput);
+  document.addEventListener('dblclick', preventOutsideInput);
   document.addEventListener('dragstart', prevent);
 
   // Safari can leave the page scrolled after rotating

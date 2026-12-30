@@ -232,10 +232,10 @@ describe("what is marked on the map", () => {
 
     it("should not build on a quick second press, but on a later one", () => {
         const {map, placement} = setUpPlacement("residential");
-        expect(placement.press({x: 10, y: 10}, 1000, true)).toBe("marked");
-        expect(placement.press({x: 11, y: 11}, 1299, true)).toBe("ignored");
+        expect(placement.press({x: 10, y: 10}, 1000, "build")).toBe("marked");
+        expect(placement.press({x: 11, y: 11}, 1299, "build")).toBe("ignored");
         expect(placement.isGuarded(1299)).toBe(true);
-        expect(placement.press({x: 11, y: 11}, 1300, true)).toBe("build");
+        expect(placement.press({x: 11, y: 11}, 1300, "build")).toBe("build");
         expect(map.getTileValue(10, 10)).toBe(0);
 
         expect(placement.build()).toMatchObject({cost: 100, tool: "residential"});
@@ -246,17 +246,27 @@ describe("what is marked on the map", () => {
 
     it("should move when pressed elsewhere, or too small to press", () => {
         const {placement} = setUpPlacement("residential");
-        placement.press({x: 10, y: 10}, 0, true);
-        expect(placement.press({x: 20, y: 10}, 1000, true)).toBe("marked");
+        placement.press({x: 10, y: 10}, 0, "build");
+        expect(placement.press({x: 20, y: 10}, 1000, "build")).toBe("marked");
         expect(placement.start).toEqual({x: 20, y: 10});
-        expect(placement.press({x: 21, y: 10}, 2000, false)).toBe("marked");
+        expect(placement.press({x: 21, y: 10}, 2000, "move")).toBe("marked");
         expect(placement.start).toEqual({x: 21, y: 10});
+    });
+
+    it("should leave an expensive building to the button", () => {
+        const {map, placement} = setUpPlacement("coal");
+        placement.press({x: 10, y: 10}, 0, "none");
+        expect(placement.press({x: 10, y: 10}, 100, "none")).toBe("ignored");
+        expect(placement.press({x: 11, y: 11}, 1000, "none")).toBe("useButton");
+        expect(placement.start).toEqual({x: 10, y: 10});
+        expect(map.getTileValue(10, 10)).toBe(0);
+        expect(placement.press({x: 20, y: 10}, 2000, "none")).toBe("marked");
     });
 
     it("should never build a road by pressing the map", () => {
         const {placement} = setUpPlacement("road");
         for (const [x, y] of [[5, 5], [9, 5], [9, 5], [5, 5], [5, 9]]) {
-            expect(placement.press({x, y}, x * y * 1000, true)).toBe("marked");
+            expect(placement.press({x, y}, x * y * 1000, "build")).toBe("marked");
         }
         expect(placement).toMatchObject({end: {x: 5, y: 9}, start: {x: 5, y: 5}});
     });
@@ -264,7 +274,7 @@ describe("what is marked on the map", () => {
     it("should keep the direction of a line while its end moves, unless told to turn", () => {
         const {placement} = setUpPlacement("road");
         const corner = () => (placement.plan as any).cells[2];
-        placement.press({x: 5, y: 5}, 0, true);
+        placement.press({x: 5, y: 5}, 0, "build");
         placement.setEnd({x: 6, y: 5}, 0);
         placement.setEnd({x: 7, y: 12}, 0);
         expect(corner()).toMatchObject({x: 7, y: 5});
@@ -277,7 +287,7 @@ describe("what is marked on the map", () => {
 
     it("should refuse to build anything but what was shown", () => {
         const {budget, map, placement} = setUpPlacement("residential", 1000);
-        placement.press({x: 10, y: 10}, 0, true);
+        placement.press({x: 10, y: 10}, 0, "build");
         map.setTile(11, 11, TREE, BULLDOZABLE | BURNABLE);
         expect(placement.build()).toBeNull();
         expect(budget.totalFunds).toBe(1000);
@@ -288,7 +298,7 @@ describe("what is marked on the map", () => {
 
     it("should follow changes of the funds", () => {
         const {budget, placement} = setUpPlacement("residential", 1000);
-        placement.press({x: 10, y: 10}, 0, true);
+        placement.press({x: 10, y: 10}, 0, "build");
         expect(placement.refresh()).toBe(false);
         budget.totalFunds = 50;
         expect(placement.refresh()).toBe(true);

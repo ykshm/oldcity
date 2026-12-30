@@ -10,13 +10,16 @@ import { Camera } from './camera';
 import { City, SavedCity } from './city';
 import { Place, ToolName } from './construction';
 import { byId, setVisible } from './dom';
+import { GameSheets } from './gameSheets';
 import { Draggable, Gestures } from './gestures';
 import { Hud } from './hud';
 import { MapLabels, NOTICE_HEIGHT } from './mapLabels';
 import { MapView } from './mapView';
 import { Marks } from './marks';
 import { Notices } from './notices';
-import { Placement } from './placement';
+import { guardMap } from './pageGuards';
+import { OutlineUse, Placement } from './placement';
+import { findRevealingPosition } from './reveal';
 import { strings } from './strings';
 import { ToolPanel } from './toolPanel';
 
@@ -32,7 +35,12 @@ const REFRESH_INTERVAL = 250; // ms between looks at whether the city affects wh
 const DOUBLE_PRESS_TIME = 350; // ms
 const DOUBLE_PRESS_DISTANCE = 40; // px
 const SMALLEST_TARGET = 28; // px. A building smaller than this on the screen can't be pressed to build it
+// Buildings from this price on take the button. An accidental press on the outline would cost too much
+const EXPENSIVE = 1000;
 const FINGER_SIZE = 44;
+// Showing a place from further away than this first comes closer, or there would be nothing to see
+const SMALLEST_VIEW = 12; // px per tile
+const CLOSER_VIEW = 24;
 const MARK_MARGIN = 8; // px between what is marked and what hides the map
 const LONGEST_FRAME = 100; // ms. After a longer interruption, movements carry on as if it had lasted this long
 
@@ -51,6 +59,7 @@ export class Game {
   private labels: MapLabels;
   private hud: Hud;
   private panel: ToolPanel;
+  private sheets: GameSheets;
   private canvas = byId<HTMLCanvasElement>('map');
   private clearArea = byId('clearArea');
   private buildArea = byId('buildArea');
@@ -65,6 +74,7 @@ export class Game {
 
   private lastFrame = 0;
   private isAwake = false;
+  private isCovered = false;
   private needsRender = true;
   private areFiguresStale = false;
 
@@ -72,9 +82,12 @@ export class Game {
   private hasUnsavedChanges = false;
   private hasSaveFailed = false;
 
+  private cleanups: Array<() => void> = [];
+
   constructor(readonly city: City, tileImage: HTMLImageElement, spriteImage: HTMLImageElement,
-              saved: SavedCity | null) {
+              saved: SavedCity | null, onNewCity: () => void) {
     setVisible(byId('gameScreen'), true);
+    guardMap(this.canvas);
 
     this.camera = new Camera(city.map.width, city.map.height);
     this.view = new MapView(this.canvas, city.map, this.camera, tileImage, spriteImage);
@@ -84,7 +97,34 @@ export class Game {
     this.labels = new MapLabels(this.placement, this.camera);
     this.gestures = new Gestures(this.canvas, this.camera, (x, y) => this.tap(x, y), this.makeDraggable());
     this.notices = new Notices((x, y) => city.map.testBounds(x, y));
-    this.hud = new Hud(city, () => this.togglePause(), () => this.showAnnouncedPlace());
+    this.sheets = new GameSheets(city, this.notices, {
+      onChanged: () => {
+        this.hud.update();
+        this.save();
+      },
+      onDisaster: (disaster, place) => {
+        this.hasUnsavedChanges = this.needsRender = true;
+        if (place === null) {
+          this.hud.showNotice(strings.disasters.failed(strings.disasters.names[disaster]));
+        } else {
+          this.showPlace(place);
+        }
+      },
+      onNewCity,
+      onShowPlace: (place) => this.showPlace(place),
+      onToggled: (isOpen) => {
+        city.setHeld(isOpen);
+        this.gestures.reset();
+        // The next press may still be meant for the sheet
+        this.lastDecision = performance.now();
+      },
+    });
+    this.hud = new Hud(city, {
+      onFigures: () => this.sheets.openStatus(),
+      onMenu: () => this.sheets.openMenu(),
+      onNotice: () => this.showAnnouncedPlace(),
+      onPause: () => this.togglePause(),
+    });
     this.panel = new ToolPanel(city, this.placement, tileImage, {
       onBuild: () => this.build(),
       onCancel: () => this.cancelPlan(),
@@ -114,7 +154,11 @@ export class Game {
       if (this.notices.announce(announcement, city.date, performance.now())) {
         this.hud.showAnnouncement(this.notices.current);
       }
+      if (announcement.subject in strings.milestones) {
+        this.sheets.openCongratulations(announcement.subject);
+      }
     };
+    city.onBudgetDue = () => this.sheets.openBudget();
 
     this.listen();
     if (saved === null) {
@@ -122,6 +166,34 @@ export class Game {
       this.save();
     }
     this.wake();
+  }
+
+  // Puts the game to rest while something else covers the screen
+  setCovered(covered: boolean) {
+    this.isCovered = covered;
+    if (covered) {
+      this.sleep();
+    } else {
+      this.wake();
+    }
+  }
+
+  // Stops for good, without saving: another city takes the place of this one. The elements it used must be replaced
+  dispose() {
+    this.isCovered = true;
+    this.isAwake = false;
+    this.city.setRunning(false);
+    window.clearTimeout(this.saveTimer);
+    this.cleanups.forEach((cleanUp) => cleanUp());
+    this.sheets.dispose();
+    this.hud.dispose();
+    this.view.dispose();
+  }
+
+  // Listens to something that outlives this game
+  private listenTo(target: EventTarget, type: string, listener: () => void) {
+    target.addEventListener(type, listener);
+    this.cleanups.push(() => target.removeEventListener(type, listener));
   }
 
   private listen() {
@@ -138,26 +210,27 @@ export class Game {
       observer.observe(this.canvas);
       // Changes along with the safe area, even if the canvas doesn't
       observer.observe(this.clearArea);
+      this.cleanups.push(() => observer.disconnect());
     }
-    window.addEventListener('resize', onResize);
+    this.listenTo(window, 'resize', onResize);
 
     // While a finger is on the button, the price on it must not change
     const buildButton = byId('buildButton');
     buildButton.addEventListener('pointerdown', () => { this.isPressingBuild = true; });
-    ['pointerup', 'pointercancel'].forEach((type) => window.addEventListener(type, () => {
+    ['pointerup', 'pointercancel'].forEach((type) => this.listenTo(window, type, () => {
       // The click comes right after this
       window.setTimeout(() => { this.isPressingBuild = false; }, 0);
     }));
 
-    document.addEventListener('visibilitychange', () => {
+    this.listenTo(document, 'visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         this.sleep();
       } else {
         this.wake();
       }
     });
-    window.addEventListener('pagehide', () => this.sleep());
-    window.addEventListener('pageshow', () => this.wake());
+    this.listenTo(window, 'pagehide', () => this.sleep());
+    this.listenTo(window, 'pageshow', () => this.wake());
   }
 
   // Returns true if anything changed
@@ -213,13 +286,18 @@ export class Game {
     }
 
     const size = this.city.construction.getSize(tool) * this.camera.tileSize;
-    switch (this.placement.press(place, now, size >= SMALLEST_TARGET)) {
+    const outlineUse: OutlineUse = size < SMALLEST_TARGET ? 'move' :
+      this.city.construction.getPrice(tool) >= EXPENSIVE ? 'none' : 'build';
+    switch (this.placement.press(place, now, outlineUse)) {
       case 'marked':
         this.updatePlan();
         this.revealMark();
         break;
       case 'build':
         this.build();
+        break;
+      case 'useButton':
+        this.hud.showNotice(strings.useBuildButton);
         break;
     }
   }
@@ -269,6 +347,7 @@ export class Game {
           this.updatePlan();
         }
       },
+      drop: () => this.revealMark(),
     };
   }
 
@@ -319,7 +398,7 @@ export class Game {
     this.needsRender = true;
   }
 
-  // Moves the map if the buttons hide what was just marked
+  // Moves the map if the buttons hide what was just marked, or leave no room for its label
   private revealMark() {
     const {end, isLine, plan, start} = this.placement;
     if (plan === null || start === null) {
@@ -332,33 +411,27 @@ export class Game {
     const clear = camera.getClearArea();
     const sizeThatFits = Math.min(clear.right - clear.left - 2 * MARK_MARGIN, clear.bottom - clear.top - 2 * MARK_MARGIN) /
                          (second.y + 1 - first.y);
-    if (sizeThatFits < camera.tileSize) {
-      // An airport on a phone held sideways
-      const size = camera.clampTileSize(sizeThatFits);
-      const {x, y} = camera.getPositionCentring((first.x + second.x + 1) / 2, (first.y + second.y + 1) / 2, size);
-      this.gestures.glideTo(x, y, size);
-      return;
-    }
-
-    // Announcements may hide the topmost part too. There isn't always room to avoid that
-    const height = (second.y + 1 - first.y) * camera.tileSize + NOTICE_HEIGHT + 2 * MARK_MARGIN;
-    const inset = height <= clear.bottom - clear.top ? NOTICE_HEIGHT / camera.tileSize : 0;
-    const position = camera.getPositionShowing(
-      {left: first.x, top: first.y - inset, right: second.x + 1, bottom: second.y + 1}, MARK_MARGIN);
-    this.gestures.glideTo(position.x, position.y);
+    // An airport on a phone held sideways takes a smaller map
+    const tileSize = Math.min(camera.tileSize, camera.clampTileSize(sizeThatFits));
+    const mark = {bottom: second.y + 1, left: first.x, right: second.x + 1, top: first.y};
+    const {x, y} = findRevealingPosition(camera, mark, this.labels.getPlanSize(), this.labels.getObstacles(),
+                                         NOTICE_HEIGHT, tileSize);
+    this.gestures.glideTo(x, y, tileSize);
   }
 
   // Shows what is known about a place. Null to stop
   private inspect(place: Place | null) {
-    if (place !== null) {
-      // It may be halfway behind the tools
-      const {x, y} = this.camera.getPositionShowing(
-        {left: place.x, top: place.y, right: place.x + 1, bottom: place.y + 1}, MARK_MARGIN / 2);
-      this.gestures.glideTo(x, y);
-      this.inspectedFrom = {x, y, tileSize: this.camera.tileSize};
-    }
     this.marks.inspected = place;
     this.labels.showInspection(place, place === null ? null : this.city.inspect(place.x, place.y));
+    if (place !== null) {
+      // It may be halfway behind the tools
+      const {camera, labels} = this;
+      const {x, y} = findRevealingPosition(
+        camera, {bottom: place.y + 1, left: place.x, right: place.x + 1, top: place.y}, labels.getCardSize(),
+        labels.getObstacles(), NOTICE_HEIGHT);
+      this.gestures.glideTo(x, y);
+      this.inspectedFrom = {x, y, tileSize: camera.tileSize};
+    }
     this.needsRender = true;
   }
 
@@ -391,14 +464,16 @@ export class Game {
       return;
     }
 
-    // By now, a monster may be elsewhere
-    const {sprite} = notice;
-    const isAlive = sprite !== null && (this.city.sprites as any[]).indexOf(sprite) !== -1;
-    const place = isAlive && sprite !== null ? {x: sprite.worldX, y: sprite.worldY} : notice.place;
-    const position = this.camera.getPositionCentring(place.x + 0.5, place.y + 0.5);
-    this.gestures.glideTo(position.x, position.y);
+    this.showPlace(this.notices.locate(notice, this.city.sprites) as Place);
     this.notices.dismiss(performance.now());
     this.hud.showAnnouncement(this.notices.current);
+  }
+
+  private showPlace(place: Place) {
+    const {camera} = this;
+    const size = camera.tileSize < SMALLEST_VIEW ? camera.clampTileSize(CLOSER_VIEW) : camera.tileSize;
+    const {x, y} = camera.getPositionCentring(place.x + 0.5, place.y + 0.5, size);
+    this.gestures.glideTo(x, y, size);
   }
 
   private togglePause() {
@@ -414,7 +489,7 @@ export class Game {
   }
 
   private wake() {
-    if (this.isAwake || document.visibilityState === 'hidden') {
+    if (this.isAwake || this.isCovered || document.visibilityState === 'hidden') {
       return;
     }
 
@@ -426,6 +501,10 @@ export class Game {
     this.scheduleSave(SAVE_INTERVAL);
     this.lastFrame = performance.now();
     window.requestAnimationFrame(this.frame);
+
+    if (this.city.isBudgetDue && !this.sheets.isOpen) {
+      this.sheets.openBudget();
+    }
   }
 
   private sleep() {

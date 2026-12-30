@@ -8,8 +8,9 @@
 import { canStore, City, loadSavedCity, SavedCity } from './city';
 import { byId, setText, setVisible } from './dom';
 import { Game } from './game';
+import { showNewCityScreen } from './newCityScreen';
 import { installPageGuards } from './pageGuards';
-import { showStartScreen, StoredCity } from './startScreen';
+import { hideStartScreen, showStartScreen, StoredCity } from './startScreen';
 import { strings } from './strings';
 
 /*
@@ -66,8 +67,22 @@ function showLoadingFailure() {
 
 
 function start([tileImage, spriteImage]: HTMLImageElement[]) {
+  const stored = findStoredCity();
+  let game: Game | null = null;
+  // Each city gets a fresh screen, so that nothing remains of the last one: neither listeners nor what was opened
+  const emptyScreen = byId('gameScreen').cloneNode(true);
+
   const play = (city: City, saved: SavedCity | null) => {
-    const game = new Game(city, tileImage, spriteImage, saved);
+    hideStartScreen();
+    if (game !== null) {
+      game.dispose();
+      const old = byId('gameScreen');
+      (old.parentNode as Node).replaceChild(emptyScreen.cloneNode(true), old);
+    }
+    const current = game = new Game(city, tileImage, spriteImage, saved, () => {
+      current.setCovered(true);
+      chooseCity(city.name, () => current.setCovered(false));
+    });
 
     // For the checks in e2e/
     if (/[?&]debug=1(&|$)/.test(window.location.search)) {
@@ -75,11 +90,17 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
     }
   };
 
-  showStartScreen(findStoredCity(), canStore, (saved) => play(City.resume(saved), saved),
-                  () => play(City.generate(strings.defaultCityName), null));
+  const chooseCity = (replaces: string | null, onBack: () => void) => showNewCityScreen({
+    onBack, onStart: (map, level, name) => play(City.found(map, level, name), null), replaces, tileImage,
+  });
+
+  showStartScreen(stored, canStore, tileImage, {
+    onContinue: (saved) => play(City.resume(saved), saved),
+    onNewCity: () => chooseCity(stored === 'none' ? null : stored === 'unreadable' ? '' : stored.name, () => undefined),
+  });
 }
 
 
 fillInTexts();
-installPageGuards(byId('map'));
+installPageGuards();
 loadImages(['images/tiles.png', 'images/sprites.png'], start, showLoadingFailure);

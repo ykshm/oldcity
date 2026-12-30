@@ -11,7 +11,9 @@ import * as Messages from '../messages';
  * Every text the player sees, other than those that never change and are written in index.html's noscript section.
  */
 
-const groupDigits = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, ',');
+const groupDigits = (n: number) => Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+$)/g, ',');
+const MINUS = '−';
+const signOf = (n: number) => Math.round(n) < 0 ? MINUS : Math.round(n) > 0 ? '+' : '';
 
 export const strings = {
   gameTitle: 'Old City',
@@ -27,12 +29,25 @@ export const strings = {
   saveUnreadable: '保存された都市を読み込めませんでした。',
   cannotStore: 'このブラウザの設定では、都市を保存できません。',
 
-  overwriteTitle: '新しい都市を始めますか',
-  overwriteText: '保存されている都市は消えます。元に戻せません。',
+  newCityMap: '新しい都市の地図',
+  anotherMap: '別の地図にする',
+  cityName: '都市の名前',
+  levelLabel: '難易度と最初の資金',
+  levels: ['やさしい', '普通', '難しい'],
+  startCity: 'この地図で始める',
+  back: '戻る',
+
+  overwriteTitle: '今の都市は消えます',
+  overwriteText: (name: string) => `「${name}」を消して、新しい都市を始めます。元に戻せません。`,
+  overwriteUnreadable: '保存されている都市を消して、新しい都市を始めます。元に戻せません。',
   overwriteConfirm: '消して始める',
   cancel: 'やめる',
 
-  funds: (amount: number) => '$' + groupDigits(amount),
+  funds: (amount: number) => (amount < 0 ? MINUS : '') + '$' + groupDigits(amount),
+  // How much more or less
+  change: (amount: number) => `${signOf(amount)}$${groupDigits(amount)}`,
+  count: (n: number) => (n < 0 ? MINUS : '') + groupDigits(n),
+  percent: (n: number) => `${n}%`,
   date: (year: number, month: number) => `${year}年${month + 1}月`,
   population: (count: number) => `人口 ${groupDigits(count)}`,
   paused: '停止中',
@@ -180,6 +195,120 @@ export const strings = {
   } as {[subject: string]: string},
   showPlace: '場所を見る',
 
-  menuNotReady: 'メニューは準備中です',
+  close: '閉じる',
+  on: 'オン',
+  off: 'オフ',
+  increase: (label: string) => `${label}を1上げる`,
+  decrease: (label: string) => `${label}を1下げる`,
+
+  menuItems: {
+    budget: '予算',
+    status: '都市の状況',
+    speed: '速度',
+    disasters: '災害',
+    history: 'お知らせの履歴',
+    settings: '設定',
+    newCity: '新しい都市',
+  },
+  speeds: ['停止', '遅い', '普通', '速い'],
+
+  budget: {
+    title: '予算',
+    dueTitle: (year: number) => `${year}年の予算`,
+    income: '収入(税)',
+    spending: '支出',
+    balance: '収支',
+    after: '残高',
+    taxRate: '税率',
+    taxRange: '0〜20%',
+    taxLater: '次の年の収入から変わります',
+    services: {road: '道路・線路', police: '警察', fire: '消防'},
+    share: (needed: number, allocated: number) => `$${groupDigits(needed)} のうち $${groupDigits(allocated)}`,
+    estimateNote: '次の1月に受け取り、支払う額の見込みです。',
+    dueNote: '閉じると、変更せずに支払います。',
+    uninhabitedNote: '住民がいないので、税の収入も支払いもまだありません。',
+    notEnough: '資金が足りません。道路・線路、消防、警察の順に支払います。',
+    autoStopped: '資金が足りないので、自動予算をオフにしました。配分か税率を見直してください。',
+    reset: '元に戻す',
+    decide: '決定',
+  },
+
+  status: {
+    title: '都市の状況',
+    approval: '市民の支持(毎年1月の調査)',
+    approve: '支持する',
+    disapprove: '支持しない',
+    noSurvey: 'まだ調査していません。',
+    problems: '困っていること',
+    noProblems: '特にありません。',
+    demand: '需要',
+    statistics: '統計',
+    name: '名前',
+    population: '人口',
+    assessedValue: '評価額',
+    unknown: '未調査',
+    cityClass: '都市の等級',
+    score: '得点',
+    level: '難易度',
+    sinceLastYear: (change: number) => `前年比 ${change === 0 ? '±0' : signOf(change) + groupDigits(change)}`,
+  },
+  // In the order of the simulation's numbers for them (see evaluation.js)
+  problems: ['犯罪', '公害', '住宅', '税金', '交通', '失業', '火災'],
+  demandNames: {residential: '住宅', commercial: '商業', industrial: '工業'},
+  demandWords: {
+    much: ['足りない', '余っている'],
+    some: ['やや足りない', 'やや余っている'],
+    none: 'ちょうどよい',
+  },
+  cityClasses: {
+    VILLAGE: '村',
+    TOWN: '町',
+    CITY: '市',
+    CAPITAL: '首都',
+    METROPOLIS: '大都市',
+    MEGALOPOLIS: '巨大都市',
+  } as {[cityClass: string]: string},
+
+  disasters: {
+    names: {monster: '怪獣', fire: '火災', flood: '洪水', crash: '飛行機の墜落', meltdown: '炉心溶融', tornado: '竜巻'},
+    notes: {
+      monster: '公害のひどい場所へ向かって街を壊します',
+      fire: '街や森のどこかから燃え広がります',
+      flood: '水辺から水があふれます',
+      crash: '飛行機が落ちて火災が起きます',
+      meltdown: '原子力発電所が燃え、周りが汚染されます',
+      tornado: '動き回って街を壊します',
+    },
+    noPlant: '原子力発電所がありません',
+    start: '起こす',
+    question: (name: string) => `${name}を起こしますか`,
+    confirmation: '街が壊れることがあります。元に戻せません。',
+    failed: (name: string) => `${name}が起きる場所がありませんでした`,
+  },
+
+  settings: {
+    autoBulldoze: {title: '自動で整地する', note: '木やがれきの上に、そのまま建てられます(1マス $1)'},
+    autoBudget: {title: '自動予算', note: '毎年1月に予算の画面を開かず、今の配分で支払います'},
+    disasters: {title: '災害が起きる', note: 'オフでもメニューから起こせます'},
+  },
+
+  history: {
+    empty: 'まだお知らせはありません。',
+    repeated: (date: string, count: number) => `${date}(${count}回目)`,
+  },
+
+  milestones: {
+    [Messages.REACHED_TOWN]: {rank: '町', population: '2,000'},
+    [Messages.REACHED_CITY]: {rank: '市', population: '10,000'},
+    [Messages.REACHED_CAPITAL]: {rank: '首都', population: '50,000'},
+    [Messages.REACHED_METROPOLIS]: {rank: '大都市', population: '100,000'},
+    [Messages.REACHED_MEGALOPOLIS]: {rank: '巨大都市', population: '500,000'},
+  } as {[subject: string]: {rank: string, population: string}},
+  congratulationsTitle: (rank: string) => `${rank}になりました`,
+  congratulations: (name: string, rank: string, population: string) =>
+    `おめでとうございます。${name}の人口が${population}人を超え、${rank}になりました。`,
+  carryOn: '続ける',
+
+  useBuildButton: '高い建物は「建てる」ボタンで建てます',
   saveFailed: '都市を保存できませんでした',
 };

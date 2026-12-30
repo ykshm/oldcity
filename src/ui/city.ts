@@ -7,11 +7,12 @@
 
 import { BaseTool } from '../baseTool';
 import { GameMap } from '../gameMap';
-import { MapGenerator } from '../mapGenerator';
 import * as Messages from '../messages';
 import { Simulation as UntypedSimulation } from '../simulation';
 import { Storage as UntypedStorage } from '../storage';
-import { Construction } from './construction';
+import { NUCLEAR } from '../tileValues';
+import { BudgetSettings, BudgetSituation, estimateIncome, estimateNeeds, SERVICES, Upkeep } from './budgetPlan';
+import { Construction, Place } from './construction';
 import { inspect, Inspection } from './inspection';
 import { Sprite } from './mapView';
 import { Announcement } from './notices';
@@ -46,14 +47,55 @@ export interface ScreenState {
   tileSize: number;
   speed: number;
   population: number;
-  // How many of MILESTONES the city has passed. Absent in cities saved by earlier versions
+  // The following are absent in cities saved by earlier versions
+  // How many of MILESTONES the city has passed
   milestones?: number;
+  // The taxes collected for the year that is over, if the player had yet to decide on its budget
+  taxesDue?: number;
+  survey?: Survey;
+  populations?: number[];
 }
+
+// What came out of the last yearly evaluation of the city
+export interface Survey {
+  approval: number;   // In percent
+  problems: number[]; // As in strings.problems, the worst first
+  assessedValue: number;
+  lastScore: number;  // A year earlier
+}
+
+export interface Report {
+  survey: Survey | null;
+  population: number;
+  // Compared with a year ago. Null if the city is younger, or that isn't known
+  populationChange: number | null;
+  score: number;
+  cityClass: string;
+  level: number;
+  demand: Demand; // Each from -1 (far too many) to 1 (far too few)
+}
+
+export type Disaster = 'monster' | 'fire' | 'flood' | 'crash' | 'meltdown' | 'tornado';
+export const DISASTERS: Disaster[] = ['monster', 'fire', 'flood', 'crash', 'meltdown', 'tornado'];
+
+export const LEVELS: number[] = [Simulation.LEVEL_EASY, Simulation.LEVEL_MED, Simulation.LEVEL_HARD];
+export const SPEEDS: number[] = [Simulation.SPEED_SLOW, Simulation.SPEED_MED, Simulation.SPEED_FAST];
+
+// As in the original game. The simulation itself starts every city with the first of these
+export const STARTING_FUNDS = [20000, 10000, 5000];
+
+// The largest demand the simulation reports (see valves.js)
+const DEMAND_RANGES: Demand = {residential: 2000, commercial: 1500, industrial: 1500};
+
+const STEPS_PER_MONTH = 4;
+const STEPS_PER_YEAR = 48;
+const MONTHS_PER_YEAR = 12;
 
 export interface SavedCity {
   date: CityDate;
   funds: number;
   population: number;
+  name: string;
   screen: ScreenState | null;
   data: any;
 }
@@ -90,15 +132,25 @@ export class City {
   onStep: () => void = () => undefined;
   // Called when the simulation has news for the player
   onAnnouncement: (announcement: Announcement) => void = () => undefined;
+  // Called when a year is over and time waits for settleBudget
+  onBudgetDue: () => void = () => undefined;
 
   demand: Demand;
 
   private speed: number;
   private isRunning = false;
+  private isHeld = false;
   private timer = 0;
   private lastStepTime = 0;
   private spriteTime = 0;
-  private budgetNeeded = false;
+  private isYearOver = false;
+  private isShort = false;
+  private upkeep: Upkeep;
+  private lastAnnouncement: Announcement | null = null;
+
+  private survey: Survey | null = null;
+  // One a month, the latest last
+  private populations: number[] = [];
 
   // A city is usually saved halfway through a count of the population. Until the simulation has counted afresh, we show
   // the figure from when the city was saved
@@ -127,14 +179,29 @@ export class City {
       this.census = CensusState.Loaded;
       this.milestones = saved.screen && saved.screen.milestones !== undefined ? saved.screen.milestones :
         MILESTONES.filter(([, population]) => saved.population >= population).length;
+      if (saved.screen) {
+        this.survey = saved.screen.survey || null;
+        this.populations = saved.screen.populations || [];
+        if (saved.screen.taxesDue !== undefined) {
+          // Back to where Budget.prototype.doBudgetNow left off. The simulation doesn't save this
+          this.simulation.budget.taxFund = saved.screen.taxesDue;
+          this.simulation.budget.awaitingValues = true;
+          this.isYearOver = true;
+        }
+      }
     }
 
+    this.upkeep = this.countUpkeep();
     this.construction = new Construction(map, this.simulation.budget);
     this.listen();
   }
 
-  static generate(name: string): City {
-    return new City(MapGenerator(), Simulation.LEVEL_EASY, name, null);
+  static found(map: any, level: number, name: string): City {
+    // The tools share this setting. It may still be that of the last city
+    BaseTool.setAutoBulldoze(true);
+    const city = new City(map, level, name, null);
+    city.simulation.budget.setFunds(STARTING_FUNDS[level]);
+    return city;
   }
 
   static resume(saved: SavedCity): City {
@@ -161,6 +228,130 @@ export class City {
     return this.simulation.isPaused();
   }
 
+  // Which speed the city has when it isn't paused
+  get speedSetting(): number {
+    return this.speed;
+  }
+
+  // Also ends a pause
+  setSpeed(speed: number) {
+    this.speed = speed;
+    this.setPaused(false);
+  }
+
+  get isBudgetDue(): boolean {
+    return this.isYearOver;
+  }
+
+  getBudget(): BudgetSituation {
+    const {budget, _census: census, _gameLevel: level} = this.simulation;
+    const toPercent = (share: number) => Math.round(share * 100);
+    const {road, police, fire} = estimateNeeds(this.upkeep, level);
+    return {
+      funds: budget.totalFunds,
+      getIncome: (taxRate) => this.isYearOver ? budget.taxFund :
+        estimateIncome(census.totalPop, census.landValueAverage, taxRate, level),
+      isDue: this.isYearOver,
+      isInhabited: this.isYearOver || this.population > 0 && census.totalPop > 0,
+      isShort: this.isShort,
+      needs: this.isYearOver ? {fire: budget.fireMaintenanceBudget, police: budget.policeMaintenanceBudget,
+                                road: budget.roadMaintenanceBudget} : {fire, police, road},
+      settings: {funding: {fire: toPercent(budget.firePercent), police: toPercent(budget.policePercent),
+                           road: toPercent(budget.roadPercent)}, taxRate: budget.cityTax},
+      year: this.date.year - 1,
+    };
+  }
+
+  // Pass null to leave the settings as they are. If a year is over, this pays the bill, and time passes again
+  settleBudget(settings: BudgetSettings | null) {
+    const {budget} = this.simulation;
+    if (settings !== null) {
+      SERVICES.forEach((service) => { budget[service + 'Percent'] = settings.funding[service] / 100; });
+      budget.setTax(settings.taxRate);
+    }
+
+    if (this.isYearOver) {
+      this.isYearOver = this.isShort = false;
+      budget.doBudgetWindow();
+      this.schedule();
+    } else if (settings !== null) {
+      budget.updateFundEffects();
+    }
+  }
+
+  getReport(): Report {
+    const {evaluation, _gameLevel: level} = this.simulation;
+    const {demand, populations} = this;
+    const yearAgo = populations[populations.length - 1 - MONTHS_PER_YEAR];
+    return {
+      cityClass: evaluation.cityClass,
+      demand: {
+        commercial: demand.commercial / DEMAND_RANGES.commercial,
+        industrial: demand.industrial / DEMAND_RANGES.industrial,
+        residential: demand.residential / DEMAND_RANGES.residential,
+      },
+      level,
+      population: this.population,
+      populationChange: yearAgo === undefined ? null : this.population - yearAgo,
+      score: evaluation.cityScore,
+      survey: this.survey,
+    };
+  }
+
+  get isAutoBudget(): boolean {
+    return this.simulation.budget.autoBudget;
+  }
+
+  set isAutoBudget(value: boolean) {
+    this.simulation.budget.setAutoBudget(value);
+  }
+
+  get isAutoBulldoze(): boolean {
+    return (BaseTool as any).getAutoBulldoze();
+  }
+
+  set isAutoBulldoze(value: boolean) {
+    BaseTool.setAutoBulldoze(value);
+  }
+
+  get hasDisasters(): boolean {
+    return this.simulation.disasterManager.disastersEnabled;
+  }
+
+  set hasDisasters(value: boolean) {
+    this.simulation.disasterManager.disastersEnabled = value;
+  }
+
+  // A meltdown takes a nuclear power plant
+  get hasNuclearPlant(): boolean {
+    for (let x = 0; x < this.map.width; x++) {
+      for (let y = 0; y < this.map.height; y++) {
+        if (this.map.getTileValue(x, y) === NUCLEAR) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Returns where it happens, or null if it didn't: a flood takes water, for example
+  startDisaster(disaster: Disaster): Place | null {
+    const {disasterManager, spriteManager} = this.simulation;
+    this.lastAnnouncement = null;
+
+    switch (disaster) {
+      case 'monster': spriteManager.makeMonster(); break;
+      case 'fire': disasterManager.makeFire(); break;
+      case 'flood': disasterManager.makeFlood(); break;
+      case 'crash': disasterManager.makeCrash(); break;
+      case 'meltdown': disasterManager.makeMeltdown(); break;
+      case 'tornado': spriteManager.makeTornado(); break;
+    }
+
+    const {data = {}} = (this.lastAnnouncement || {}) as Announcement;
+    return data.x === undefined || data.y === undefined ? null : {x: data.x, y: data.y};
+  }
+
   // What the player gets to know about a place on the map
   inspect(x: number, y: number): Inspection {
     return inspect(this.map, x, y, this.simulation.blockMaps);
@@ -175,6 +366,12 @@ export class City {
   // player's choice, and is saved
   setRunning(running: boolean) {
     this.isRunning = running;
+    this.schedule();
+  }
+
+  // Stops the clock while the player is occupied with a sheet. As in the original, vehicles move on
+  setHeld(held: boolean) {
+    this.isHeld = held;
     this.schedule();
   }
 
@@ -205,7 +402,13 @@ export class City {
 
     const state: ScreenState = {centreX: screen.centreX, centreY: screen.centreY, tileSize: screen.tileSize,
                                 speed: this.speed, population: this.population,
-                                milestones: this.milestones};
+                                milestones: this.milestones, populations: this.populations};
+    if (this.survey !== null) {
+      state.survey = this.survey;
+    }
+    if (this.isYearOver) {
+      state.taxesDue = this.simulation.budget.taxFund;
+    }
     data.screen = state;
     Storage.saveGame(data);
   }
@@ -229,10 +432,11 @@ export class City {
     });
 
     simulation.addEventListener(Messages.BUDGET_NEEDED, () => {
-      this.budgetNeeded = true;
+      this.isYearOver = true;
     });
 
     simulation.addEventListener(Messages.FRONT_END_MESSAGE, (announcement: Announcement) => {
+      this.lastAnnouncement = announcement;
       if (this.isNews(announcement.subject)) {
         this.onAnnouncement(announcement);
       }
@@ -269,7 +473,7 @@ export class City {
   private schedule() {
     window.clearTimeout(this.timer);
 
-    if (!this.isRunning || this.isPaused) {
+    if (!this.isRunning || this.isPaused || this.isHeld || this.isYearOver) {
       return;
     }
 
@@ -279,19 +483,49 @@ export class City {
 
   private tick = () => {
     if (Date.now() - this.lastStepTime >= STEP_INTERVALS[this.speed]) {
+      const wasAutoBudget = this.isAutoBudget;
       this.simulation.simTick();
       this.lastStepTime = Date.now();
-
-      if (this.budgetNeeded) {
-        // Until there is a budget screen, carry on with the current settings
-        this.budgetNeeded = false;
-        this.simulation.budget.doBudgetWindow();
-      }
-
+      this.takeNotes();
       this.onStep();
+
+      if (this.isYearOver) {
+        this.isShort = wasAutoBudget && !this.isAutoBudget;
+        this.onBudgetDue();
+      }
     }
 
     this.schedule();
+  }
+
+  // Keeps what the simulation knows only for a moment, or forgets when it is saved
+  private takeNotes() {
+    const {evaluation, _cityTime: time, _phaseCycle: nextPhase} = this.simulation;
+
+    if (nextPhase === 9) {
+      // It has just been over the whole map
+      this.upkeep = this.countUpkeep();
+    }
+
+    if (nextPhase === 10 && time % STEPS_PER_YEAR === 0 || this.survey === null) {
+      this.survey = {
+        approval: evaluation.cityYes,
+        assessedValue: evaluation.cityAssessedValue,
+        lastScore: evaluation.cityScore - evaluation.cityScoreDelta,
+        // A number too high stands for none
+        problems: [0, 1, 2, 3].map((i) => evaluation.getProblemNumber(i))
+          .filter((problem) => problem !== null && problem < evaluation.problemVotes.length),
+      };
+    }
+
+    if (nextPhase === 11 && time % STEPS_PER_MONTH === 0) {
+      this.populations = this.populations.concat(this.population).slice(-MONTHS_PER_YEAR - 1);
+    }
+  }
+
+  private countUpkeep(): Upkeep {
+    const {roadTotal, railTotal, policeStationPop, fireStationPop} = this.simulation._census;
+    return {fireStations: fireStationPop, policeStations: policeStationPop, rails: railTotal, roads: roadTotal};
   }
 }
 
@@ -311,6 +545,7 @@ export function loadSavedCity(): SavedCity | null {
     data,
     date: {year: 1900 + Math.floor(data._cityTime / 48), month: Math.floor(data._cityTime % 48) >> 2},
     funds: data.totalFunds,
+    name: data.name || '',
     population: screen !== null ? screen.population : (data.resPop + (data.comPop + data.indPop) * 8) * 20,
     screen,
   };

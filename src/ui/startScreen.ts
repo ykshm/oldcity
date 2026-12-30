@@ -5,8 +5,10 @@
  *
  */
 
+import { GameMap } from '../gameMap';
 import { SavedCity } from './city';
 import { byId, setText, setVisible } from './dom';
+import { paintMapPreview } from './mapPreview';
 import { strings } from './strings';
 
 /*
@@ -15,18 +17,21 @@ import { strings } from './strings';
 
 export type StoredCity = SavedCity | 'none' | 'unreadable';
 
-export function showStartScreen(stored: StoredCity, canStore: boolean, onContinue: (saved: SavedCity) => void,
-                                onNewCity: () => void) {
-  const screen = byId('startScreen');
+export interface StartScreenListener {
+  onContinue(saved: SavedCity): void;
+  onNewCity(): void;
+}
+
+export function hideStartScreen() {
+  setVisible(byId('startScreen'), false);
+  byId<HTMLCanvasElement>('savedMap').width = 0;
+}
+
+
+export function showStartScreen(stored: StoredCity, canStore: boolean, tileImage: HTMLImageElement,
+                                {onContinue, onNewCity}: StartScreenListener) {
   const continueButton = byId('continueButton');
   const newCityButton = byId('newCityButton');
-  const confirmation = byId('confirmation');
-
-  const leave = (next: () => void) => {
-    setVisible(screen, false);
-    setVisible(confirmation, false);
-    next();
-  };
 
   setVisible(byId('loading'), false);
   setVisible(byId('startButtons'), true);
@@ -38,23 +43,23 @@ export function showStartScreen(stored: StoredCity, canStore: boolean, onContinu
     setVisible(message, true);
   }
 
-  if (stored === 'none') {
-    newCityButton.classList.add('primary');
-    newCityButton.addEventListener('click', () => leave(onNewCity));
+  newCityButton.addEventListener('click', onNewCity);
+
+  if (stored === 'none' || stored === 'unreadable') {
+    newCityButton.classList.toggle('primary', stored === 'none');
     return;
   }
 
-  if (stored !== 'unreadable') {
-    const summary = [strings.date(stored.date.year, stored.date.month), strings.population(stored.population),
-                     strings.funds(stored.funds)];
-    const parts = byId('continueSummary').children;
-    summary.forEach((text, i) => setText(parts[i] as HTMLElement, text));
-    setVisible(continueButton, true);
-    continueButton.addEventListener('click', () => leave(() => onContinue(stored)));
-  }
+  const summary = [stored.name, strings.date(stored.date.year, stored.date.month),
+                   strings.population(stored.population), strings.funds(stored.funds)];
+  const parts = byId('continueSummary').children;
+  summary.forEach((text, i) => setText(parts[i] as HTMLElement, text));
+  setVisible(continueButton, true);
+  continueButton.addEventListener('click', () => onContinue(stored));
 
-  // There is room for one city only
-  newCityButton.addEventListener('click', () => setVisible(confirmation, true));
-  byId('overwriteButton').addEventListener('click', () => leave(onNewCity));
-  byId('cancelButton').addEventListener('click', () => setVisible(confirmation, false));
+  const map = new GameMap(stored.data.width, stored.data.height);
+  (map as any).load(stored.data);
+  const canvas = byId<HTMLCanvasElement>('savedMap');
+  paintMapPreview(canvas, map, tileImage);
+  setVisible(canvas, true);
 }
