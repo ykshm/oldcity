@@ -1,13 +1,13 @@
 {
-  "name": "micropolisJS",
+  "name": "oldcity",
   "version": "0.0.1",
-  "description": "A port of the open-source simulator \"Micropolis\" to Javascript/HTML5",
+  "description": "A modified version of micropolisJS, a port of the open-source simulator \"Micropolis\" to Javascript/HTML5",
   "repository": {
     "type": "git",
-    "url": "https://github.com/graememcc/micropolisJS.git"
+    "url": "https://github.com/ykshm/oldcity.git"
   },
   "bugs": {
-    "url": "https://github.com/graememcc/micropolisJS/issues"
+    "url": "https://github.com/ykshm/oldcity/issues"
   },
   "type": "module",
   "scripts": {

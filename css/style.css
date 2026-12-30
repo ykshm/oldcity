@@ -11,8 +11,6 @@
  *
  */
 
-@import url(https://fonts.googleapis.com/css?family=Open+Sans:400,300,600,300italic,400italic);
-
 * {
   padding: 0;
   margin: 0;
@@ -213,7 +211,7 @@ nav li {
 }
 
 .open {
-  font-family: 'Open Sans', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Segoe UI", sans-serif;
 }
 
 .opinion, .statistics {
@@ -504,11 +502,6 @@ nav li {
   z-index: 200;
 }
 
-#tw {
-  position: absolute;
-  top: 300px;
-}
-
 #tvContainer {
   width: 177px;
   height: 128px;
@@ -644,7 +637,7 @@ nav li {
       font-size: 16px;
   }
 
-  #author {
+  #build {
     display: none;
   }
 
@@ -687,10 +680,6 @@ nav li {
   #RCIContainer {
     top: 442px;
   }
-
-  #tw {
-    top: 280px;
-  }
 }
 
 @media (max-height: 672px) {
@@ -720,10 +709,6 @@ nav li {
 
   #RCIContainer {
     top: 412px;
-  }
-
-  #tw {
-    top: 260px;
   }
 }
 
@@ -762,10 +747,6 @@ nav li {
   #RCIContainer {
     top: 382px;
   }
-
-  #tw {
-    top: 240px;
-  }
 }
 
 @media (max-height: 612px) {
@@ -795,10 +776,6 @@ nav li {
 
   #RCIContainer {
     top: 352px;
-  }
-
-  #tw {
-    display: none;
   }
 }
 
@@ -851,7 +828,7 @@ nav li {
   }
 }
 
-/* About/nag page styles */
+/* About/licence page styles */
 
 #aboutMain, #licenseMain {
   position: relative;
@@ -885,18 +862,8 @@ nav li {
   position: relative;
 }
 
-#appeal {
-  border: 1px dotted grey;
-  font-size: 12px;
-  width: 50%;
-  margin: auto;
-  line-height: 1.5em;
-  background-color: lightyellow;
-}
-
 #aboutMain a, #aboutMain a:link, #aboutMain a:visited, #aboutMain a:hover,
-#licenseMain a, #licenseMain a:link, #licenseMain a:visited, #licenseMain a:hover,
-#nagContainer a, #nagContainer a:link, #nagContainer a:visited, #nagContainer a:hover {
+#licenseMain a, #licenseMain a:link, #licenseMain a:visited, #licenseMain a:hover {
   text-decoration: none;
   color: dodgerblue;
 }
@@ -904,6 +871,39 @@ nav li {
 #licenseContainer ol {
   margin-left: 3em;
   margin-right: 3em;
+}
+
+@media (max-width: 590px) {
+  #aboutContainer, #licenseContainer {
+    box-sizing: border-box;
+    width: auto;
+    margin: 0 8px;
+    left: 0;
+    transform: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  #aboutContainer ul {
+    margin-left: 20px;
+  }
+
+  #licenseContainer ol {
+    margin-left: 1.5em;
+    margin-right: 0;
+  }
+
+  #aboutHeader h1, #licenseHeader h1 {
+    margin-left: 0;
+  }
+
+  #aboutFooter, #licenseFooter {
+    height: auto;
+  }
+
+  #aboutFooter #build, #licenseFooter #build {
+    position: static;
+  }
 }
 
 /* Pre refactoring below */

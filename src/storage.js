@@ -44,8 +44,6 @@ var saveGame = function(gameData) {
 var transitionOldSave = function(savedGame) {
   switch (savedGame.version) {
     case 1:
-      savedGame.everClicked = false;
-
       /* falls through */
     case 2:
       savedGame.pollutionMaxX = Math.floor(savedGame.width / 2);
