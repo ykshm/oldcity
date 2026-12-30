@@ -39,7 +39,88 @@ const checkInsets = (page, insets) => page.evaluate(({top, right, bottom, left})
 }, insets);
 
 
+// Phones have been seen to show less of the page than 100vh. A body with a transform takes the place of the screen for
+// what is fixed inside it, which gives the game a screen shorter than 100vh
+const SHORTENED = {
+  shortSE: {width: 375, height: 667, scale: 2, missing: 20, insets: {top: 20, right: 0, bottom: 0, left: 0}},
+  shortSENoInsets: {width: 375, height: 667, scale: 2, missing: 20, insets: {top: 0, right: 0, bottom: 0, left: 0}},
+  short14: {width: 390, height: 844, scale: 3, missing: 47, insets: {top: 47, right: 0, bottom: 34, left: 0}},
+  shortLandscape: {width: 667, height: 375, scale: 2, missing: 20, insets: {top: 0, right: 0, bottom: 0, left: 0}},
+  SEBlackBar: {width: 375, height: 647, scale: 2, missing: 0, insets: {top: 0, right: 0, bottom: 0, left: 0}},
+  s14BlackBar: {width: 390, height: 797, scale: 3, missing: 0, insets: {top: 0, right: 0, bottom: 34, left: 0}},
+};
+
+// Returns what is wrong with the screen, given how much of it is shown
+const checkBars = (page, {missing, insets}) => page.evaluate(([hidden, bottomInset]) => {
+  const faults = [];
+  const end = innerHeight - hidden;
+  const toolbar = document.getElementById('toolbar').getBoundingClientRect();
+  if (Math.abs(toolbar.bottom - end) > 0.5)
+    faults.push(`the bar ends at ${toolbar.bottom}, not ${end}`);
+  for (const e of document.querySelectorAll('#toolbar span, #sheet:not([hidden]) #sheetFooter button')) {
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.bottom > end - bottomInset)
+      faults.push(`${e.textContent} is cut off`);
+  }
+  // Nothing may lie on top of the texts
+  for (const e of document.querySelectorAll('#toolbar span, #funds, #date, #population, .demandItem')) {
+    const r = e.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (top === null || !(e.contains(top) || top.contains(e)))
+      faults.push(`${e.textContent} is covered by ${top && top.id}`);
+  }
+  for (const e of document.querySelectorAll('#app, #app *')) {
+    const style = getComputedStyle(e);
+    if ((style.backdropFilter || 'none') !== 'none' || style.filter !== 'none' || (style.maskImage || 'none') !== 'none')
+      faults.push(`${e.id} is blurred or masked`);
+  }
+  return faults;
+}, [missing, insets.bottom]);
+
+const checkShortened = async (browser, url, name) => {
+  const device = SHORTENED[name];
+  const s = await open(browser, url, device);
+  const {page, cdp} = s;
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: device.insets});
+  if (device.missing > 0)
+    await page.addStyleTag({content: `body { transform: translateZ(0); height: calc(100% - ${device.missing}px) !important; }`});
+  await pause(300);
+  await picture(page, `${name}-start`);
+  await page.locator('#newCityButton').tap();
+  await pause(300);
+  await picture(page, `${name}-new-city`);
+  const start = await page.locator('#startCityButton').boundingBox();
+  check(`${name}: the button to start is on the screen`,
+        start.y + start.height <= device.height - device.missing - device.insets.bottom);
+  await page.locator('#startCityButton').tap();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  await page.locator('[data-tool="zones"]').tap();
+  await pause(500);
+  await page.touchscreen.tap(device.width / 2, device.height / 2);
+  await pause(500);
+  const faults = await checkBars(page, device);
+  check(`${name}: the bars are whole and clear`, faults.length === 0, faults.join('; '));
+  await picture(page, `${name}-building`);
+  if (await page.locator('#cancelPlanButton').isVisible())
+    await page.locator('#cancelPlanButton').tap();
+  await page.locator('#menuButton').tap();
+  await pause(450);
+  await page.locator('#sheetBody button', {hasText: '設定'}).tap();
+  await pause(450);
+  const last = page.locator('#screenInfo');
+  await last.scrollIntoViewIfNeeded();
+  const box = await last.boundingBox();
+  check(`${name}: the end of the settings can be seen`,
+        box.y + box.height <= device.height - device.missing - device.insets.bottom, JSON.stringify(box));
+  await picture(page, `${name}-settings`);
+  await finish(s, name);
+};
+
+
 run(async (browser, url) => {
+  for (const name of Object.keys(SHORTENED))
+    await checkShortened(browser, url, name);
+
   for (const name of Object.keys(DEVICES)) {
     const device = DEVICES[name];
     const s = await open(browser, url, device);

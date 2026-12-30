@@ -319,6 +319,8 @@ async function checkSheets(browser, url) {
     const {city} = window.oldCity;
     return !city.isAutoBulldoze && !city.simulation.budget.autoBudget && city.simulation.disasterManager.disastersEnabled;
   }) && await states() === 'false,false,true');
+  const info = await text(page, 'screenInfo');
+  check('settings: tell about the screen', /^画面 \d+×\d+ .*余白 上0 右0 下0 左0 .*タブ .*版 [0-9a-f]{12}$/.test(info), info);
   await picture(page, 'settings-changed');
   await page.locator('#sheetBack').tap();
   await waitForPage(page, 'menu');

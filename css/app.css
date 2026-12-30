@@ -928,6 +928,16 @@ svg {
 }
 
 
+/* For screenshots of trouble with the display */
+#screenInfo {
+  margin-top: 12px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+
 /* The budget */
 
 .summary {

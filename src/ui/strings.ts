@@ -6,6 +6,7 @@
  */
 
 import * as Messages from '../messages';
+import { ScreenInfo } from './screenInfo';
 
 /*
  * Every text the player sees, other than those that never change and are written in index.html's noscript section.
@@ -291,6 +292,12 @@ export const strings = {
     autoBudget: {title: '自動予算', note: '毎年1月に予算の画面を開かず、今の配分で支払います'},
     disasters: {title: '災害が起きる', note: 'オフでもメニューから起こせます'},
   },
+
+  // For finding out what is wrong with the display from a screenshot
+  screenInfo: ({width, height, visibleHeight, screenHeight, insets, isFullScreen, pixelRatio, build}: ScreenInfo) =>
+    `画面 ${width}×${height} / 見える高さ ${visibleHeight} / 端末の高さ ${screenHeight} / ` +
+    `余白 上${insets.top} 右${insets.right} 下${insets.bottom} 左${insets.left} / ` +
+    `${isFullScreen ? '全画面' : 'タブ'} / 倍率 ${pixelRatio} / 版 ${build}`,
 
   history: {
     empty: 'まだお知らせはありません。',

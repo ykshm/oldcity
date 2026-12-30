@@ -11,6 +11,7 @@ import { askConfirmation } from './confirmation';
 import { Place } from './construction';
 import { create, createButton, setVisible } from './dom';
 import { HistoryEntry, Notices } from './notices';
+import { createScreenInfo } from './screenInfo';
 import { createChoice, createHeading, createLink, createNote, createSwitch, Sheet, SheetPage } from './sheet';
 import { makeStatusPage } from './statusSheet';
 import { strings } from './strings';
@@ -180,7 +181,9 @@ export class GameSheets {
     add('autoBudget', autoBudget, city.isAutoBudget, (value) => { city.isAutoBudget = value; });
     add('disasters', disasters, city.hasDisasters, (value) => { city.hasDisasters = value; });
 
-    this.sheet.open({content: [list], name: 'settings', onBack: this.openMenu, title: strings.menuItems.settings});
+    const info = createScreenInfo();
+    this.sheet.open({content: [list, info.element], name: 'settings', onBack: this.openMenu, onLeave: info.dispose,
+                     title: strings.menuItems.settings});
   }
 
   private openHistory = () => {
