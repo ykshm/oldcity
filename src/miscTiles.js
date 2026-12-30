@@ -12,6 +12,7 @@
  */
 
 import { Random } from './random.ts';
+import { SpriteUtils } from './spriteUtils.js';
 import { TileUtils } from './tileUtils.js';
 import { DIRT, IZB, RADTILE } from "./tileValues.ts";
 import { ZoneUtils } from './zoneUtils.js';
@@ -32,20 +33,20 @@ var fireFound = function(map, x, y, simData) {
       var yTem = y + yDelta[i];
 
       if (map.testBounds(xTem, yTem)) {
-        var tile = map.getTile(x, y);
+        var tile = map.getTile(xTem, yTem);
         if (!tile.isCombustible())
             continue;
 
         if (tile.isZone()) {
-          // Neighbour is a ione and burnable
-          ZoneUtils.fireZone(map, x, y, simData.blockMaps);
+          // Neighbour is a zone and burnable
+          ZoneUtils.fireZone(map, xTem, yTem, simData.blockMaps);
 
           // Industrial zones etc really go boom
           if (tile.getValue() > IZB)
-            simData.spriteManager.makeExplosionAt(x, y);
+            simData.spriteManager.makeExplosionAt(SpriteUtils.worldToPix(xTem) + 8, SpriteUtils.worldToPix(yTem) + 8);
         }
 
-        map.setTo(tileUtils.randomFire());
+        map.setTo(xTem, yTem, TileUtils.randomFire());
       }
     }
   }

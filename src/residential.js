@@ -46,7 +46,7 @@ var getFreeZonePopulation = function(map, x, y, tileValue) {
 
 var getZonePopulation = function(map, x, y, tileValue) {
   if (tileValue instanceof Tile)
-    tileValue = tile.getValue();
+    tileValue = tileValue.getValue();
 
   if (tileValue === TileValues.FREEZ)
     return getFreeZonePopulation(map, x, y, tileValue);
@@ -166,7 +166,7 @@ var degradeZone = function(map, x, y, blockMaps, population, lpValue, zonePower)
     for (yy = y - 1; yy <= y + 1; yy++) {
       for (xx = x - 1; xx <= x + 1; xx++) {
         if (xx === x && yy === y) continue;
-        map.setTile(x, y, TileValues.LHTHR + lpValue + Random.getRandom(2), BLBNCNBIT);
+        map.setTile(xx, yy, TileValues.LHTHR + lpValue + Random.getRandom(2), BLBNCNBIT);
       }
     }
 

@@ -193,24 +193,26 @@ var checkZoneConnections = function(x, y) {
 };
 
 
+// Fix the tiles bordering a building of the given size, whose top left tile is at (x, y)
 var checkBorder = function(x, y, size) {
-  // Adjust to top left tile
-  x = x - 1;
-  y = y - 1;
+  var fixZone = function(xx, yy) {
+    if (this._map.testBounds(xx, yy))
+      this.checkZoneConnections(xx, yy);
+  }.bind(this);
 
   var i;
 
   for (i = 0; i < size; i++)
-    this.fixZone(x + i, y - 1);
+    fixZone(x + i, y - 1);
 
   for (i = 0; i < size; i++)
-    this.fixZone(x - 1, y + i);
+    fixZone(x - 1, y + i);
 
   for (i = 0; i < size; i++)
-    this.fixZone(x + i, y + size);
+    fixZone(x + i, y + size);
 
   for (i = 0; i < size; i++)
-    this.fixZone(x + size, y + i);
+    fixZone(x + size, y + i);
 };
 
 

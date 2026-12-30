@@ -121,11 +121,11 @@ Census.prototype.take10Census = function(budget) {
 
   var resPopScaled = this.resPop >> 8;
 
-  if (this.hospitalPop < this.resPopScaled)
+  if (this.hospitalPop < resPopScaled)
     this.needHospital = 1;
-  else if (this.hospitalPop > this.resPopScaled)
+  else if (this.hospitalPop > resPopScaled)
     this.needHospital = -1;
-  else if (this.hospitalPop === this.resPopScaled)
+  else if (this.hospitalPop === resPopScaled)
     this.needHospital = 0;
 
   this.changed = true;

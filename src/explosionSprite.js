@@ -34,8 +34,8 @@ BaseSprite(ExplosionSprite);
 
 
 ExplosionSprite.prototype.startFire = function(x, y) {
-  x = this.worldX;
-  y = this.worldY;
+  x = SpriteUtils.pixToWorld(x);
+  y = SpriteUtils.pixToWorld(y);
 
   if (!this.map.testBounds(x, y))
     return;
@@ -71,7 +71,7 @@ ExplosionSprite.prototype.move = function(spriteCycle, disasterManager, blockMap
 
     this.startFire(this.x, this.y);
     this.startFire(this.x - 16, this.y - 16);
-    this.startFire(this.x + 16, this.y + 16);
+    this.startFire(this.x + 16, this.y - 16);
     this.startFire(this.x - 16, this.y + 16);
     this.startFire(this.x + 16, this.y + 16);
   }

@@ -23,11 +23,16 @@ import { ZoneUtils } from './zoneUtils.js';
 var DisasterManager = EventEmitter(function(map, spriteManager, gameLevel) {
   this._map = map;
   this._spriteManager = spriteManager;
-  this._gameLevel = gameLevel;
+  this.setLevel(gameLevel);
 
   this._floodCount = 0;
   this.disastersEnabled = false;
 });
+
+
+DisasterManager.prototype.setLevel = function(gameLevel) {
+  this._gameLevel = gameLevel;
+};
 
 
 var saveProps = ['disastersEnabled'];
@@ -212,7 +217,7 @@ DisasterManager.prototype.makeFlood = function() {
         var tile = this._map.getTile(xx, yy);
         tileValue = tile.getValue();
 
-        if (tile === TileValues.DIRT || (tile.isBulldozable() && tile.isCombustible)) {
+        if (tileValue === TileValues.DIRT || (tile.isBulldozable() && tile.isCombustible())) {
           this._map.setTile(xx, yy, TileValues.FLOOD, 0);
           this._floodCount = 30;
           this._emitEvent(Messages.FLOODING_REPORTED, {showable: true, x: xx, y: yy});

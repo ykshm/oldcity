@@ -16,7 +16,7 @@ import { GameMap } from './gameMap.js';
 import { Position } from './position.ts';
 import { Random } from './random.ts';
 import { BLBNBIT, BULLBIT } from "./tileFlags.ts";
-import { CHANNEL, DIRT, REDGE, RIVER, WATER_LOW, WATER_HIGH, WOODS, WOODS_LOW, WOODS_HIGH } from "./tileValues.ts";
+import { CHANNEL, DIRT, REDGE, RIVER, TILE_INVALID, WATER_LOW, WATER_HIGH, WOODS, WOODS_LOW, WOODS_HIGH } from "./tileValues.ts";
 
 var TERRAIN_CREATE_ISLAND;
 var TERRAIN_TREE_LEVEL = -1;
@@ -154,7 +154,7 @@ var makeSingleLake = function(map, pos) {
   var numPlops = Random.getRandom(12) + 2;
 
   while (numPlops > 0) {
-    var plopPos = new Position(pos, Random.getRandom(12) - 6, Random.getRandom(12) - 6);
+    var plopPos = new Position(pos.x + Random.getRandom(12) - 6, pos.y + Random.getRandom(12) - 6);
 
     if (Random.getRandom(4))
         plopSRiver(map, plopPos);
@@ -443,7 +443,7 @@ var smoothWater = function(map) {
             return;
           }
 
-          tile = map.getTileFromMap(pos, dir, WATER_LOW);
+          tile = map.getTileFromMapOrDefault(pos, dir, WATER_LOW);
 
           /* If nearest object is not water: */
           if (tile < WATER_LOW || tile > WATER_HIGH) {

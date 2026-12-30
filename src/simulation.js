@@ -167,6 +167,10 @@ Simulation.prototype.load = function(saveData) {
   for (var i = 0, l = saveProps.length; i < l; i++)
     this[saveProps[i]] = saveData[saveProps[i]];
 
+  // These were created with the level passed to our constructor, which need not be that of the saved game
+  this.evaluation.setLevel(this._gameLevel);
+  this.disasterManager.setLevel(this._gameLevel);
+
   this._map.load(saveData);
   this.evaluation.load(saveData);
   this._valves.load(saveData);
@@ -342,10 +346,10 @@ var simulate = function(simData) {
 
     case 9:
       if (this._cityTime % CENSUS_FREQUENCY_10 === 0)
-        this._census.take10Census(budget);
+        this._census.take10Census(this.budget);
 
       if (this._cityTime % CENSUS_FREQUENCY_120 === 0)
-        this._census.take120Census(budget);
+        this._census.take120Census(this.budget);
 
       if (this._cityTime % TAX_FREQUENCY === 0)  {
         this.budget.collectTax(this._gameLevel, this._census);
@@ -623,7 +627,7 @@ Simulation.prototype._updateTime = function() {
   var cityMonth = Math.floor(this._cityTime % 48) >> 2;
 
   if (cityYear >= megalinium) {
-    this.setYear(startingYear);
+    this._setYear(this._startingYear);
     return;
   }
 

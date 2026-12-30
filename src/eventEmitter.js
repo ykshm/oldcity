@@ -15,10 +15,20 @@ import { Config } from './config.js';
 
 // Decorate the given object, by adding {add|remove}EventListener methods, and an internal '_emitEvent' method
 var EventEmitter = function(obj) {
-  var events = {};
+  // When a constructor is decorated, the methods below live on its prototype: each instance needs its own listeners
+  var eventsByInstance = new WeakMap();
+
+
+  var getEvents = function(instance) {
+    if (!eventsByInstance.has(instance))
+      eventsByInstance.set(instance, {});
+
+    return eventsByInstance.get(instance);
+  };
 
 
   var addListener = function(event, listener) {
+    var events = getEvents(this);
     if (!(event in events))
       events[event] = [];
 
@@ -29,6 +39,7 @@ var EventEmitter = function(obj) {
 
 
   var removeListener = function(event, listener) {
+    var events = getEvents(this);
     if (!(event in events))
       events[event] = [];
 
@@ -47,6 +58,7 @@ var EventEmitter = function(obj) {
         throw new Error('Sending undefined event!');
     }
 
+    var events = getEvents(this);
     if (!(event in events))
       events[event] = [];
 

@@ -27,8 +27,13 @@ var Evaluation = EventEmitter(function(gameLevel) {
   this.problemVotes = [];
   this.problemOrder = [];
   this.evalInit();
-  this.gameLevel = '' + gameLevel;
+  this.setLevel(gameLevel);
 });
+
+
+Evaluation.prototype.setLevel = function(gameLevel) {
+  this.gameLevel = '' + gameLevel;
+};
 
 
 Evaluation.prototype.cityEvaluation = function(simData) {

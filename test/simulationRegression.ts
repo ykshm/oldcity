@@ -6,13 +6,12 @@
  */
 
 // Guards the rules of the simulation. A fixed scenario is played with a seeded random number generator and a fake
-// clock, and the outcome is compared with values recorded before the user interface was reworked. A failure means that
-// the simulation no longer behaves as it did: do not update the recorded values unless the rules were meant to change.
-// See docs/stage1-foundation.md.
+// clock, and the outcome is compared with recorded values. A failure means that the simulation no longer behaves as it
+// did: do not update the recorded values unless the rules were meant to change. See docs/stage1-foundation.md, and
+// docs/simulation-fixes.md for the one time they were updated.
 
-// Event listeners are shared by all instances of a class (see eventEmitter.js), so simulations created from the same
-// modules influence each other. Every city in this file therefore gets a fresh copy of the modules. They are untyped
-// Javascript, hence the "any"
+// Some settings, such as auto-bulldoze, are shared by everything created from the same modules. Every city in this file
+// therefore gets a fresh copy of the modules. They are untyped Javascript, hence the "any"
 function loadModules(): any {
     jest.resetModules();
     return {
@@ -55,14 +54,9 @@ function hash(value: any): string {
 
 const isPlain = (v: any) => v === null || ["number", "string", "boolean"].indexOf(typeof v) !== -1;
 
-// The history of the city's cash flow. It is always NaN, as simulation.js reads it from the wrong object (see
-// beforeEach), and nothing uses it. Left out so that correcting this will not look like a change of rules
-const IGNORED = ["moneyHist10", "moneyHist120"];
-
 // The plain values held directly by an object, in a stable order
 function plainState(object: any): any[] {
     return Object.keys(object).sort()
-        .filter((k) => IGNORED.indexOf(k) === -1)
         .filter((k) => isPlain(object[k]) || (Array.isArray(object[k]) && object[k].every(isPlain)))
         .map((k) => [k, object[k]]);
 }
@@ -75,6 +69,10 @@ function hashTiles(map: any): string {
         }
     }
     return hash(tiles);
+}
+
+function totalTraffic(simulation: any): number {
+    return simulation.blockMaps.trafficDensityMap.data.reduce((total: number, density: number) => total + density, 0);
 }
 
 function summarise(simulation: any, messages: string[]): string {
@@ -91,6 +89,7 @@ function summarise(simulation: any, messages: string[]): string {
         `funds ${simulation.budget.totalFunds}`,
         `pop ${simulation.evaluation.cityPop}`,
         `score ${simulation.evaluation.cityScore}`,
+        `traffic ${totalTraffic(simulation)}`,
         `tiles ${hashTiles(simulation._map)}`,
         `state ${hash(internals)}`,
     ].join(", ");
@@ -234,64 +233,58 @@ const ORIGIN_Y = 10;
 const ROWS = 9;
 const COLUMNS = 16;
 
-// Recorded on 2026-12-30, before the simulation or its saving and loading were touched
+// Recorded on 2026-12-30, after the porting errors listed in docs/simulation-fixes.md were corrected
 const EXPECTED_MAPS: {[seed: number]: string} = {
-    1: "25cc190f",
-    2: "ffef83a7",
-    3: "55e8fc60",
+    1: "3c8541d4",
+    2: "5cb0e770",
+    3: "d37c94b0",
     4: "07bd228c",
-    5: "89c04246",
-    6: "ab2a839b",
+    5: "50a6e510",
+    6: "83efcde9",
     7: "d0ddf38d",
-    8: "ca93e445",
-    9: "da404b24",
-    10: "72c1726a",
-    11: "235ed10a",
+    8: "f1658490",
+    9: "763fd619",
+    10: "95f3e41f",
+    11: "833ade30",
     12: "b2f88f3e",
 };
 
 const EXPECTED_SCENARIO: string[] = [
-    "new map: 1900/1, funds 20000, pop 0, score 500, tiles a4846690, state 3ff15d4c",
-    "zones built: 1900/1, funds 216486, pop 0, score 500, tiles 5c1974ca, state 9598a05f",
-    "3 years on: 1903/1, funds 216265, pop 14240, score 334, tiles d4e47eb5, state bcadc567",
-    "services, year 1: 1904/1, funds 197002, pop 21120, score 167, tiles e218cabf, state 02b877c1",
-    "services, year 2: 1905/1, funds 197165, pop 25680, score 304, tiles 206ebb13, state de9cca38",
-    "services, year 3: 1906/1, funds 197548, pop 28300, score 402, tiles 98c306f5, state c40b9d9c",
-    "services, year 4: 1907/1, funds 198109, pop 34180, score 494, tiles be2da8b5, state 8fe659ae",
-    "services, year 5: 1908/1, funds 198813, pop 40060, score 564, tiles 5b5338b3, state fce64e31",
-    "services, year 6: 1909/1, funds 199546, pop 38600, score 282, tiles ec6c4870, state 2ff80822",
-    "manual budget: 1912/1, funds 204946, pop 27680, score 36, tiles 8459e0f6, state df558801",
-    "loaded copy: 1914/1, funds 206290, pop 41320, score 478, tiles 68a01c5b, state 31a7084d",
-    "monster: 1912/7, funds 204946, pop 29440, score 36, tiles 8ddc6012, state 85f4e5af",
-    "tornado: 1913/1, funds 205516, pop 33440, score 265, tiles 3e95e2bb, state dd48141c",
-    "fire: 1913/7, funds 205516, pop 37800, score 265, tiles 6986b80f, state 6d337d32",
-    "flood: 1914/1, funds 206289, pop 41380, score 458, tiles 2352d0b8, state 97c9549e",
-    "crash: 1914/7, funds 206289, pop 44720, score 458, tiles 2c500c5a, state eb54dad1",
-    "meltdown: 1915/1, funds 207020, pop 45940, score 229, tiles 3b0d335d, state f41d413e",
-    "random disasters 1: 1920/1, funds 211423, pop 56060, score 562, tiles 424ff62c, state 9a6d5cd6",
-    "random disasters 2: 1925/1, funds 216865, pop 60620, score 584, tiles f8b29bee, state 84bb3312",
-    "random disasters 3: 1930/1, funds 222264, pop 57920, score 388, tiles 4ada581c, state 7f7604a0",
-    'built: {"coal":1,"nuclear":3,"road":342,"residential":101,"commercial":37,"industrial":61,' +
-    '"rail":144,"wire":98,"police":1,"fire":1,"stadium":1,"port":1,"airport":1,"park":13,' +
-    '"bulldozer":2}',
-    'messages: Fire station needed; Fire!; Flooding reported; High pollution; Monster sighted;' +
-    ' More railways needed; More roads needed; Now a capital; Now a city; Now a town;' +
-    ' Nuclear Meltdown; Plane crashed; Police station needed; Roads need funding; Tax too high;' +
-    ' Tornado sighted',
+    "new map: 1900/1, funds 20000, pop 0, score 500, traffic 0, tiles 7c473cd0, state ac1d2b80",
+    "zones built: 1900/1, funds 216702, pop 0, score 500, traffic 0, tiles da124024, state 07eadfe2",
+    "3 years on: 1903/1, funds 215918, pop 10340, score 283, traffic 872, tiles 8463c213, state 435405d4",
+    "services, year 1: 1904/1, funds 196319, pop 15980, score 416, traffic 2284, tiles d4871b42, state 65cac2be",
+    "services, year 2: 1905/1, funds 196199, pop 17140, score 208, traffic 3810, tiles 1e78e9e9, state 0947bbbb",
+    "services, year 3: 1906/1, funds 196338, pop 25640, score 346, traffic 3708, tiles f09266a5, state 9610e974",
+    "services, year 4: 1907/1, funds 196606, pop 31900, score 404, traffic 5168, tiles 9651eb6d, state 5d38459c",
+    "services, year 5: 1908/1, funds 196857, pop 30140, score 202, traffic 5450, tiles f18b475a, state fdeb0db2",
+    "services, year 6: 1909/1, funds 197069, pop 28380, score 287, traffic 5482, tiles 798331a4, state 0506df96",
+    "manual budget: 1912/1, funds 201225, pop 25980, score 77, traffic 4318, tiles eff415bd, state 499bfe06",
+    "loaded copy: 1914/1, funds 202180, pop 36360, score 344, traffic 2442, tiles cf7eef34, state 468cdd45",
+    "monster: 1912/7, funds 201225, pop 28360, score 77, traffic 1262, tiles dd0b6f08, state cdc89b7d",
+    "tornado: 1913/1, funds 201680, pop 30540, score 159, traffic 1332, tiles 58ed2817, state 8f3d3ada",
+    "fire: 1913/7, funds 201680, pop 32520, score 159, traffic 1672, tiles 66398d56, state b39661b3",
+    "flood: 1914/1, funds 202249, pop 35380, score 251, traffic 1398, tiles 1a39abe7, state 956175d9",
+    "crash: 1914/7, funds 202249, pop 38240, score 251, traffic 1290, tiles 90e96705, state 0f09ca82",
+    "meltdown: 1915/1, funds 202770, pop 39640, score 156, traffic 1190, tiles 3f4f8882, state 8d7e7b25",
+    "random disasters 1: 1920/1, funds 205816, pop 44540, score 212, traffic 306, tiles f75a8ab6, state 712a1159",
+    "random disasters 2: 1925/1, funds 209861, pop 47520, score 40, traffic 348, tiles f5438ced, state 8a6db568",
+    "random disasters 3: 1930/1, funds 214276, pop 46580, score 84, traffic 376, tiles cad6bf35, state 3895c407",
+    'built: {"coal":1,"nuclear":3,"road":342,"residential":98,"commercial":36,"industrial":56,"rail":144,' +
+    '"wire":98,"police":1,"fire":1,"stadium":1,"port":1,"airport":1,"park":20,"bulldozer":2}',
+    'messages: Blackouts reported; Fire station needed; Fire station needs funding; Fire!;' +
+    ' Flooding reported; High crime; High pollution; Monster sighted; More railways needed;' +
+    ' More roads needed; Now a city; Now a town; Nuclear Meltdown; Plane crashed; Police need funding;' +
+    ' Police station needed; Roads need funding; Tax too high; Tornado sighted; Train crashed',
 ];
 
 describe("the simulation", () => {
 
     beforeEach(() => {
         jest.useFakeTimers();
-
-        // Simulation._simulate passes an undeclared variable called "budget" to the census. In the browser that is
-        // window.budget: the element in index.html with the id "budget". The simulation throws without it
-        (globalThis as any).budget = {};
     });
 
     afterEach(() => {
-        delete (globalThis as any).budget;
         jest.useRealTimers();
         jest.restoreAllMocks();
     });
