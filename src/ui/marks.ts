@@ -129,6 +129,10 @@ export class Marks {
       cells.forEach((cell) => fill(context, getBox(frame, cell, cell), WHITE));
     }
 
+    if (built.cost === 0) {
+      return;
+    }
+
     // What it cost floats up from the last tile of a road, or the middle of a building
     const last = cells[cells.length - 1];
     const box = this.isLine(built) ? getBox(frame, last, last) : getBox(frame, cells[0], last);

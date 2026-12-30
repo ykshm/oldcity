@@ -20,6 +20,11 @@ import { Text as UntypedText } from '../text';
 
 const Text = UntypedText as any;
 
+// Each gift is a subject of its own, as there is no other way to say which one it is
+const GIFT_PREFIX = Messages.GIFT_EARNED + ': ';
+export const getGiftSubject = (id: string) => GIFT_PREFIX + id;
+const isGiftSubject = (subject: string) => subject.indexOf(GIFT_PREFIX) === 0;
+
 export type NoticeKind = 'good' | 'neutral' | 'bad' | 'disaster';
 
 export interface Announcement {
@@ -59,13 +64,13 @@ export function getNoticeKind(subject: string): NoticeKind | null {
   if (Messages.DISASTER_MESSAGES.indexOf(subject) !== -1 || Messages.CRASHES.indexOf(subject) !== -1) {
     return 'disaster';
   }
-  return Text.goodMessages[subject] ? 'good' : Text.badMessages[subject] ? 'bad' :
+  return Text.goodMessages[subject] || isGiftSubject(subject) ? 'good' : Text.badMessages[subject] ? 'bad' :
          Text.neutralMessages[subject] ? 'neutral' : null;
 }
 
 // Does it report something that lasts, and is therefore repeated until the player does something about it?
 export function isCondition(subject: string): boolean {
-  return getNoticeKind(subject) !== 'disaster' && EVENTS.indexOf(subject) === -1;
+  return getNoticeKind(subject) !== 'disaster' && EVENTS.indexOf(subject) === -1 && !isGiftSubject(subject);
 }
 
 export class Notices {
@@ -128,6 +133,11 @@ export class Notices {
       this.next = notice;
     }
     return false;
+  }
+
+  // Is there, or was there just now, a disaster in the news?
+  isDisasterRecent(now: number): boolean {
+    return now - this.lastDisaster < DISASTER_SILENCE;
   }
 
   // Where to look now for what was reported: a monster moves about, as long as it is there

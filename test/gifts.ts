@@ -9,6 +9,8 @@ import { findGiftByTile, getGift, getGiftCentre, Gift, GiftId, GIFTS } from "../
 import { findGiftsOnMap, Gifts } from "../src/gifts";
 import * as F from "../src/tileFlags";
 import * as T from "../src/tileValues";
+import { describeEffects } from "../src/ui/giftSheet";
+import { strings } from "../src/ui/strings";
 
 // The simulation is untyped Javascript, hence the "any"
 const { BaseTool } = require("../src/baseTool.js");
@@ -68,6 +70,22 @@ describe("the table of gifts", () => {
         expect(drawn.gifts.map(({id, firstTile}: any) => ({id, firstTile})))
             .toEqual(GIFTS.map(({id, firstTile}) => ({id, firstTile})));
         expect(drawn.columns).toBe(3);
+        expect(drawn.gifts.map(({name}: any) => name)).toEqual(GIFTS.map(({id}) => strings.gifts.names[id]));
+    });
+
+    it("should be described with its own numbers", () => {
+        const describe = (id: GiftId) => {
+            const gift = giftOf(id);
+            return gift.requirements.map(({isMore = false, measure, needed}) =>
+                strings.gifts.requirement(measure, needed, isMore, 1234)).concat(describeEffects(gift));
+        };
+        expect(describe("mayor-house")).toEqual(["人口 1,234 / 2,000超", "地価が上がる(大)"]);
+        expect(describe("zoo")).toEqual(["スタジアム 1,234 / 1", "人口 1,234 / 5,000", "地価が上がる(中)",
+                                         "収入 年 $100"]);
+        expect(describe("police-hq")).toEqual(["警察署 1,234 / 3", "防犯(警察署の1.5倍)"]);
+        expect(describe("fire-hq")).toEqual(["消防署 1,234 / 3", "防火(消防署の1.5倍)"]);
+        expect(describe("monument")).toEqual(["人口 1,234 / 50,000超", "地価が上がる(特大)", "得点 +30"]);
+        expect(describe("clock-tower")[0]).toBe("1950年になる(今は1234年)");
     });
 
     it("should give each tile to one building only, none of them in use otherwise", () => {

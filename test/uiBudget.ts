@@ -25,6 +25,7 @@ const makeCensus = (roads: number, rails: number, policeStations: number, fireSt
 const makeSituation = (budget: any): BudgetSituation => ({
     funds: budget.totalFunds,
     getIncome: () => budget.taxFund,
+    giftIncome: 0,
     isDue: true,
     isInhabited: true,
     isShort: false,

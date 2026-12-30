@@ -47,6 +47,8 @@ export interface BudgetSituation {
   isInhabited: boolean;
   // When due, taxes have been collected already, at the old rate
   getIncome(taxRate: number): number;
+  // How much of the income comes from the buildings that the city was given
+  giftIncome: number;
   needs: Amounts;
   settings: BudgetSettings;
 }

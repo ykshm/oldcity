@@ -252,6 +252,12 @@ svg {
   line-height: var(--medium-line, inherit);
 }
 
+#inspectedNote {
+  margin-bottom: 4px;
+  font-size: var(--small, 14px);
+  white-space: pre-line;
+}
+
 #inspection dl > div {
   display: flex;
   justify-content: space-between;
@@ -807,8 +813,12 @@ svg {
   line-height: var(--small-line, inherit);
 }
 
-.note + .shortcuts {
+.note + .shortcuts, .note + .note {
   margin-top: 8px;
+}
+
+.note + .rows {
+  margin-top: 10px;
 }
 
 .shortcuts {
@@ -991,6 +1001,93 @@ svg {
   font-size: var(--small, 13px);
   line-height: var(--small-line, inherit);
   font-weight: 700;
+}
+
+/* The buildings that the city is given */
+.gift {
+  align-items: flex-start;
+  padding: 10px 0;
+}
+
+/* Three tiles wide and high */
+.giftPicture {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.gift.locked .giftPicture {
+  opacity: 0.45;
+}
+
+.giftState, .giftDetails {
+  color: var(--text-dim);
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, 18px);
+}
+
+.giftState {
+  display: block;
+}
+
+.gift.earned .giftState {
+  color: var(--industrial);
+}
+
+.gift.placed .giftState {
+  color: var(--residential);
+}
+
+.giftDetails {
+  display: flex;
+  gap: 8px;
+}
+
+.giftLabel {
+  flex: 0 0 auto;
+}
+
+.giftValues {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.giftValues span {
+  display: block;
+}
+
+.giftButton {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 64px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--primary);
+  font-size: var(--medium, 16px);
+  line-height: var(--medium-line, inherit);
+  font-weight: 700;
+}
+
+.giftBox {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.giftBox .giftPicture {
+  width: 96px;
+  height: 96px;
+}
+
+.giftBox .giftDetails {
+  font-size: var(--medium, 15px);
+  line-height: var(--medium-line, 22px);
+}
+
+.giftBox .giftDetails + .giftDetails {
+  margin-top: 6px;
 }
 
 .congratulations {

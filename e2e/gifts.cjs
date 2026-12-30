@@ -1,0 +1,411 @@
+/* Old City, a modified version of micropolisJS.
+ *
+ * This code is released under the GNU GPL v3, with some additional terms.
+ * Please see the files LICENSE and COPYING for details.
+ *
+ */
+
+// The buildings that the city is given: the setting, earning them, putting them on the map, and saving. See README.md
+
+const {DEVICES, buildTown, check, checkLayout, finish, newCity, open, pause, picture, run, settled, text} =
+  require('./common.cjs');
+
+const GUARD = 450; // ms for which a sheet that just opened, and the map after it closed, ignore presses
+const TALL = {width: 393, height: 852, scale: 3};
+const POLICE = 774, FIRE_STATION = 765;
+
+const openPage = (page) => page.evaluate(() => window.oldCity.sheets.sheet.current);
+const waitForPage = async (page, name, timeout = 60000) => {
+  await page.waitForFunction((n) => window.oldCity.sheets.sheet.current === n, name, {timeout});
+  await pause(GUARD);
+};
+const closeSheet = async (page) => {
+  await page.locator('#sheetClose').tap();
+  await pause(GUARD);
+};
+const openMenu = async (page) => {
+  await page.locator('#menuButton').tap();
+  await waitForPage(page, 'menu');
+};
+const link = (page) => page.locator('[data-link="gifts"]');
+const openGifts = async (page) => {
+  await openMenu(page);
+  await link(page).tap();
+  await waitForPage(page, 'gifts');
+};
+const toggleGifts = async (page) => {
+  await openMenu(page);
+  await page.locator('#sheetBody button', {hasText: /^設定$/}).tap();
+  await waitForPage(page, 'settings');
+  await page.locator('[data-setting="gifts"]').tap();
+  await closeSheet(page);
+};
+const stateOf = (page, id) => page.locator(`[data-gift="${id}"] .giftState`).innerText();
+const placeButton = (page, id) => page.locator(`[data-gift="${id}"] .giftButton`);
+const pressFooter = async (page, label) => {
+  await page.locator('#sheetFooter button', {hasText: label}).tap();
+  await pause(GUARD);
+};
+
+const pressedCategories = (page) => page.locator('#toolbar [aria-pressed="true"]').evaluateAll((all) =>
+  all.map((button) => button.dataset.tool).join());
+const tool = (page) => page.evaluate(() => window.oldCity.placement.tool);
+const isMarked = (page) => page.evaluate(() => window.oldCity.placement.plan !== null);
+const tiles = (page) => page.evaluate(() => window.oldCity.city.map.getTileValuesForPainting(0, 0, 120, 100, []).join());
+const funds = (page) => page.evaluate(() => window.oldCity.city.funds);
+const find = (page, value) => page.evaluate((v) => {
+  const {map} = window.oldCity.city;
+  for (let y = 0; y < 100; y++)
+    for (let x = 0; x < 120; x++)
+      if (map.getTileValue(x, y) === v)
+        return {x, y};
+  return null;
+}, value);
+const screenPoint = (page, x, y) => page.evaluate(([mx, my]) => {
+  const p = window.oldCity.camera.mapToScreen({left: mx + 0.5, top: my + 0.5, right: 0, bottom: 0});
+  return [p.left, p.top];
+}, [x, y]);
+const pressMap = async (page, x, y) => {
+  await page.touchscreen.tap(...await screenPoint(page, x, y));
+  await pause(GUARD);
+  await settled(page);
+};
+const time = (page) => page.evaluate(() => {
+  const s = window.oldCity.city.simulation;
+  return s._cityTime * 16 + (s._phaseCycle || 16);
+});
+const lookAt = async (page, x, y, tileSize = 24) => {
+  await page.evaluate(([cx, cy, size]) => {
+    const c = window.oldCity.camera;
+    c.tileSize = size;
+    c.centreOn(cx, cy);
+    window.oldCity.needsRender = true;
+  }, [x, y, tileSize]);
+  await pause(50);
+};
+const setPaused = (page, value) => page.evaluate((v) => window.oldCity.city.setPaused(v), value);
+const flatten = (page) => page.evaluate(() => {
+  const {map} = window.oldCity.city;
+  for (let y = 0; y < 100; y++)
+    for (let x = 0; x < 120; x++)
+      map.setTile(x, y, 0, 0);
+});
+const putStations = (page, value, y) => page.evaluate(([v, row]) => {
+  for (const x of [20, 24, 28])
+    window.oldCity.city.map.putZone(x, row, v, 3);
+}, [value, y]);
+// Lets time fly
+const passMonths = (page, months) => page.evaluate((m) => {
+  const {simulation} = window.oldCity.city;
+  const speed = simulation._speed;
+  simulation._speed = 2; // A city that is paused never gets power
+  for (let i = 0; i < 64 * m; i++)
+    simulation._simulate(simulation._constructSimData());
+  simulation._speed = speed;
+}, months);
+const enable = (page) => page.evaluate(() => localStorage.setItem('oldcityPreferences',
+  JSON.stringify({...JSON.parse(localStorage.getItem('oldcityPreferences') || '{}'), hasGifts: true})));
+
+
+async function checkPlay(browser, url) {
+  const s = await open(browser, url, DEVICES.iphoneSE);
+  const {page} = s;
+  await newCity(page);
+  await flatten(page);
+  await putStations(page, POLICE, 20);
+
+  // Off
+  await openMenu(page);
+  check('off: the menu says nothing about it', await link(page).count() === 0);
+  await closeSheet(page);
+  await passMonths(page, 5);
+  await pause(1500);
+  check('off: nothing is given', await openPage(page) === null &&
+        await page.evaluate(() => window.oldCity.notices.history.every(({subject}) => !/Gift/.test(subject))));
+
+  // On
+  await setPaused(page, true);
+  await toggleGifts(page);
+  await openGifts(page);
+  check('list: has nine buildings, none of them given yet', await page.locator('[data-gift]').count() === 9 &&
+        await page.locator('.giftState', {hasText: /^まだ$/}).count() === 9);
+  check('list: tells how far the city is', (await page.locator('[data-gift="police-hq"]').innerText()).includes('警察署 3 / 3') &&
+        (await page.locator('[data-gift="library"]').innerText()).includes('人口 0 / 5,000'));
+  await closeSheet(page);
+
+  await page.evaluate(() => window.oldCity.city.setSpeed(3));
+  await waitForPage(page, 'gift');
+  let t = await time(page);
+  await pause(500);
+  check('given: comes up when the requirement is met, and time waits', await text(page, 'sheetTitle') === '警察本部をもらいました' &&
+        await time(page) === t, await text(page, 'sheetTitle'));
+  check('given: tells what it does', (await text(page, 'sheetBody')).includes('防犯(警察署の1.5倍)'));
+  await setPaused(page, true);
+  await pressFooter(page, '後で');
+  check('later: leads back to the map', await openPage(page) === null && await tool(page) === null);
+  await openMenu(page);
+  check('later: the menu tells that there is one', (await link(page).innerText()).includes('置けるもの 1'), await link(page).innerText());
+  await page.locator('#sheetBody button', {hasText: /^お知らせの履歴$/}).tap();
+  await waitForPage(page, 'history');
+  check('later: it is in the history', (await text(page, 'sheetBody')).includes('警察本部をもらいました'));
+  await closeSheet(page);
+
+  // Choosing a place, and thinking better of it
+  await lookAt(page, 60, 50);
+  await page.locator('#toolbar [data-tool="facilities"]').tap();
+  await openGifts(page);
+  check('list: only what was given can be placed', await page.locator('.giftButton').count() === 1 &&
+        await stateOf(page, 'police-hq') === 'もらった(未設置)');
+  await placeButton(page, 'police-hq').tap();
+  await pause(GUARD);
+  await settled(page);
+  const before = await tiles(page);
+  const money = await funds(page);
+  check('placing: marks a place, without choosing any of the buttons below', await tool(page) === 'police-hq' &&
+        await isMarked(page) && await pressedCategories(page) === '' && !await page.locator('#toolRow').isVisible(),
+        await pressedCategories(page));
+  check('placing: is free', await text(page, 'buildButton') === '建てる $0' && await page.locator('#buildButton').isEnabled());
+  let faults = await checkLayout(page);
+  check('placing: everything fits', faults.length === 0, faults.join('; '));
+  const at = await page.evaluate(() => window.oldCity.placement.start);
+  await pressMap(page, at.x, at.y);
+  check('placing: pressing the outline does not build', await tiles(page) === before &&
+        (await text(page, 'noticeText')).includes('プレゼントは'), await text(page, 'noticeText'));
+  await pressMap(page, at.x + 4, at.y - 3);
+  check('placing: pressing elsewhere moves it', JSON.stringify(await page.evaluate(() => window.oldCity.placement.start)) ===
+        JSON.stringify({x: at.x + 4, y: at.y - 3}));
+  await page.locator('#cancelPlanButton').tap();
+  await pause(GUARD);
+  check('placing: can be given up', await tiles(page) === before && await funds(page) === money && await tool(page) === null &&
+        !await isMarked(page) && await pressedCategories(page) === 'view');
+
+  // Building it
+  await openGifts(page);
+  await placeButton(page, 'police-hq').tap();
+  await pause(GUARD);
+  await settled(page);
+  await page.locator('#buildButton').tap();
+  await pause(GUARD);
+  let there = await find(page, 987);
+  check('building: puts it on the map for free, and the tool away', there !== null && await funds(page) === money &&
+        await tool(page) === null && await pressedCategories(page) === 'view', JSON.stringify(there));
+  await openGifts(page);
+  check('building: the list knows, and there is no second one', (await stateOf(page, 'police-hq')).startsWith('設置済み') &&
+        await page.locator('.giftButton').count() === 0, await stateOf(page, 'police-hq'));
+  await closeSheet(page);
+
+  // Asking about it
+  await pressMap(page, there.x + 1, there.y);
+  check('asking: gives the name and the effect', await text(page, 'inspectedZone') === '警察本部' &&
+        await text(page, 'inspectedNote') === '防犯(警察署の1.5倍)');
+  await pressMap(page, there.x + 3, there.y + 3);
+  check('asking: about something else', await text(page, 'inspectedZone') === '空き地' &&
+        !await page.locator('#inspectedNote').isVisible());
+
+  // Losing it
+  await page.locator('#toolbar [data-tool="bulldoze"]').tap();
+  await pressMap(page, there.x, there.y);
+  await page.locator('#buildButton').tap();
+  await pause(GUARD);
+  await page.locator('#toolbar [data-tool="view"]').tap();
+  check('losing: it can be pulled down', await find(page, 987) === null);
+  await openGifts(page);
+  check('losing: it can be placed again', await stateOf(page, 'police-hq') === 'もらった(未設置)');
+  await placeButton(page, 'police-hq').tap();
+  await pause(GUARD);
+  await pressMap(page, 62, 52);
+  await page.locator('#buildButton').tap();
+  await pause(GUARD);
+  there = await find(page, 987);
+  check('losing: and is back', there !== null);
+
+  // During a disaster
+  await putStations(page, FIRE_STATION, 26);
+  await page.evaluate(() => {
+    const {city} = window.oldCity;
+    city.map.cityCentreX = city.map.cityCentreY = 90;
+    city.startDisaster('tornado');
+    for (const sprite of city.sprites)
+      sprite.count = 1e9;
+    city.setSpeed(3);
+  });
+  await page.waitForFunction(() => window.oldCity.city.simulation.gifts.isEarned('fire-hq'), null, {timeout: 60000});
+  await pause(1500);
+  check('disaster: the sheet waits', await openPage(page) === null);
+  await page.evaluate(() => {
+    window.oldCity.city.simulation.spriteManager.spriteList.length = 0;
+  });
+  await pause(500);
+  check('disaster: also for a while after it', await openPage(page) === null);
+  // A menu that is open is left alone
+  await openMenu(page);
+  await page.evaluate(() => { window.oldCity.notices.lastDisaster = -Infinity; });
+  await pause(1500);
+  check('disaster: and for other sheets', await openPage(page) === 'menu');
+  await closeSheet(page);
+  await waitForPage(page, 'gift');
+  check('disaster: then it comes', await text(page, 'sheetTitle') === '消防本部をもらいました');
+  await setPaused(page, true);
+
+  // Straight from there
+  await pressFooter(page, /^置く$/);
+  check('given: can be placed at once', await tool(page) === 'fire-hq' && await isMarked(page));
+
+  // Off again, with one in hand
+  await page.evaluate(() => window.oldCity.save());
+  await toggleGifts(page);
+  check('off: takes the tool away', await tool(page) === null && !await isMarked(page) && await pressedCategories(page) === 'view');
+  check('off: what is there stays', await find(page, 987) !== null);
+  await openMenu(page);
+  check('off: is no longer in the menu', await link(page).count() === 0);
+  await closeSheet(page);
+  await toggleGifts(page);
+
+  // Coming back
+  await pause(600);
+  await page.goto('about:blank');
+  await page.goto(url + '?debug=1');
+  await page.locator('#continueButton').tap();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  await pause(GUARD);
+  await openGifts(page);
+  check('coming back: everything is as it was', (await stateOf(page, 'police-hq')).startsWith('設置済み') &&
+        await stateOf(page, 'fire-hq') === 'もらった(未設置)' && await stateOf(page, 'zoo') === 'まだ' &&
+        JSON.stringify(await find(page, 987)) === JSON.stringify(there));
+  check('coming back: the city is saved as version 5', await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('oldcityGame')).version) === 5);
+  await finish(s, 'play');
+}
+
+
+// A town that grows by itself, and the budget. Also takes the pictures for the owner
+async function checkTown(browser, url) {
+  const s = await open(browser, url, TALL);
+  const {page} = s;
+  await enable(page);
+  await page.reload();
+  await newCity(page);
+  await setPaused(page, true);
+  await page.evaluate(() => { window.oldCity.sheets.openCongratulations = () => undefined; });
+  await buildTown(page);
+  let years = 0;
+  for (; years < 20 && !await page.evaluate(() => window.oldCity.city.simulation.gifts.isEarned('mayor-house')); years++)
+    await passMonths(page, 12);
+  // The simulation has announced more than it would have in that time
+  await page.evaluate(() => {
+    const game = window.oldCity;
+    game.newGifts = game.newGifts.filter((id) => id === 'mayor-house');
+    game.notices.lastDisaster = -Infinity;
+    game.notices.next = game.notices.current = null;
+    game.hud.showAnnouncement(null);
+    game.hud.update();
+  });
+  check('town: the population earns the first one', years < 20, `${years} years`);
+  await lookAt(page, 58, 26);
+  await waitForPage(page, 'gift');
+  check('town: which is the house', await text(page, 'sheetTitle') === '市長公邸をもらいました');
+  await picture(page, 'show/2-given');
+  let faults = await checkLayout(page);
+  check('town: everything fits', faults.length === 0, faults.join('; '));
+  await pressFooter(page, /^置く$/);
+  // Next to the houses, and to the right of the power plants
+  await pressMap(page, 61, 22);
+  await pause(3000);
+  await picture(page, 'show/3-placing');
+  await page.locator('#buildButton').tap();
+  await pause(2500);
+  check('town: is built', JSON.stringify(await find(page, 960)) === JSON.stringify({x: 61, y: 22}));
+  // Next to the other buildings, it gets power within two months, as that isn't looked at every time
+  await passMonths(page, 3);
+  // By then there may be another gift, which would open its sheet
+  await page.evaluate(() => { window.oldCity.newGifts = []; });
+  await pause(1000);
+  check('town: has power', await page.evaluate(() => window.oldCity.city.simulation.gifts.isPowered('mayor-house')));
+  await page.evaluate(() => {
+    window.oldCity.notices.next = window.oldCity.notices.current = null;
+    window.oldCity.hud.showAnnouncement(null);
+  });
+  await pause(500);
+  await picture(page, 'show/4-placed');
+  await openGifts(page);
+  await picture(page, 'show/1-list');
+  await closeSheet(page);
+
+  // The money
+  await page.evaluate(() => {
+    const {gifts} = window.oldCity.city.simulation;
+    gifts.found = {'zoo': true, 'amusement-park': true, 'library': false};
+  });
+  await openMenu(page);
+  await page.locator('#sheetBody button', {hasText: /^予算$/}).tap();
+  await waitForPage(page, 'budget');
+  const [income, tax] = await page.evaluate(() => {
+    const {city} = window.oldCity;
+    const situation = city.getBudget();
+    const withGifts = situation.getIncome(7);
+    city.simulation.gifts.found = {};
+    return [withGifts, city.getBudget().getIncome(7)];
+  });
+  check('budget: tells about the income', (await text(page, 'sheetBody')).includes('収入のうち $300 は') && income === tax + 300 &&
+        (await page.locator('.summary dd').first().innerText()) === '$' + income.toLocaleString('en-US'));
+  faults = await checkLayout(page);
+  check('budget: everything fits', faults.length === 0, faults.join('; '));
+  await picture(page, 'budget');
+  await closeSheet(page);
+  await finish(s, 'town');
+}
+
+
+// Every state of every building, on several screens
+async function checkScreens(browser, url) {
+  for (const [name, device] of [['se', DEVICES.iphoneSE], ['tall', TALL], ['toolbars', DEVICES.iphoneSEToolbars],
+                                ['landscape', DEVICES.landscapeSE]]) {
+    const s = await open(browser, url, device);
+    const {page} = s;
+    await enable(page);
+    await page.reload();
+    await newCity(page);
+    await setPaused(page, true);
+    await flatten(page);
+    await page.evaluate(() => {
+      const {gifts} = window.oldCity.city.simulation;
+      gifts.earned = ['mayor-house', 'zoo', 'amusement-park', 'expo', 'library'];
+      gifts.counts = {airports: 1, fireStations: 2, policeStations: 1, population: 234560, ports: 1, roads: 12345, stadiums: 1};
+      gifts.found = {library: false};
+      window.oldCity.city.map.putZone(20, 20, 969, 3);
+      window.oldCity.city.map.putZone(30, 20, 960, 3);
+    });
+    const report = async (what) => {
+      const faults = await checkLayout(page);
+      check(`${name}: ${what}: everything fits`, faults.length === 0, faults.join('; '));
+      await picture(page, `${name}-${what}`);
+    };
+    await openMenu(page);
+    await report('menu');
+    await closeSheet(page);
+    await openGifts(page);
+    check(`${name}: tells that there is no power`, await stateOf(page, 'library') === '設置済み(停電中)');
+    await report('list');
+    await page.locator('#sheetBody').evaluate((e) => { e.scrollTop = e.scrollHeight; });
+    await report('list-end');
+    await closeSheet(page);
+    for (const id of ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument', 'clock-tower']) {
+      await page.evaluate((i) => window.oldCity.sheets.openGift(i), id);
+      await pause(GUARD);
+      await report(`given-${id}`);
+      await closeSheet(page);
+    }
+    await lookAt(page, 20, 20);
+    await pressMap(page, 20, 20);
+    check(`${name}: asking about the library`, await text(page, 'inspectedNote') === '地価が上がる(中)\n得点 +20');
+    await report('asking');
+    await finish(s, name);
+  }
+}
+
+
+run(async (browser, url) => {
+  await checkPlay(browser, url);
+  await checkTown(browser, url);
+  await checkScreens(browser, url);
+});

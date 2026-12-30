@@ -5,10 +5,11 @@
  *
  */
 
+import { GIFTS } from "../src/giftTable";
 import * as Messages from "../src/messages";
 import { inspect } from "../src/ui/inspection";
 import { placeLabel } from "../src/ui/labelLayout";
-import { getNoticeKind, isCondition, Notices } from "../src/ui/notices";
+import { getGiftSubject, getNoticeKind, isCondition, Notices } from "../src/ui/notices";
 import { strings } from "../src/ui/strings";
 const { GameMap } = require("../src/gameMap.js");
 const { Simulation } = require("../src/simulation.js");
@@ -25,7 +26,29 @@ describe("announcements", () => {
             expect(strings.announcements[message]).toMatch(/[ぁ-ん]/);
             expect(getNoticeKind(message)).not.toBeNull();
         }
-        expect(Object.keys(strings.announcements).sort()).toEqual(Object.keys(Text.messageText).sort());
+        const gifts = GIFTS.map(({id}) => getGiftSubject(id));
+        expect(Object.keys(strings.announcements).sort()).toEqual(Object.keys(Text.messageText).concat(gifts).sort());
+    });
+
+    it("should report each gift for a while, and keep it", () => {
+        const notices = make();
+        GIFTS.forEach(({id}, i) => {
+            const gift = getGiftSubject(id);
+            expect(getNoticeKind(gift)).toBe("good");
+            expect(isCondition(gift)).toBe(false);
+            expect(notices.announce({subject: gift}, DATE, 10000 * i)).toBe(true);
+            notices.advance(10000 * i + 5000);
+            expect(notices.current).toBeNull();
+        });
+        expect(notices.history.map((entry) => entry.subject)).toEqual(GIFTS.map(({id}) => getGiftSubject(id)).reverse());
+    });
+
+    it("should know for a while that there was a disaster", () => {
+        const notices = make();
+        expect(notices.isDisasterRecent(0)).toBe(false);
+        notices.announce({subject: Messages.FIRE_REPORTED}, DATE, 1000);
+        expect(notices.isDisasterRecent(20000)).toBe(true);
+        expect(notices.isDisasterRecent(21000)).toBe(false);
     });
 
     it("should disappear after some seconds, disasters later", () => {

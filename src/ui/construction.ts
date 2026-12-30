@@ -6,6 +6,7 @@
  */
 
 import { GameTools as UntypedGameTools } from '../gameTools';
+import { GiftId } from '../giftTable';
 import { Random } from '../random';
 import { TileUtils } from '../tileUtils';
 import { AIRPORT, BRWH, DIRT, HRAILROAD, HROADPOWER, LASTPOWER, LASTRAIL, POWERBASE, RAILBASE, RAILHPOWERV, RAILVPOWERH,
@@ -23,7 +24,7 @@ import { ZoneUtils } from '../zoneUtils';
 const GameTools = UntypedGameTools as any;
 
 export type ToolName = 'airport' | 'bulldozer' | 'coal' | 'commercial' | 'fire' | 'industrial' | 'nuclear' | 'park' |
-                       'police' | 'port' | 'rail' | 'residential' | 'road' | 'stadium' | 'wire';
+                       'police' | 'port' | 'rail' | 'residential' | 'road' | 'stadium' | 'wire' | GiftId;
 
 export interface Place {
   x: number;

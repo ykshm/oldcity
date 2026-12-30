@@ -111,13 +111,15 @@ export function makeBudgetPage(situation: BudgetSituation, onDecide: () => void)
 
   const note = isDue ? strings.budget.dueNote : situation.isInhabited ? strings.budget.estimateNote :
     strings.budget.uninhabitedNote;
+  const giftNote = situation.isInhabited && situation.giftIncome > 0 ?
+    [createNote(strings.budget.giftIncome(situation.giftIncome))] : [];
   const rowGrid = create('div', 'budgetRows');
   [taxRow].concat(SERVICES.map((service) => rows[service])).forEach((row) => rowGrid.appendChild(row.element));
 
   return {
     getSettings: () => settings,
     page: {
-      content: [summary, warning, createNote(note), rowGrid],
+      content: [summary, warning, createNote(note), ...giftNote, rowGrid],
       footer: [reset, createButton('primary', strings.budget.decide, onDecide)],
       name: 'budget',
       title: isDue ? strings.budget.dueTitle(situation.year) : strings.budget.title,

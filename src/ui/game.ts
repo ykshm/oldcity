@@ -5,6 +5,7 @@
  *
  */
 
+import { getGift, GiftId } from '../giftTable';
 import { WELCOME } from '../messages';
 import { Camera } from './camera';
 import { City, SavedCity } from './city';
@@ -18,7 +19,7 @@ import { Hud } from './hud';
 import { MapLabels, NOTICE_HEIGHT } from './mapLabels';
 import { MapView } from './mapView';
 import { Marks } from './marks';
-import { Notices } from './notices';
+import { getGiftSubject, Notices } from './notices';
 import { guardMap } from './pageGuards';
 import { OutlineUse, Placement } from './placement';
 import { preferences } from './preferences';
@@ -47,6 +48,7 @@ const FINGER_SIZE = 44;
 const SMALLEST_VIEW = 12; // px per tile
 const CLOSER_VIEW = 24;
 const MARK_MARGIN = 8; // px between what is marked and what hides the map
+const GIFT_DELAY = 1000; // ms after the player's last decision before the city is given something
 const LONGEST_FRAME = 100; // ms. After a longer interruption, movements carry on as if it had lasted this long
 
 export type FrameListener = (duration: number, interval: number) => void;
@@ -74,6 +76,8 @@ export class Game {
   private lastRefresh = 0;
   private isStale = false;
   private isPressingBuild = false;
+  // Given to the city, but the player hasn't been told yet, as there was something else on the screen
+  private newGifts: GiftId[] = [];
   // Where the camera was for the card with information. It goes when the map is moved
   private inspectedFrom = {x: 0, y: 0, tileSize: 0};
 
@@ -92,6 +96,7 @@ export class Game {
   constructor(readonly city: City, tileImage: HTMLImageElement, spriteImage: HTMLImageElement,
               saved: SavedCity | null, onNewCity: () => void) {
     setVisible(byId('gameScreen'), true);
+    city.hasGifts = preferences.hasGifts;
     guardMap(this.canvas);
 
     this.camera = new Camera(city.map.width, city.map.height);
@@ -107,10 +112,11 @@ export class Game {
     this.labels = new MapLabels(this.placement, this.camera);
     this.gestures = new Gestures(this.canvas, this.camera, (x, y) => this.tap(x, y), this.makeDraggable());
     this.notices = new Notices((x, y) => city.map.testBounds(x, y));
-    this.sheets = new GameSheets(city, this.notices, {
+    this.sheets = new GameSheets(city, this.notices, tileImage, {
       isSaved: () => !this.hasSaveFailed,
       onChanged: () => {
         this.hud.update();
+        this.checkGifts();
         this.hasUnsavedChanges = this.needsRender = true;
         this.scheduleSave(SAVE_SOON);
       },
@@ -123,6 +129,7 @@ export class Game {
         }
       },
       onNewCity,
+      onPlaceGift: (id) => this.placeGift(id),
       onShowPlace: (place) => this.showPlace(place),
       onToggled: (isOpen) => {
         city.setHeld(isOpen);
@@ -169,6 +176,12 @@ export class Game {
       if (announcement.subject in strings.milestones) {
         this.sheets.openCongratulations(announcement.subject);
       }
+    };
+    city.onGift = (id) => {
+      if (this.notices.announce({subject: getGiftSubject(id)}, city.date, performance.now())) {
+        this.hud.showAnnouncement(this.notices.current);
+      }
+      this.newGifts.push(id);
     };
     city.onBudgetDue = () => this.sheets.openBudget();
 
@@ -306,7 +319,7 @@ export class Game {
 
     const size = this.city.construction.getSize(tool) * this.camera.tileSize;
     const outlineUse: OutlineUse = size < SMALLEST_TARGET ? 'move' :
-      this.city.construction.getPrice(tool) >= EXPENSIVE ? 'none' : 'build';
+      this.isGiftChosen || this.city.construction.getPrice(tool) >= EXPENSIVE ? 'none' : 'build';
     switch (this.placement.press(place, now, outlineUse)) {
       case 'marked':
         this.updatePlan();
@@ -316,7 +329,7 @@ export class Game {
         this.build();
         break;
       case 'useButton':
-        this.hud.showNotice(strings.useBuildButton);
+        this.hud.showNotice(this.isGiftChosen ? strings.gifts.useBuildButton : strings.useBuildButton);
         break;
     }
   }
@@ -384,8 +397,12 @@ export class Game {
       return;
     }
 
-    this.placement.cancel();
     this.lastDecision = performance.now();
+    if (this.isGiftChosen) {
+      this.selectTool(null);
+      return;
+    }
+    this.placement.cancel();
     this.updatePlan();
   }
 
@@ -396,6 +413,8 @@ export class Game {
       return;
     }
 
+    const isGift = this.isGiftChosen;
+    this.checkGifts();
     const built = this.placement.build();
     if (built !== null) {
       this.marks.celebrate(built, now);
@@ -405,7 +424,53 @@ export class Game {
     } else {
       this.hud.showNotice(strings.planChanged);
     }
+    if (isGift && built !== null) {
+      this.selectTool(null);
+      return;
+    }
     this.updatePlan();
+  }
+
+  private get isGiftChosen(): boolean {
+    const {tool} = this.placement;
+    return tool !== null && getGift(tool) !== null;
+  }
+
+  // Marks a place in the middle of the screen, to be moved from there. There is no button for these at the bottom, so this
+  // is also what shows that something is about to be built, and how to stop
+  private placeGift(id: GiftId) {
+    if (!this.city.canPlaceGift(id)) {
+      return;
+    }
+
+    this.panel.leaveCategory();
+    this.selectTool(id);
+    const {bottom, left, right, top} = this.camera.getClearArea();
+    const {x, y} = this.camera.screenToMap((left + right) / 2, (top + bottom) / 2);
+    this.placement.moveBuilding({x: Math.floor(x), y: Math.floor(y)}, performance.now());
+    this.updatePlan();
+    this.revealMark();
+    this.hud.showNotice(strings.gifts.placeHint);
+  }
+
+  // Gifts may have been disabled in the meantime
+  private checkGifts() {
+    const {tool} = this.placement;
+    if (this.isGiftChosen && !this.city.canPlaceGift(tool as GiftId)) {
+      this.selectTool(null);
+    }
+    if (!this.city.hasGifts) {
+      this.newGifts = [];
+    }
+  }
+
+  // Tells the player about a gift once nothing else is going on
+  private showNewGift(now: number) {
+    if (this.newGifts.length === 0 || this.sheets.isOpen || this.placement.plan !== null || this.gestures.isActive() ||
+        now - this.lastDecision < GIFT_DELAY || this.city.isInDisaster || this.notices.isDisasterRecent(now)) {
+      return;
+    }
+    this.sheets.openGift(this.newGifts.shift() as GiftId);
   }
 
   // What is marked on the map has changed
@@ -559,6 +624,8 @@ export class Game {
     if (this.notices.advance(now)) {
       this.hud.showAnnouncement(this.notices.current);
     }
+
+    this.showNewGift(now);
 
     if (isMoving) {
       this.hasUnsavedChanges = true;

@@ -75,7 +75,8 @@ export class ToolPanel {
     this.screen.classList.toggle('hasActions', plan !== null);
 
     this.categoryButtons.forEach((button) => {
-      const isChosen = button.getAttribute('data-tool') === (this.category || 'view');
+      const isChosen = button.getAttribute('data-tool') ===
+        (this.category || (tool === null ? 'view' : null));
       button.setAttribute('aria-pressed', String(isChosen));
     });
 
@@ -92,6 +93,11 @@ export class ToolPanel {
       this.buildButton.disabled = !isBuildable;
       setVisible(this.turnButton, hasCorner);
     }
+  }
+
+  // For a tool that isn't in any of the categories. Call update after selecting it
+  leaveCategory() {
+    this.category = null;
   }
 
   // Marks the tools that the city can't afford

@@ -7,8 +7,11 @@
 
 import { BaseTool } from '../baseTool';
 import { GameMap } from '../gameMap';
+import { GiftId, GIFTS } from '../giftTable';
+import { findGiftsOnMap, GiftProgress } from '../gifts';
 import * as Messages from '../messages';
 import { Simulation as UntypedSimulation } from '../simulation';
+import { SPRITE_MONSTER, SPRITE_TORNADO } from '../spriteConstants';
 import { Storage as UntypedStorage } from '../storage';
 import { NUCLEAR } from '../tileValues';
 import { BudgetSettings, BudgetSituation, estimateIncome, estimateNeeds, SERVICES, Upkeep } from './budgetPlan';
@@ -76,6 +79,16 @@ export interface Report {
   demand: Demand; // Each from -1 (far too many) to 1 (far too few)
 }
 
+export type GiftState = 'locked' | 'earned' | 'placed';
+
+// One of the buildings that the city can be given
+export interface GiftStatus {
+  id: GiftId;
+  state: GiftState;
+  hasNoPower: boolean;
+  progress: GiftProgress[];
+}
+
 export type Disaster = 'monster' | 'fire' | 'flood' | 'crash' | 'meltdown' | 'tornado';
 export const DISASTERS: Disaster[] = ['monster', 'fire', 'flood', 'crash', 'meltdown', 'tornado'];
 
@@ -137,6 +150,8 @@ export class City {
   onStep: () => void = () => undefined;
   // Called when the simulation has news for the player
   onAnnouncement: (announcement: Announcement) => void = () => undefined;
+  // Called when the city is given a building
+  onGift: (id: GiftId) => void = () => undefined;
   // Called when a year is over and time waits for settleBudget
   onBudgetDue: () => void = () => undefined;
 
@@ -260,7 +275,8 @@ export class City {
     return {
       funds: budget.totalFunds,
       getIncome: (taxRate) => this.isYearOver ? budget.taxFund :
-        estimateIncome(census.totalPop, census.landValueAverage, taxRate, level),
+        estimateIncome(census.totalPop, census.landValueAverage, taxRate, level) + this.simulation.gifts.income,
+      giftIncome: this.simulation.gifts.income,
       isDue: this.isYearOver,
       isInhabited: this.isYearOver || this.population > 0 && census.totalPop > 0,
       isShort: this.isShort,
@@ -330,6 +346,36 @@ export class City {
 
   set hasDisasters(value: boolean) {
     this.simulation.disasterManager.disastersEnabled = value;
+  }
+
+  // Whether the city can be given any more buildings. Those it has stay as they are
+  get hasGifts(): boolean {
+    return this.simulation.gifts.enabled;
+  }
+
+  set hasGifts(value: boolean) {
+    this.simulation.gifts.enabled = value;
+  }
+
+  getGifts(): GiftStatus[] {
+    const {gifts} = this.simulation;
+    const placed = findGiftsOnMap(this.map).map(({id}) => id);
+    return GIFTS.map((gift) => ({
+      hasNoPower: gifts.isPowered(gift.id) === false,
+      id: gift.id,
+      progress: gifts.getProgress(gift, this.date.year),
+      state: placed.indexOf(gift.id) !== -1 ? 'placed' : gifts.isEarned(gift.id) ? 'earned' : 'locked',
+    }));
+  }
+
+  canPlaceGift(id: GiftId): boolean {
+    return this.hasGifts && this.getGifts().some((gift) => gift.id === id && gift.state === 'earned');
+  }
+
+  // Is there something going on that takes the player's attention? Fires are too common, and may smoulder for long
+  get isInDisaster(): boolean {
+    return this.simulation.disasterManager._floodCount > 0 ||
+           this.sprites.some(({type}) => type === SPRITE_MONSTER || type === SPRITE_TORNADO);
   }
 
   // A meltdown takes a nuclear power plant
@@ -442,6 +488,8 @@ export class City {
     simulation.addEventListener(Messages.BUDGET_NEEDED, () => {
       this.isYearOver = true;
     });
+
+    simulation.addEventListener(Messages.GIFT_EARNED, (id: GiftId) => this.onGift(id));
 
     simulation.addEventListener(Messages.FRONT_END_MESSAGE, (announcement: Announcement) => {
       this.lastAnnouncement = announcement;

@@ -5,7 +5,9 @@
  *
  */
 
+import { GiftId, GiftMeasure } from '../giftTable';
 import * as Messages from '../messages';
+import { getGiftSubject } from './notices';
 import { ScreenInfo } from './screenInfo';
 
 /*
@@ -15,6 +17,24 @@ import { ScreenInfo } from './screenInfo';
 const groupDigits = (n: number) => Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+$)/g, ',');
 const MINUS = '−';
 const signOf = (n: number) => Math.round(n) < 0 ? MINUS : Math.round(n) > 0 ? '+' : '';
+
+// scripts/art/gifts.json has these too
+const GIFT_NAMES: {[id in GiftId]: string} = {
+  'amusement-park': '遊園地',
+  'clock-tower': '時計塔',
+  'expo': '博覧会場',
+  'fire-hq': '消防本部',
+  'library': '図書館',
+  'mayor-house': '市長公邸',
+  'monument': '記念塔',
+  'police-hq': '警察本部',
+  'zoo': '動物園',
+};
+const giftEarned = (name: string) => `${name}をもらいました`;
+const giftAnnouncements: {[subject: string]: string} = {};
+(Object.keys(GIFT_NAMES) as GiftId[]).forEach((id) => {
+  giftAnnouncements[getGiftSubject(id)] = giftEarned(GIFT_NAMES[id]);
+});
 
 export const strings = {
   gameTitle: 'Old City',
@@ -90,6 +110,7 @@ export const strings = {
     road: '道路',
     stadium: 'スタジアム',
     wire: '送電線',
+    ...GIFT_NAMES,
   } as {[tool: string]: string},
   toolList: '建てるもの',
   notAffordable: '資金不足',
@@ -193,6 +214,7 @@ export const strings = {
     [Messages.REACHED_CAPITAL]: '人口が50,000人になり、首都になりました',
     [Messages.REACHED_METROPOLIS]: '人口が100,000人になり、大都市になりました',
     [Messages.REACHED_MEGALOPOLIS]: '人口が500,000人になり、巨大都市になりました',
+    ...giftAnnouncements,
   } as {[subject: string]: string},
   showPlace: '場所を見る',
   showPlaceShort: '見る',
@@ -208,6 +230,7 @@ export const strings = {
     status: '都市の状況',
     speed: '速度',
     disasters: '災害',
+    gifts: (count: number) => 'プレゼント' + (count > 0 ? `(置けるもの ${count})` : ''),
     history: 'お知らせの履歴',
     settings: '設定',
     newCity: '新しい都市',
@@ -226,6 +249,7 @@ export const strings = {
     taxLater: '次の年の収入から変わります',
     services: {road: '道路・線路', police: '警察', fire: '消防'},
     share: (needed: number, allocated: number) => `$${groupDigits(needed)} のうち $${groupDigits(allocated)}`,
+    giftIncome: (amount: number) => `収入のうち $${groupDigits(amount)} は、プレゼントの建物の収入です。`,
     estimateNote: '次の1月に受け取り、支払う額の見込みです。',
     dueNote: '閉じると、変更せずに支払います。',
     uninhabitedNote: '住民がいないので、税の収入も支払いもまだありません。',
@@ -294,7 +318,43 @@ export const strings = {
     disasters: {title: '災害が起きる', note: 'オフでもメニューから起こせます'},
     font: {title: '文字の形', names: {pixel: 'ドット', smooth: 'なめらか'}},
     tileRate: {title: 'タイルの動きの速さ', value: (rate: number) => `1秒に${rate}枚`, slower: '遅くする', faster: '速くする'},
+    gifts: {title: 'プレゼント(試作)', note: '条件を満たすと特別な建物をもらえます。絵は仮のものです'},
     grid: {title: 'マス目を表示する', note: '道具を選んでいる間、地図に細い線を出します'},
+  },
+
+  // The buildings that the city is given. The numbers come from giftTable.ts
+  gifts: {
+    title: 'プレゼント',
+    names: GIFT_NAMES,
+    intro: '条件を満たすと、月に1つずつもらえる建物です。1種類に1つ置けます。費用は平地にする分だけです。',
+    powerNote: '得点と収入は、電力があるときだけ増えます。防犯と防火は、電力か、隣の道路が無いと弱くなります。',
+    states: {locked: 'まだ', earned: 'もらった(未設置)', placed: '設置済み'},
+    noPower: '設置済み(停電中)',
+    place: '置く',
+    placeLabel: (name: string) => `${name}を置く`,
+    later: '後で',
+    earned: giftEarned,
+    laterNote: '後で置くときは、メニューの「プレゼント」から選びます。',
+    // How far the city has come, or null for the requirement alone
+    requirement: (measure: GiftMeasure, needed: number, isMore: boolean, current: number | null) => {
+      if (measure === 'year') {
+        return `${needed}年になる` + (current === null ? '' : `(今は${current}年)`);
+      }
+      const names: {[name in GiftMeasure]: string} = {
+        airports: '空港', fireStations: '消防署', policeStations: '警察署', population: '人口', ports: '港',
+        roads: '道路のマス', stadiums: 'スタジアム', year: '年',
+      };
+      return `${names[measure]} ${current === null ? '' : `${groupDigits(current)} / `}${groupDigits(needed)}${isMore ? '超' : ''}`;
+    },
+    requirementLabel: '条件',
+    effectLabel: '効果',
+    landValue: (tileValue: number) => `地価が上がる(${tileValue >= 40 ? '特大' : tileValue >= 25 ? '大' : '中'})`,
+    score: (points: number) => `得点 +${points}`,
+    income: (amount: number) => `収入 年 $${groupDigits(amount)}`,
+    police: (factor: number) => `防犯(警察署の${factor}倍)`,
+    fire: (factor: number) => `防火(消防署の${factor}倍)`,
+    placeHint: '場所を選んで「建てる」を押してください',
+    useBuildButton: 'プレゼントは「建てる」ボタンで建てます',
   },
 
   // For finding out what is wrong with the display from a screenshot

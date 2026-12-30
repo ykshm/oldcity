@@ -5,6 +5,7 @@
  *
  */
 
+import { GIFT_SIZE, GIFTS } from '../giftTable';
 import { AIRPORTBASE, COALBASE, CZB, FIRESTBASE, FOUNTAIN, FULLSTADIUM, IZB, LHPOWER, LHRAIL, NUCLEARBASE,
          POLICESTBASE, PORTBASE, ROADS, RZB } from '../tileValues';
 import { TILE_PIXELS } from './camera';
@@ -36,6 +37,7 @@ const ICONS: {[tool: string]: Icon} = {
   stadium: {tile: FULLSTADIUM - 5, size: 4},
   wire: {tile: LHPOWER, size: 1},
 };
+GIFTS.forEach(({firstTile, id}) => { ICONS[id] = {tile: firstTile, size: GIFT_SIZE}; });
 
 export function paintIcon(canvas: HTMLCanvasElement, tileImage: HTMLImageElement, tool: ToolName) {
   const {tile, size} = ICONS[tool];

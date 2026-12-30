@@ -19,6 +19,7 @@ const DEFAULT_TILE_RATE = 5;
 
 interface Values {
   hasGrid?: unknown;
+  hasGifts?: unknown;
   font?: unknown;
   tileRate?: unknown;
 }
@@ -42,6 +43,15 @@ export class Preferences {
 
   set hasGrid(value: boolean) {
     this.change({hasGrid: value});
+  }
+
+  // Can cities earn buildings? Off until it has been tried out, see docs/gifts-implementation.md
+  get hasGifts(): boolean {
+    return this.values.hasGifts === true;
+  }
+
+  set hasGifts(value: boolean) {
+    this.change({hasGifts: value});
   }
 
   // index.html looks at this too

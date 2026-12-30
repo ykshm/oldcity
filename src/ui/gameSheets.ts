@@ -5,12 +5,14 @@
  *
  */
 
+import { getGift, Gift, GiftId } from '../giftTable';
 import { makeBudgetPage } from './budgetSheet';
 import { City, Disaster, DISASTERS, SPEEDS } from './city';
 import { askConfirmation } from './confirmation';
 import { Place } from './construction';
 import { create, createButton, setVisible } from './dom';
 import { setFont } from './fonts';
+import { makeGiftPage, makeGiftsPage } from './giftSheet';
 import { HistoryEntry, Notices } from './notices';
 import { FontName, preferences } from './preferences';
 import { createScreenInfo } from './screenInfo';
@@ -32,6 +34,8 @@ export interface GameSheetsListener {
   // The place is null if nothing came of it
   onDisaster(disaster: Disaster, place: Place | null): void;
   onNewCity(): void;
+  // The player wants to put one of the buildings that the city was given on the map
+  onPlaceGift(id: GiftId): void;
   // Is the city being saved without trouble?
   isSaved(): boolean;
 }
@@ -41,7 +45,8 @@ const PAUSED = 0; // Not one of SPEEDS
 export class GameSheets {
   private sheet: Sheet;
 
-  constructor(private city: City, private notices: Notices, private listener: GameSheetsListener) {
+  constructor(private city: City, private notices: Notices, private tileImage: HTMLImageElement,
+              private listener: GameSheetsListener) {
     this.sheet = new Sheet((isOpen) => listener.onToggled(isOpen));
   }
 
@@ -73,6 +78,12 @@ export class GameSheets {
     showSpeed();
 
     const links = create('div', 'rows');
+    if (city.hasGifts) {
+      const count = city.getGifts().filter(({state}) => state === 'earned').length;
+      const link = createLink(strings.menuItems.gifts(count), this.openGifts);
+      link.setAttribute('data-link', 'gifts');
+      links.appendChild(link);
+    }
     links.appendChild(createLink(strings.menuItems.disasters, this.openDisasters));
     links.appendChild(createLink(strings.menuItems.history, this.openHistory));
     links.appendChild(createLink(strings.menuItems.settings, this.openSettings));
@@ -124,6 +135,22 @@ export class GameSheets {
     });
   }
 
+  // The city has just been given a building
+  openGift(id: GiftId) {
+    const page = makeGiftPage(getGift(id) as Gift, this.tileImage, () => this.sheet.close(), () => this.placeGift(id));
+    this.sheet.open(page);
+  }
+
+  private openGifts = () => {
+    this.sheet.open({...makeGiftsPage(this.city.getGifts(), this.tileImage, (id) => this.placeGift(id)),
+                     onBack: this.openMenu});
+  }
+
+  private placeGift(id: GiftId) {
+    this.sheet.close();
+    this.listener.onPlaceGift(id);
+  }
+
   private openDisasters = () => {
     const hasPlant = this.city.hasNuclearPlant;
     let chosen: Disaster | null = null;
@@ -170,7 +197,7 @@ export class GameSheets {
 
   private openSettings = () => {
     const {city, listener} = this;
-    const {autoBudget, autoBulldoze, disasters, font, grid} = strings.settings;
+    const {autoBudget, autoBulldoze, disasters, font, gifts, grid} = strings.settings;
     const list = create('div', 'rows');
     const add = (name: string, texts: {title: string, note: string}, isOn: boolean, set: (isOn: boolean) => void) => {
       const button = createSwitch(texts.title, texts.note, isOn, (value) => {
@@ -184,6 +211,7 @@ export class GameSheets {
     add('autoBudget', autoBudget, city.isAutoBudget, (value) => { city.isAutoBudget = value; });
     add('disasters', disasters, city.hasDisasters, (value) => { city.hasDisasters = value; });
     add('grid', grid, preferences.hasGrid, (value) => { preferences.hasGrid = value; });
+    add('gifts', gifts, city.hasGifts, (value) => { city.hasGifts = preferences.hasGifts = value; });
 
     const fonts = createChoice(font.title, (['pixel', 'smooth'] as FontName[]).map((value) =>
       ({texts: [font.names[value]], value})), (value) => {

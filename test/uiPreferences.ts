@@ -35,6 +35,14 @@ describe("preferences", () => {
         expect(preferences.hasGrid).toBe(true);
     });
 
+    it("should have gifts only if asked for", () => {
+        expect(new Preferences().hasGifts).toBe(false);
+        stored[KEY] = '{"hasGifts":1}';
+        expect(new Preferences().hasGifts).toBe(false);
+        new Preferences().hasGifts = true;
+        expect(new Preferences().hasGifts).toBe(true);
+    });
+
     it("should be remembered, without losing one another", () => {
         // As an earlier version stored it
         stored[KEY] = '{"hasGrid":false}';
