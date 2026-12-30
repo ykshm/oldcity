@@ -21,11 +21,12 @@
 | `python3 -I scripts/art/from_text.py --reverse 絵.png 出力.txt` | 絵を文字の並びに戻す |
 | `python3 -I scripts/art/install.py images/tiles.png 出力.png ID=絵.png ...` | 縁取りを描いて9枚に分け、タイル画像の**写し**に書き込む。書き込んだ所以外が変わっていないことも確かめる |
 | `python3 -I scripts/art/install.py --compare images/tiles.png 出力.png ID ...` | 2つのタイル画像の違いが、その建物の番号だけかを確かめる |
+| `python3 -I scripts/art/build_placeholders.py art/gifts/placeholder` | 仮の絵(斜線の地に英字2字)を9枚作る |
 | `python3 -I scripts/art/build_refs.py images/tiles.png docs/art-brief/reference` | 参考画像を作り直す |
 
 `install.py` は、元のタイル画像への上書きを断る。出力を見て確かめてから、手で置き換える。
 
-- `gifts.json`: 建物のID、名前、タイルの番号、縁取りの色。番号は `docs/design/gifts.md` の表と同じ。変えるときは両方を直す。
+- `gifts.json`: 建物のID、名前、タイルの番号、縁取りの色。番号は `docs/design/gifts.md` の表と同じ。変えるときは両方を直す。ゲームの側の表は `src/giftTable.ts` で、IDと番号と名前が一致することを `test/gifts.ts` が確かめる。
 - `artlib.py`: 共通の処理。14色の値もここにある。
 
 ## 文字と色
@@ -45,6 +46,10 @@
 ## 縁取りの決まり
 
 外の2画素に、警察署と同じ模様を描く。4辺とも、`#ff7f00` の線1画素と黒の線1画素の組で、上と右は橙が外側、左と下は黒が外側。色は `gifts.json` の `border`。道の色(`#7f7f7f`、`#3f3f3f`)が2画素とも続く所は、描かずに道を残す(警察署の前の道と同じ切れ方)。このため `check.py` は、外の2画素が芝生か道であること、端に届く道が2画素をまっすぐ横切ること、その幅(3〜8画素)、本数(1辺に2本まで)、角に届かないことを調べる。
+
+## 今の状態
+
+`images/tiles.png` には、9種類とも仮の絵(`art/gifts/placeholder/`)が入っている(2026-12-30)。本物の絵を入れるときは、下の手順で同じ番号に上書きする。
 
 ## 採用の手順
 
