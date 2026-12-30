@@ -1,0 +1,128 @@
+/* Old City, a modified version of micropolisJS.
+ *
+ * This code is released under the GNU GPL v3, with some additional terms.
+ * Please see the files LICENSE and COPYING for details.
+ *
+ */
+
+/*
+ * The buildings that the city is given for reaching something. All the numbers are in GIFTS below, and nowhere else: the
+ * rules and the texts of the screen both follow it. See docs/design/gifts.md and docs/gifts-implementation.md.
+ *
+ * scripts/art/gifts.json repeats the ids and the tiles, for the scripts that draw them. test/gifts.ts compares the two.
+ *
+ * This file depends on nothing, so that anything that deals with tiles can use it.
+ */
+
+export type GiftId = 'mayor-house' | 'library' | 'zoo' | 'police-hq' | 'fire-hq' | 'amusement-park' | 'expo' | 'monument' |
+                     'clock-tower';
+
+// What the city is measured by
+export type GiftMeasure = 'population' | 'year' | 'roads' | 'policeStations' | 'fireStations' | 'stadiums' | 'ports' |
+                          'airports';
+
+export interface GiftRequirement {
+  measure: GiftMeasure;
+  needed: number;
+  // Exactly that many isn't enough
+  isMore?: boolean;
+}
+
+export interface GiftEffects {
+  // How much each of the nine tiles adds to the terrain that makes land near it valuable. A tree adds 15
+  landValue?: number;
+  // Added to the score that the yearly evaluation gives the city. Takes power
+  score?: number;
+  // Dollars a year. Takes power
+  income?: number;
+  // As a police or fire station, of which each has 1000. Halved without power, and halved without a road
+  police?: number;
+  fire?: number;
+}
+
+export interface Gift {
+  id: GiftId;
+  // Top left of the 3 by 3 tiles, which are numbered row by row
+  firstTile: number;
+  // All must be met
+  requirements: GiftRequirement[];
+  effects: GiftEffects;
+}
+
+export const GIFT_SIZE = 3;
+
+// If several are earned at the same time, those higher up are handed over first
+export const GIFTS: Gift[] = [
+  {
+    effects: {landValue: 25},
+    firstTile: 956,
+    id: 'mayor-house',
+    requirements: [{measure: 'population', needed: 2000, isMore: true}],
+  },
+  {
+    effects: {landValue: 15, score: 20},
+    firstTile: 965,
+    id: 'library',
+    requirements: [{measure: 'population', needed: 5000}],
+  },
+  {
+    effects: {landValue: 15, income: 100},
+    firstTile: 974,
+    id: 'zoo',
+    requirements: [{measure: 'stadiums', needed: 1}, {measure: 'population', needed: 5000}],
+  },
+  {
+    effects: {police: 1500},
+    firstTile: 983,
+    id: 'police-hq',
+    requirements: [{measure: 'policeStations', needed: 3}],
+  },
+  {
+    effects: {fire: 1500},
+    firstTile: 992,
+    id: 'fire-hq',
+    requirements: [{measure: 'fireStations', needed: 3}],
+  },
+  {
+    effects: {income: 200},
+    firstTile: 1001,
+    id: 'amusement-park',
+    requirements: [{measure: 'population', needed: 10000, isMore: true}, {measure: 'roads', needed: 300}],
+  },
+  {
+    effects: {landValue: 25, score: 30},
+    firstTile: 1010,
+    id: 'expo',
+    requirements: [{measure: 'ports', needed: 1}, {measure: 'airports', needed: 1},
+                   {measure: 'population', needed: 10000, isMore: true}],
+  },
+  {
+    effects: {landValue: 40, score: 30},
+    firstTile: 870,
+    id: 'monument',
+    requirements: [{measure: 'population', needed: 50000, isMore: true}],
+  },
+  {
+    effects: {landValue: 15, income: 100},
+    firstTile: 414,
+    id: 'clock-tower',
+    requirements: [{measure: 'year', needed: 1950}],
+  },
+];
+
+const giftsByTile: {[tile: number]: Gift} = {};
+GIFTS.forEach((gift) => {
+  for (let i = 0; i < GIFT_SIZE * GIFT_SIZE; i++) {
+    giftsByTile[gift.firstTile + i] = gift;
+  }
+});
+
+// The gift that the tile is a part of, if any
+export const findGiftByTile = (tile: number): Gift | null => giftsByTile[tile] || null;
+
+export const isGiftTile = (tile: number): boolean => giftsByTile[tile] !== undefined;
+
+export const getGift = (id: string): Gift | null => GIFTS.filter((gift) => gift.id === id)[0] || null;
+
+// The tile in the middle carries the flag of a zone
+export const getGiftCentre = ({firstTile}: Gift): number => firstTile + GIFT_SIZE + 1;

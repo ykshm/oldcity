@@ -11,6 +11,7 @@
  *
  */
 
+import { GIFT_SIZE, isGiftTile } from './giftTable.ts';
 import { MiscUtils } from './miscUtils.js';
 import { BULLBIT, POWERBIT } from "./tileFlags.ts";
 import * as TileValues from "./tileValues.ts";
@@ -126,10 +127,12 @@ var checkBigZone = function(tileValue) {
 
 var checkZoneSize = function(tileValue) {
   if ((tileValue >= TileValues.RESBASE - 1        && tileValue <= TileValues.PORTBASE - 1) ||
-      (tileValue >= TileValues.LASTPOWERPLANT + 1 && tileValue <= TileValues.POLICESTATION + 4) ||
-      (tileValue >= TileValues.CHURCH1BASE && tileValue <= TileValues.CHURCH7LAST)) {
+      (tileValue >= TileValues.LASTPOWERPLANT + 1 && tileValue <= TileValues.POLICESTATION + 4)) {
     return 3;
   }
+
+  if (isGiftTile(tileValue))
+    return GIFT_SIZE;
 
   if ((tileValue >= TileValues.PORTBASE    && tileValue <= TileValues.LASTPORT) ||
       (tileValue >= TileValues.COALBASE    && tileValue <= TileValues.LASTPOWERPLANT) ||
@@ -152,7 +155,7 @@ var fireZone = function(map, x, y, blockMaps) {
 
   if (tileValue === TileValues.AIRPORT)
     zoneSize = 5;
-  else if (tileValue >= TileValues.PORTBASE)
+  else if (tileValue >= TileValues.PORTBASE && !isGiftTile(tileValue))
     zoneSize = 3;
   else if (tileValue < TileValues.PORTBASE)
       zoneSize = 2;

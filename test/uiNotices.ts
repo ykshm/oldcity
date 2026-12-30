@@ -160,8 +160,8 @@ describe("inspecting a place", () => {
             expect(strings.zones[zones[tile]]).toBeDefined();
         }
         expect([0, 2, 37, 66, 150, 208, 226, 409, 418, 427, 616, 716, 765, 774, 816, 840, 862, 1014].map((t) => zones[t]))
-            .toEqual(["clear", "water", "trees", "road", "road", "wire", "rail", "hospital", "church", "commercial",
-                      "industrial", "airport", "fireStation", "police", "nuclear", "park", "rubble", "church"]);
+            .toEqual(["clear", "water", "trees", "road", "road", "wire", "rail", "hospital", "gift", "commercial",
+                      "industrial", "airport", "fireStation", "police", "nuclear", "park", "rubble", "gift"]);
     });
 });
 

@@ -220,7 +220,8 @@ Budget.prototype.updateFundEffects = function() {
 };
 
 
-Budget.prototype.collectTax = function(gameLevel, census) {
+// giftIncome: what the city earns with the buildings in giftTable.ts
+Budget.prototype.collectTax = function(gameLevel, census, giftIncome) {
   this.cashFlow = 0;
 
   // How much would it cost to fully fund every service?
@@ -234,6 +235,9 @@ Budget.prototype.collectTax = function(gameLevel, census) {
   this.taxFund = Math.floor(Math.floor(census.totalPop * census.landValueAverage / 120) * this.cityTax * FLevels[gameLevel]);
 
   if (census.totalPop > 0) {
+    if (giftIncome)
+      this.taxFund += giftIncome;
+
     this.cashFlow = this.taxFund - (this.policeMaintenanceBudget + this.fireMaintenanceBudget + this.roadMaintenanceBudget);
     this.doBudgetNow(false);
   } else {

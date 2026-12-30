@@ -113,6 +113,26 @@ describe("saving and loading", () => {
         expect(modules.Storage.getSavedGame().disastersEnabled).toBe(false);
     });
 
+    it("should open a version 4 game as a city without gifts, and otherwise as it is", () => {
+        const saveData: any = {};
+        const simulation = newSimulation(null);
+        simulation.disasterManager.disastersEnabled = true;
+        simulation.save(saveData);
+        delete saveData.gifts;
+        store.oldcityGame = JSON.stringify({...saveData, name: "Old", version: 4});
+
+        const saved = modules.Storage.getSavedGame();
+        expect(saved).toMatchObject({...JSON.parse(JSON.stringify(saveData)), gifts: {earned: [], waiting: []}, name: "Old"});
+        const loaded = newSimulation(saved);
+        expect(loaded.disasterManager.disastersEnabled).toBe(true);
+        expect(loaded.gifts.isEarned("library")).toBe(false);
+    });
+
+    it("should store games as version 5", () => {
+        modules.Storage.saveGame({name: "Test"});
+        expect(JSON.parse(store.oldcityGame).version).toBe(5);
+    });
+
     it("should reject an unknown version", () => {
         store.oldcityGame = JSON.stringify({version: 99});
 

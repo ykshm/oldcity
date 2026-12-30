@@ -20,6 +20,7 @@ import { DisasterManager } from './disasterManager.js';
 import { EventEmitter } from './eventEmitter.js';
 import { EmergencyServices } from './emergencyServices.js';
 import { Evaluation } from './evaluation.js';
+import { Gifts } from './gifts.ts';
 import { Industrial } from './industrial.js';
 import { MapScanner } from './mapScanner.js';
 import * as Messages from './messages.ts';
@@ -65,6 +66,7 @@ var Simulation = EventEmitter(function (gameMap, gameLevel, speed, savedGame) {
   this._repairManager = new RepairManager(this._map);
   this._traffic = new Traffic(this._map, this.spriteManager);
   this.disasterManager = new DisasterManager(this._map, this.spriteManager, this._gameLevel);
+  this.gifts = new Gifts();
 
   this.blockMaps = {
     // Holds a "distance score" for the block from the city centre, range  -64 to 64
@@ -160,6 +162,7 @@ Simulation.prototype.save = function(saveData) {
   this.budget.save(saveData);
   this._census.save(saveData);
   this.disasterManager.save(saveData);
+  this.gifts.save(saveData);
 };
 
 
@@ -177,6 +180,7 @@ Simulation.prototype.load = function(saveData) {
   this.budget.load(saveData);
   this._census.load(saveData);
   this.disasterManager.load(saveData);
+  this.gifts.load(saveData, this._map, this._census);
 };
 
 
@@ -229,6 +233,7 @@ Simulation.prototype._clearCensus = function() {
   this._powerManager.clearPowerStack();
   this.blockMaps.fireStationMap.clear();
   this.blockMaps.policeStationMap.clear();
+  this.gifts.startScan();
 };
 
 
@@ -240,6 +245,7 @@ Simulation.prototype._constructSimData = function() {
     cityTime: this._cityTime,
     disasterManager: this.disasterManager,
     gameLevel: this._gameLevel,
+    gifts: this.gifts,
     repairManager: this._repairManager,
     powerManager: this._powerManager,
     simulator: this,
@@ -294,9 +300,11 @@ Simulation.prototype.init = function() {
   Residential.registerHandlers(this._mapScanner, this._repairManager);
   Stadia.registerHandlers(this._mapScanner, this._repairManager);
   Transport.registerHandlers(this._mapScanner, this._repairManager);
+  this.gifts.registerHandlers(this._mapScanner);
 
   var simData = this._constructSimData();
   this._mapScanner.mapScan(0, this._map.width, simData);
+  this.gifts.endScan(this._census);
   this._powerManager.doPowerScan(this._census);
   BlockMapUtils.pollutionTerrainLandValueScan(this._map, this._census, this.blockMaps);
   BlockMapUtils.crimeScan(this._census, this.blockMaps);
@@ -345,6 +353,8 @@ var simulate = function(simData) {
       break;
 
     case 9:
+      this.gifts.endScan(this._census);
+
       if (this._cityTime % CENSUS_FREQUENCY_10 === 0)
         this._census.take10Census(this.budget);
 
@@ -352,7 +362,7 @@ var simulate = function(simData) {
         this._census.take120Census(this.budget);
 
       if (this._cityTime % TAX_FREQUENCY === 0)  {
-        this.budget.collectTax(this._gameLevel, this._census);
+        this.budget.collectTax(this._gameLevel, this._census, this.gifts.income);
         this.evaluation.cityEvaluation(simData);
       }
 
@@ -364,6 +374,7 @@ var simulate = function(simData) {
 
       BlockMapUtils.neutraliseTrafficMap(this.blockMaps);
       this._sendMessages();
+      this._judgeGifts();
       break;
 
     case 11:
@@ -538,6 +549,18 @@ Simulation.prototype._sendMessages = function() {
       this._emitEvent(Messages.FRONT_END_MESSAGE, {subject: Messages.TRAFFIC_JAMS});
     break;
   }
+};
+
+
+// Once a month, and not in the same step as the messages of _checkGrowth. Doesn't use FRONT_END_MESSAGE, as it is no
+// matter of the original simulation
+Simulation.prototype._judgeGifts = function() {
+  if ((this._cityTime & 3) !== 2)
+    return;
+
+  var gift = this.gifts.judge(this.getDate().year);
+  if (gift !== null)
+    this._emitEvent(Messages.GIFT_EARNED, gift);
 };
 
 

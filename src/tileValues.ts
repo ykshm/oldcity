@@ -150,10 +150,7 @@ export const RZB            = 265; // center tile first 3x3 tile residential
 export const HOSPITALBASE   = 405; // Center of hospital (tiles 405--413)
 export const HOSPITAL       = 409; // Center of hospital (tiles 405--413)
 
-export const CHURCHBASE     = 414; // Center of church (tiles 414--422)
-export const CHURCH0BASE    = 414; // numbered alias
-export const CHURCH         = 418; // Center of church (tiles 414--422)
-export const CHURCH0        = 418; // numbered alias
+// tiles 414 -- 422: a church that no version ever built. Now one of the buildings in giftTable.ts
 
 // Commercial zone tiles
 
@@ -265,7 +262,7 @@ export const TINYEXP        = 860;
 export const SOMETINYEXP    = 864;
 // tile 865 -- 866 ?
 export const LASTTINYEXP    = 867;
-// tile 868 -- 882 ?
+// tile 868 -- 882 ? Old pictures of an explosion. 870 -- 878 are now one of the buildings in giftTable.ts
 export const TINYEXPLAST    = 883;
 // tile 884 -- 915 ?
 
@@ -299,21 +296,7 @@ export const NUKESWIRL4     = 955;
 // original tile count = 960;
 
 // Extended zones: 956-1019
-export const CHURCH1BASE    = 956;
-export const CHURCH1        = 960;
-export const CHURCH2BASE    = 965;
-export const CHURCH2        = 969;
-export const CHURCH3BASE    = 974;
-export const CHURCH3        = 978;
-export const CHURCH4BASE    = 983;
-export const CHURCH4        = 987;
-export const CHURCH5BASE    = 992;
-export const CHURCH5        = 996;
-export const CHURCH6BASE    = 1001;
-export const CHURCH6        = 1005;
-export const CHURCH7BASE    = 1010;
-export const CHURCH7        = 1014;
-export const CHURCH7LAST    = 1018;
+// Seven more churches that no version ever built. Now buildings in giftTable.ts
 
 // tiles 1020-1023 unused
 

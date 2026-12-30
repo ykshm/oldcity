@@ -34,6 +34,7 @@ export const FIRE_STATION_NEEDS_FUNDING = "Fire station needs funding";
 export const FLOODING_REPORTED = "Flooding reported";
 export const FRONT_END_MESSAGE = "Front-end Message";
 export const FUNDS_CHANGED = "Total funds has changed";
+export const GIFT_EARNED = "Gift earned";
 export const HEAVY_TRAFFIC = "Total funds has changed";
 export const HELICOPTER_CRASHED = "Helicopter crashed";
 export const HIGH_CRIME = "High crime";

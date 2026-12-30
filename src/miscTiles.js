@@ -11,6 +11,7 @@
  *
  */
 
+import { isGiftTile } from './giftTable.ts';
 import { Random } from './random.ts';
 import { SpriteUtils } from './spriteUtils.js';
 import { TileUtils } from './tileUtils.js';
@@ -42,7 +43,7 @@ var fireFound = function(map, x, y, simData) {
           ZoneUtils.fireZone(map, xTem, yTem, simData.blockMaps);
 
           // Industrial zones etc really go boom
-          if (tile.getValue() > IZB)
+          if (tile.getValue() > IZB || isGiftTile(tile.getValue()))
             simData.spriteManager.makeExplosionAt(SpriteUtils.worldToPix(xTem) + 8, SpriteUtils.worldToPix(yTem) + 8);
         }
 

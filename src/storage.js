@@ -60,6 +60,10 @@ var transitionOldSave = function(savedGame) {
       // Disasters were always off after loading a version 3 game
       savedGame.disastersEnabled = false;
 
+      /* falls through */
+    case 4:
+      savedGame.gifts = {earned: [], waiting: []};
+
       break;
 
     default:
@@ -90,7 +94,7 @@ var Storage = {
 };
 
 
-Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(4));
+Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(5));
 Object.defineProperty(Storage, 'KEY', MiscUtils.makeConstantDescriptor('oldcityGame'));
 Object.defineProperty(Storage, 'canStore', MiscUtils.makeConstantDescriptor(canStore()));
 

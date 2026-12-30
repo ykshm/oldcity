@@ -13,6 +13,7 @@
 
 import { BlockMap } from './blockMap.ts';
 import { Commercial } from './commercial.js';
+import { findGiftByTile, isGiftTile } from './giftTable.ts';
 import { Industrial } from './industrial.js';
 import { MiscUtils } from './miscUtils.js';
 import { Random } from './random.ts';
@@ -230,6 +231,12 @@ var pollutionTerrainLandValueScan = function(map, census, blockMaps) {
             continue;
           }
 
+          var gift = findGiftByTile(tileValue);
+          if (gift !== null && gift.effects.landValue) {
+            // Some of the buildings that the city is given are as good to live near as a park, or better
+            tempMap3.worldSet(mapX, mapY, tempMap3.worldGet(mapX, mapY) + gift.effects.landValue);
+          }
+
           pollutionLevel += getPollutionValue(tileValue);
           if (tileValue >= TileValues.ROADBASE)
             developed = true;
@@ -394,6 +401,10 @@ var fillCityCentreDistScoreMap = function(map, blockMaps) {
 
 // Dispatch to the correct zone type to get the population value for that zone
 var getPopulationDensity = function(map, x, y, tile) {
+  // Some have the number of a residential tile
+  if (isGiftTile(tile))
+    return 0;
+
   if (tile < TileValues.COMBASE)
     return Residential.getZonePopulation(map, x, y, tile);
 

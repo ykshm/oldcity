@@ -12,6 +12,7 @@
  */
 
 import { EventEmitter } from './eventEmitter.js';
+import { isGiftTile } from './giftTable.ts';
 import * as Messages from './messages.ts';
 import { MiscUtils } from './miscUtils.js';
 import { Random } from './random.ts';
@@ -115,7 +116,7 @@ DisasterManager.prototype.makeMeltdown = function() {
 var vulnerable = function(tile) {
   var tileValue = tile.getValue();
 
-  if (tileValue < TileValues.RESBASE || tileValue > TileValues.LASTZONE || tile.isZone())
+  if (tileValue < TileValues.RESBASE || tileValue > TileValues.LASTZONE && !isGiftTile(tileValue) || tile.isZone())
     return false;
 
   return true;
@@ -162,7 +163,7 @@ DisasterManager.prototype.setFire = function(times, zonesOnly) {
     if (!tile.isZone()) {
       tile = tile.getValue();
       var lowerLimit = zonesOnly ? TileValues.LHTHR : TileValues.TREEBASE;
-      if (tile > lowerLimit && tile < TileValues.LASTZONE) {
+      if (tile > lowerLimit && tile < TileValues.LASTZONE || isGiftTile(tile)) {
         this._map.setTo(x, y, TileUtils.randomFire());
         this._emitEvent(Messages.FIRE_REPORTED, {showable: true, x: x, y: y});
         return;

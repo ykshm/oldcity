@@ -15,6 +15,7 @@ import { BuildingTool } from './buildingTool.js';
 import { BulldozerTool } from './bulldozerTool.js';
 import { EventEmitter } from './eventEmitter.js';
 import { QUERY_WINDOW_NEEDED } from './messages.ts';
+import { getGiftCentre, GIFT_SIZE, GIFTS } from './giftTable.ts';
 import { MiscUtils } from './miscUtils.js';
 import { ParkTool } from './parkTool.js';
 import { RailTool } from './railTool.js';
@@ -41,6 +42,10 @@ function GameTools(map) {
     query: new QueryTool(map),
     stadium: new BuildingTool(5000, TileValues.STADIUM, map, 4, false),
     wire: new WireTool(map),
+  });
+
+  GIFTS.forEach(function(gift) {
+    tools[gift.id] = new BuildingTool(0, getGiftCentre(gift), map, GIFT_SIZE, false);
   });
 
   tools.query.addEventListener(QUERY_WINDOW_NEEDED, MiscUtils.reflectEvent.bind(tools, QUERY_WINDOW_NEEDED));

@@ -110,8 +110,9 @@ function recordMessages(simulation: any, Messages: any): string[] {
     return messages;
 }
 
-// Both scenarios play the first twelve years in the same way
-function playScenario(withDisasters: boolean): string[] {
+// Both scenarios play the first twelve years in the same way. With gifts, the city is given buildings, but none are built.
+// That must not make a difference. The gifts are added to the list
+function playScenario(withDisasters: boolean, gifts: string[] | null = null): string[] {
     const {BaseTool, GameTools, MapGenerator, Messages, Simulation} = loadModules();
     const results: string[] = [];
     seedRandom(1989);
@@ -121,6 +122,10 @@ function playScenario(withDisasters: boolean): string[] {
     const map = MapGenerator(120, 100);
     const simulation = new Simulation(map, Simulation.LEVEL_EASY, Simulation.SPEED_MED, null);
     const messages = recordMessages(simulation, Messages);
+    if (gifts !== null) {
+        simulation.gifts.enabled = true;
+        simulation.addEventListener(Messages.GIFT_EARNED, (id: string) => gifts.push(id));
+    }
     const tools = GameTools(map);
     const built: {[tool: string]: number} = {};
 
@@ -204,6 +209,7 @@ function playScenario(withDisasters: boolean): string[] {
     const fresh = loadModules();
     const loaded = new fresh.Simulation(fresh.MapGenerator(120, 100), fresh.Simulation.LEVEL_EASY,
                                         fresh.Simulation.SPEED_MED, JSON.parse(JSON.stringify(saved)));
+    loaded.gifts.enabled = gifts !== null;
     const loadedMessages = recordMessages(loaded, fresh.Messages);
     run(loaded, 2 * TICKS_PER_YEAR);
     results.push(`loaded copy: ${summarise(loaded, loadedMessages)}`);
@@ -347,10 +353,20 @@ describe("the simulation", () => {
         expect(playScenario(true)).toEqual(EXPECTED_SCENARIO);
     });
 
+    it("should not be affected by being given buildings that aren't built", () => {
+        const gifts: string[] = [];
+        expect(playScenario(true, gifts)).toEqual(EXPECTED_SCENARIO);
+        expect(gifts).toEqual(["mayor-house", "library", "amusement-park", "zoo", "expo"]);
+    });
+
     it("should play the scenario without disasters to the recorded result", () => {
         const results = playScenario(false);
 
         expect(results.slice(results.findIndex((line) => line.startsWith("loaded copy"))))
             .toEqual(EXPECTED_WITHOUT_DISASTERS);
+
+        const gifts: string[] = [];
+        expect(playScenario(false, gifts)).toEqual(results);
+        expect(gifts.length).toBeGreaterThan(3);
     });
 });
