@@ -7,6 +7,7 @@
 
 import { canStore, City, loadSavedCity, SavedCity } from './city';
 import { byId, setText, setVisible } from './dom';
+import { applyFont } from './fonts';
 import { Game } from './game';
 import { showNewCityScreen } from './newCityScreen';
 import { installPageGuards } from './pageGuards';
@@ -101,6 +102,7 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
 }
 
 
+applyFont();
 fillInTexts();
 installPageGuards();
 loadImages(['images/tiles.png', 'images/sprites.png'], start, showLoadingFailure);

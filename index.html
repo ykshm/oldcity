@@ -27,6 +27,28 @@
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" sizes="32x32" href="images/icon-32.png">
     <link rel="apple-touch-icon" href="images/icon-180.png">
+    <script>
+      // Before anything is shown, choose the font (see src/ui/fonts.ts), and fetch it early if it isn't the phone's own
+      (function() {
+        var font = 'pixel';
+        try {
+          if (JSON.parse(localStorage.getItem('oldcityPreferences')).font === 'smooth')
+            font = 'smooth';
+        } catch (e) {} // Nothing stored, or not allowed to look
+        document.documentElement.setAttribute('data-font', font);
+        if (font === 'smooth')
+          return;
+        ['Regular', 'Bold'].forEach(function(style) {
+          var link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'font';
+          link.type = 'font/woff2';
+          link.crossOrigin = 'anonymous';
+          link.href = 'fonts/PixelMplus12-OldCity-' + style + '.woff2';
+          document.head.appendChild(link);
+        });
+      })();
+    </script>
     <link rel="stylesheet" type="text/css" href="css/app.css?<%= htmlWebpackPlugin.options.gitHash %>">
     <title>Old City</title>
   </head>

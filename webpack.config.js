@@ -34,6 +34,7 @@ function copyStaticAssets() {
   return new CopyPlugin({
     "patterns": [
       recursivelyCopy('css'),
+      recursivelyCopy('fonts'),
       recursivelyCopy('images'),
       'manifest.webmanifest',
       // With an extension, or browsers would download them instead of showing them

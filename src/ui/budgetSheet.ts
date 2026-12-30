@@ -92,6 +92,10 @@ export function makeBudgetPage(situation: BudgetSituation, onDecide: () => void)
     // Large figures must fit next to each other
     summary.classList.toggle('long', summary.textContent !== null && summary.textContent.length > 44);
 
+    // With the font made of dots, shorter ones get columns of the same width
+    summary.classList.toggle('even', [income, spending, balance, after]
+      .every((value) => (value.textContent || '').length <= 8));
+
     setText(taxRow.value, strings.percent(settings.taxRate));
     SERVICES.forEach((service) => {
       setText(rows[service].value, strings.percent(settings.funding[service]));

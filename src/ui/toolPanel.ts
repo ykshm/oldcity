@@ -113,6 +113,7 @@ export class ToolPanel {
 
     if (category !== this.category) {
       this.category = category;
+      this.row.setAttribute('data-category', category);
       this.fillRow(CATEGORIES[category]);
     }
 

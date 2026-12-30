@@ -10,6 +10,7 @@ import { Camera } from './camera';
 import { City, SavedCity } from './city';
 import { Place, ToolName } from './construction';
 import { byId, setVisible } from './dom';
+import { onFontChanged } from './fonts';
 import { GameSheets } from './gameSheets';
 import { Draggable, Gestures } from './gestures';
 import { paintGrid } from './grid';
@@ -224,6 +225,12 @@ export class Game {
       this.cleanups.push(() => observer.disconnect());
     }
     this.listenTo(window, 'resize', onResize);
+
+    this.cleanups.push(onFontChanged(() => {
+      this.labels.forgetSizes();
+      this.hud.forgetLayout();
+      this.needsRender = true;
+    }));
 
     // While a finger is on the button, the price on it must not change
     const buildButton = byId('buildButton');

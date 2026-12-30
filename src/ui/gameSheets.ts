@@ -10,8 +10,9 @@ import { City, Disaster, DISASTERS, SPEEDS } from './city';
 import { askConfirmation } from './confirmation';
 import { Place } from './construction';
 import { create, createButton, setVisible } from './dom';
+import { setFont } from './fonts';
 import { HistoryEntry, Notices } from './notices';
-import { preferences } from './preferences';
+import { FontName, preferences } from './preferences';
 import { createScreenInfo } from './screenInfo';
 import { createChoice, createHeading, createLink, createNote, createSwitch, Sheet, SheetPage } from './sheet';
 import { makeStatusPage } from './statusSheet';
@@ -168,7 +169,7 @@ export class GameSheets {
 
   private openSettings = () => {
     const {city, listener} = this;
-    const {autoBudget, autoBulldoze, disasters, grid} = strings.settings;
+    const {autoBudget, autoBulldoze, disasters, font, grid} = strings.settings;
     const list = create('div', 'rows');
     const add = (name: string, texts: {title: string, note: string}, isOn: boolean, set: (isOn: boolean) => void) => {
       const button = createSwitch(texts.title, texts.note, isOn, (value) => {
@@ -183,8 +184,17 @@ export class GameSheets {
     add('disasters', disasters, city.hasDisasters, (value) => { city.hasDisasters = value; });
     add('grid', grid, preferences.hasGrid, (value) => { preferences.hasGrid = value; });
 
+    const fonts = createChoice(font.title, (['pixel', 'smooth'] as FontName[]).map((value) =>
+      ({texts: [font.names[value]], value})), (value) => {
+        setFont(value);
+        fonts.select(value);
+        listener.onChanged();
+      });
+    fonts.select(preferences.font);
+    fonts.element.setAttribute('data-setting', 'font');
+
     const info = createScreenInfo();
-    this.sheet.open({content: [list, info.element], name: 'settings', onBack: this.openMenu, onLeave: info.dispose,
+    this.sheet.open({content: [list, createHeading(font.title), fonts.element, info.element], name: 'settings', onBack: this.openMenu, onLeave: info.dispose,
                      title: strings.menuItems.settings});
   }
 

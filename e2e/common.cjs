@@ -16,6 +16,9 @@ const {chromium} = require('playwright');
 const DIST = path.resolve(process.env.DIST || path.join(__dirname, '..', 'dist'));
 const PICTURES = process.argv[2] || null;
 
+// Which of the fonts to use. The one made of dots unless told otherwise
+const FONT = process.env.FONT || 'pixel';
+
 const DEVICES = {
   iphone14: {width: 390, height: 664, scale: 3},
   iphoneSE: {width: 375, height: 667, scale: 2},
@@ -128,11 +131,18 @@ const buildTown = (page) => page.evaluate(() => {
 });
 
 
-async function open(browser, url, device, {storageState, query = '?debug=1', cpu = 1} = {}) {
+async function open(browser, url, device, {storageState, query = '?debug=1', cpu = 1, isEmpty = false} = {}) {
   const context = await browser.newContext({
     viewport: {width: device.width, height: device.height}, deviceScaleFactor: device.scale,
     hasTouch: true, isMobile: true, storageState,
   });
+  await context.addInitScript((font) => {
+    try {
+      const {hasGrid} = JSON.parse(localStorage.getItem('oldcityPreferences')) || {};
+      if (font !== 'pixel')
+        localStorage.setItem('oldcityPreferences', JSON.stringify({hasGrid, font}));
+    } catch (e) {} // Some checks take the storage away
+  }, FONT);
   const page = await context.newPage();
   const problems = [];
   const outside = [];
@@ -152,8 +162,10 @@ async function open(browser, url, device, {storageState, query = '?debug=1', cpu
   const cdp = await context.newCDPSession(page);
   if (cpu > 1)
     await cdp.send('Emulation.setCPUThrottlingRate', {rate: cpu});
-  await page.goto(url + query);
-  await page.locator('#newCityButton').waitFor();
+  if (!isEmpty) {
+    await page.goto(url + query);
+    await page.locator('#newCityButton').waitFor();
+  }
   return {context, page, cdp, touch: new Touch(cdp), problems, outside};
 }
 
@@ -212,11 +224,14 @@ const checkLayout = (page) => page.evaluate(() => {
     const r = e.getBoundingClientRect();
     if (r.width === 0 || e.children.length > 0 || e.textContent.trim() === '' || e.closest('svg'))
       continue;
-    if (parseFloat(getComputedStyle(e).fontSize) < 13)
+    if (parseFloat(getComputedStyle(e).fontSize) < (document.documentElement.dataset.font === 'pixel' ? 12 : 13))
       faults.push(`"${e.textContent}" is too small`);
     if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')
       faults.push(`"${e.textContent}" does not fit`);
   }
+  for (const e of cover === document ? [] : cover.querySelectorAll('#savedMap:not([hidden]), #newCityMap'))
+    if (e.getBoundingClientRect().width < 100)
+      faults.push(`${e.id} is too small`);
   // Lines made of several texts, and rows of buttons
   for (const e of document.querySelectorAll('.budgetLabel, .summary, .choice, .row, .statistics > div, .problems')) {
     const parts = [].map.call(e.children, (child) => child.getBoundingClientRect()).filter((r) => r.width > 0);
@@ -261,5 +276,5 @@ async function run(play) {
 }
 
 
-module.exports = {DEVICES, PICTURES, buildTown, camera, check, checkLayout, finish, mapPoint, near, newCity, open, pause,
+module.exports = {DEVICES, FONT, PICTURES, buildTown, camera, check, checkLayout, finish, mapPoint, near, newCity, open, pause,
                   picture, run, settled, text};

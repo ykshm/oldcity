@@ -6,6 +6,7 @@
  */
 
 import { Place } from './construction';
+import { prepareText } from './fonts';
 import { Frame } from './mapView';
 import { Built, Placement } from './placement';
 import { strings } from './strings';
@@ -22,7 +23,6 @@ const RED_FILL = 'rgba(224, 36, 36, 0.4)';
 const PRESENT_FILL = 'rgba(255, 255, 255, 0.35)';
 const WHITE = '#ffffff';
 const DARK = 'rgba(0, 0, 0, 0.75)';
-const FONT = '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", sans-serif';
 
 const FLASH_TIME = 450; // ms
 const SPENT_TIME = 1400;
@@ -136,15 +136,14 @@ export class Marks {
     const x = box.x + box.width / 2;
     const y = box.y + (this.isLine(built) ? 0 : box.height / 2) - SPENT_RISE * share * ratio;
     context.globalAlpha = Math.min(1, (1 - share) * 3);
-    context.font = `700 ${18 * ratio}px ${FONT}`;
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
+    const text = strings.spent(built.cost);
+    const place = prepareText(context, text, x, y, 18 * ratio);
     context.lineJoin = 'round';
     context.lineWidth = 5 * ratio;
     context.strokeStyle = '#14181e';
-    context.strokeText(strings.spent(built.cost), x, y);
+    context.strokeText(text, place.x, place.y);
     context.fillStyle = WHITE;
-    context.fillText(strings.spent(built.cost), x, y);
+    context.fillText(text, place.x, place.y);
     context.globalAlpha = 1;
   }
 
@@ -211,8 +210,6 @@ function paintEnd(context: CanvasRenderingContext2D, box: Box, text: string, col
   context.lineWidth = 2.5 * ratio;
   context.stroke();
   context.fillStyle = colour;
-  context.font = `700 ${14 * ratio}px ${FONT}`;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillText(text, x, y + ratio / 2);
+  const place = prepareText(context, text, x, y + ratio / 2, 14 * ratio);
+  context.fillText(text, place.x, place.y);
 }

@@ -11,26 +11,48 @@
 
 const KEY = 'oldcityPreferences';
 
-function load(): {hasGrid?: unknown} {
+export type FontName = 'pixel' | 'smooth';
+
+interface Values {
+  hasGrid?: unknown;
+  font?: unknown;
+}
+
+function load(): Values {
   try {
-    return JSON.parse(window.localStorage.getItem(KEY) || '{}') || {};
+    const values = JSON.parse(window.localStorage.getItem(KEY) || '{}');
+    return typeof values === 'object' && values !== null ? values : {};
   } catch (e) {
     return {}; // Not allowed to store anything, or unreadable
   }
 }
 
-class Preferences {
-  private isGridOn = load().hasGrid !== false;
+export class Preferences {
+  private values = load();
 
   // Are the edges of the tiles shown while there is a tool to use on them?
   get hasGrid(): boolean {
-    return this.isGridOn;
+    return this.values.hasGrid !== false;
   }
 
   set hasGrid(value: boolean) {
-    this.isGridOn = value;
+    this.change({hasGrid: value});
+  }
+
+  // index.html looks at this too
+  get font(): FontName {
+    return this.values.font === 'smooth' ? 'smooth' : 'pixel';
+  }
+
+  set font(value: FontName) {
+    this.change({font: value});
+  }
+
+  private change(changed: Values) {
+    this.values = {...this.values, ...changed};
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({hasGrid: value}));
+      // What another tab, or a later version of the game, has stored must not get lost
+      window.localStorage.setItem(KEY, JSON.stringify({...load(), ...changed}));
     } catch (e) {
       // Then it lasts until the page is closed
     }

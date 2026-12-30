@@ -203,6 +203,7 @@ export function createLink(text: string, onPress: () => void): HTMLButtonElement
 export function createChoice<T>(label: string, options: Array<{value: T, texts: string[]}>, onChoose: (value: T) => void) {
   const element = create('div', 'choice');
   element.setAttribute('role', 'radiogroup');
+  element.style.setProperty('--count', String(options.length));
   element.setAttribute('aria-label', label);
   const buttons = options.map(({value, texts}) => {
     const button = createButton('', '', () => onChoose(value));

@@ -113,6 +113,11 @@ export class MapLabels {
       });
   }
 
+  // Call when the texts may have changed their size
+  forgetSizes() {
+    this.planSize = this.cardSize = null;
+  }
+
   // The size of the label for what would be built
   getPlanSize(): Size | null {
     if (this.planSize === null && this.placement.plan !== null) {

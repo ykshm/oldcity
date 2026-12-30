@@ -20,6 +20,13 @@
 | 名前 | 出所 | ライセンス | 追加日 |
 | --- | --- | --- | --- |
 | `images/icon-32.png`、`icon-180.png`、`icon-192.png`、`icon-512.png`(アプリのアイコン) | このリポジトリの `images/tiles.png`(上流の画像)から作った。外の素材は使っていない | 上流と同じ(GPLv3 と追加条件) | 2026-12-30 |
+| `fonts/PixelMplus12-OldCity-Regular.woff2`、`PixelMplus12-OldCity-Bold.woff2`(ドットの字体) | PixelMplus12 2013.0602 の Regular と Bold。https://github.com/itouhiro/PixelMplus のコミット d89b95f04eeb95bf98bb09cb9234a2f99d186df5。Copyright (C) 2013 itouhiro、Copyright (C) 2002-2013 M+ FONTS PROJECT | M+ FONT LICENSE。全文は `fonts/PixelMplus-LICENSE.txt` | 2026-12-30 |
+
+### ドットの字体の加工とライセンス
+
+- 加工: 輪郭の点を12分割の格子にそろえた(形は同じ)。文字を ASCII、JIS X 0208 の記号とかな、半角かな、第一水準の漢字に絞った。U+2212(−)に半角のハイフン、U+301C(〜)に U+FF5E の形を当てた。WOFF2 に変換した。手順と、元のファイルの SHA-256 は `scripts/fonts/README.md` にある。
+- 改変版であることは、字体の中の名前と説明、`fonts/PixelMplus-LICENSE.txt`、このゲームの「このゲームについて」に書いた。
+- ライセンスの条件: 使用、複製、改変の有無を問わない配布、商用と非商用の利用を無制限に許可し、保証はしない。守るべき条件や追加の制限は無いので、GPLv3 と両立すると判断した。元の配布物の `LICENSE_E` と `LICENSE_J` を読んで確認した。
 
 ### アイコンの作り方
 

@@ -31,6 +31,54 @@
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
+
+  --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+}
+
+/* The font made of dots, or the smooth one: src/ui/fonts.ts sets the attribute.
+
+   A character is 12 dots high. Dots are sharp only if each covers a whole number of the screen's pixels, so there are but
+   four sizes. All of what follows gives its size as in var(--small, 13px): the second is that of the smooth font, for which
+   the names aren't defined. Line heights are even, like the sizes, so that no text starts in the middle of a pixel.
+
+   Characters that the font doesn't have, for example in the name of a city, come from the smooth one */
+
+@font-face {
+  font-family: "Old City Pixel";
+  src: url("../fonts/PixelMplus12-OldCity-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Old City Pixel";
+  src: url("../fonts/PixelMplus12-OldCity-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+html[data-font="pixel"] {
+  --font: "Old City Pixel", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  --small: 12px;
+  --small-line: 18px;
+  --medium: 18px;
+  --medium-line: 24px;
+  --large: 24px;
+  --large-line: 30px;
+  --title: 48px;
+  --title-line: 54px;
+
+  font-kerning: none;
+  font-synthesis: none;
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+}
+
+@media (min-resolution: 3dppx), (-webkit-min-device-pixel-ratio: 3) {
+  html[data-font="pixel"] {
+    --medium: 16px;
+    --medium-line: 22px;
+  }
 }
 
 * {
@@ -56,9 +104,9 @@ body {
   inset: 0;
   width: 100%;
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
-  font-size: 15px;
-  line-height: 1.4;
+  font-family: var(--font);
+  font-size: var(--medium, 15px);
+  line-height: var(--medium-line, 1.4);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   -webkit-user-select: none;
@@ -164,7 +212,8 @@ svg {
   background: #1f5fe0;
   box-shadow: 0 0 0 1.5px #ffffff, 0 2px 6px rgba(0, 0, 0, 0.4);
   text-align: center;
-  font-size: 15px;
+  font-size: var(--medium, 15px);
+  line-height: var(--medium-line, inherit);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -180,9 +229,9 @@ svg {
 }
 
 #planNote {
-  font-size: 13px;
+  font-size: var(--small, 13px);
   font-weight: 600;
-  line-height: 18px;
+  line-height: var(--small-line, 18px);
   white-space: pre;
 }
 
@@ -192,20 +241,22 @@ svg {
   border-radius: 10px;
   background: rgba(22, 24, 30, 0.94);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
-  line-height: 19px;
+  line-height: var(--small-line, 19px);
   pointer-events: none;
 }
 
 #inspection strong {
   display: block;
   margin-bottom: 4px;
-  font-size: 16px;
+  font-size: var(--medium, 16px);
+  line-height: var(--medium-line, inherit);
 }
 
 #inspection dl > div {
   display: flex;
   justify-content: space-between;
-  font-size: 14px;
+  font-size: var(--small, 14px);
+  line-height: var(--small-line, inherit);
 }
 
 #inspection dt {
@@ -255,20 +306,22 @@ svg {
 #funds {
   flex: 0 0 auto;
   min-width: min(27vw, 112px);
-  font-size: 21px;
+  font-size: var(--large, 21px);
+  line-height: var(--large-line, inherit);
   font-weight: 700;
 }
 
 #funds.long {
-  font-size: 16px;
+  font-size: var(--medium, 16px);
+  line-height: var(--medium-line, inherit);
 }
 
 #when {
   flex: 1 1 auto;
   min-width: 0;
   padding-left: 8px;
-  font-size: 14px;
-  line-height: 19px;
+  font-size: var(--small, 14px);
+  line-height: var(--small-line, 19px);
 }
 
 #paused {
@@ -277,7 +330,8 @@ svg {
   border-radius: 4px;
   background: var(--industrial);
   color: #14181e;
-  font-size: 13px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, inherit);
   font-weight: 700;
 }
 
@@ -290,8 +344,8 @@ svg {
 
 .demandItem {
   width: 13px;
-  font-size: 13px;
-  line-height: 15px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, 15px);
   text-align: center;
 }
 
@@ -343,8 +397,8 @@ svg {
   padding: 0 12px;
   border-radius: 8px;
   background: rgba(22, 24, 30, 0.76);
-  font-size: 15px;
-  line-height: 18px;
+  font-size: var(--medium, 15px);
+  line-height: var(--medium-line, 18px);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
   opacity: 0;
   visibility: hidden;
@@ -374,7 +428,8 @@ svg {
   height: 44px;
   margin-right: -12px;
   padding: 0 8px 0 10px;
-  font-size: 14px;
+  font-size: var(--small, 14px);
+  line-height: var(--small-line, inherit);
   font-weight: 700;
 }
 
@@ -450,8 +505,8 @@ svg {
   justify-content: center;
   height: 56px;
   border-radius: 8px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, 18px);
 }
 
 #toolbar button {
@@ -550,15 +605,16 @@ svg {
   border-radius: 12px;
   background: rgba(22, 24, 30, 0.94);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 4px rgba(0, 0, 0, 0.5);
-  font-size: 16px;
+  font-size: var(--medium, 16px);
+  line-height: var(--medium-line, inherit);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 #actionBar #turnButton {
-  font-size: 13px;
-  line-height: 16px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, 16px);
 }
 
 #turnButton svg {
@@ -571,7 +627,8 @@ svg {
 #actionBar #buildButton {
   flex: 1 1 auto;
   background: var(--primary);
-  font-size: 18px;
+  font-size: var(--medium, 18px);
+  line-height: var(--medium-line, inherit);
 }
 
 #actionBar #buildButton:disabled {
@@ -669,8 +726,8 @@ svg {
 
 #sheetTitle {
   flex: 1 1 auto;
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--large, 20px);
+  line-height: var(--large-line, 28px);
 }
 
 #sheetHeader button {
@@ -717,7 +774,8 @@ svg {
   height: 50px;
   border-radius: 12px;
   background: var(--button);
-  font-size: 17px;
+  font-size: var(--medium, 17px);
+  line-height: var(--medium-line, inherit);
   font-weight: 700;
 }
 
@@ -734,9 +792,9 @@ svg {
   display: block;
   margin: 14px 0 6px;
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: var(--small, 14px);
   font-weight: 600;
-  line-height: 20px;
+  line-height: var(--small-line, 20px);
 }
 
 #sheetBody h3:first-child {
@@ -745,7 +803,8 @@ svg {
 
 .note {
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: var(--small, 14px);
+  line-height: var(--small-line, inherit);
 }
 
 .note + .shortcuts {
@@ -770,8 +829,8 @@ svg {
   flex: 1 1 0;
   min-height: 46px;
   border-radius: 9px;
-  font-size: 16px;
-  line-height: 20px;
+  font-size: var(--medium, 16px);
+  line-height: var(--medium-line, 20px);
   touch-action: pan-y;
 }
 
@@ -787,7 +846,8 @@ svg {
 }
 
 .choice span + span {
-  font-size: 13px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, inherit);
   font-weight: 400;
 }
 
@@ -809,7 +869,8 @@ svg {
   padding: 6px 0;
   border-top: 1px solid var(--line);
   color: inherit;
-  font-size: 16px;
+  font-size: var(--medium, 16px);
+  line-height: var(--medium-line, inherit);
   text-align: left;
   text-decoration: none;
 }
@@ -833,13 +894,13 @@ svg {
 
 .rowTitle, .rowNote {
   display: block;
-  line-height: 21px;
+  line-height: var(--medium-line, 21px);
 }
 
 .rowNote {
   color: var(--text-dim);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, 18px);
   font-variant-numeric: tabular-nums;
 }
 
@@ -875,7 +936,8 @@ svg {
 .switchState {
   flex: 0 0 auto;
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: var(--small, 14px);
+  line-height: var(--small-line, inherit);
 }
 
 .switchTrack {
@@ -926,13 +988,14 @@ svg {
   padding: 5px 10px;
   border-radius: 8px;
   background: var(--button);
-  font-size: 13px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, inherit);
   font-weight: 700;
 }
 
 .congratulations {
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: var(--medium, 17px);
+  line-height: var(--medium-line, 1.6);
 }
 
 
@@ -940,8 +1003,8 @@ svg {
 #screenInfo {
   margin-top: 12px;
   color: var(--text-dim);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, 18px);
   font-variant-numeric: tabular-nums;
 }
 
@@ -962,14 +1025,14 @@ svg {
 
 .summary dt {
   color: var(--text-dim);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, 18px);
 }
 
 .summary dd {
-  font-size: 17px;
+  font-size: var(--medium, 17px);
   font-weight: 700;
-  line-height: 24px;
+  line-height: var(--medium-line, 24px);
 }
 
 .summary.long {
@@ -977,7 +1040,7 @@ svg {
 }
 
 .summary.long dd {
-  font-size: 13px;
+  font-size: var(--small, 13px);
 }
 
 .positive { color: #74dd8a; }
@@ -988,7 +1051,8 @@ svg {
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(122, 74, 0, 0.95);
-  font-size: 14px;
+  font-size: var(--small, 14px);
+  line-height: var(--small-line, inherit);
 }
 
 .budgetRows {
@@ -1012,13 +1076,15 @@ svg {
 }
 
 .budgetLabel strong {
-  font-size: 18px;
+  font-size: var(--medium, 18px);
+  line-height: var(--medium-line, inherit);
 }
 
 .budgetDetail {
   margin-left: auto;
   color: var(--text-dim);
-  font-size: 14px;
+  font-size: var(--small, 14px);
+  line-height: var(--small-line, inherit);
 }
 
 .slider {
@@ -1117,7 +1183,8 @@ svg {
   counter-increment: problem;
   content: counter(problem) " ";
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, inherit);
 }
 
 .demandRow {
@@ -1153,7 +1220,8 @@ svg {
 
 .demandWord {
   flex: 0 0 104px;
-  font-size: 14px;
+  font-size: var(--small, 14px);
+  line-height: var(--small-line, inherit);
 }
 
 .statistics > div {
@@ -1180,7 +1248,8 @@ svg {
 .statistics small {
   margin-left: 8px;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--small, 13px);
+  line-height: var(--small-line, inherit);
   font-weight: 400;
 }
 
@@ -1208,8 +1277,8 @@ svg {
 
 #startContent h1 {
   margin-bottom: 20px;
-  font-size: 40px;
-  line-height: 1.2;
+  font-size: var(--title, 40px);
+  line-height: var(--title-line, 1.2);
 }
 
 #loading, #startMessage {
@@ -1225,7 +1294,8 @@ svg {
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--button);
-  font-size: 17px;
+  font-size: var(--medium, 17px);
+  line-height: var(--medium-line, inherit);
   font-weight: 700;
 }
 
@@ -1249,7 +1319,8 @@ svg {
 
 .buttonTitle {
   display: block;
-  font-size: 20px;
+  font-size: var(--large, 20px);
+  line-height: var(--large-line, inherit);
 }
 
 #continueSummary {
@@ -1257,7 +1328,8 @@ svg {
   flex-wrap: wrap;
   justify-content: center;
   column-gap: 14px;
-  font-size: 15px;
+  font-size: var(--medium, 15px);
+  line-height: var(--medium-line, inherit);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -1296,7 +1368,8 @@ svg {
   height: 48px;
   padding: 0 14px 0 8px;
   color: var(--text-dim);
-  font-size: 16px;
+  font-size: var(--medium, 16px);
+  line-height: var(--medium-line, inherit);
 }
 
 #newCityBack svg {
@@ -1308,7 +1381,8 @@ svg {
   position: absolute;
   left: 90px;
   right: 90px;
-  font-size: 18px;
+  font-size: var(--medium, 18px);
+  line-height: var(--medium-line, inherit);
   text-align: center;
   pointer-events: none;
 }
@@ -1352,7 +1426,8 @@ svg {
   background: var(--well);
   color: inherit;
   font: inherit;
-  font-size: 17px;
+  font-size: var(--medium, 17px);
+  line-height: var(--medium-line, inherit);
   -webkit-user-select: text;
   user-select: text;
   -webkit-appearance: none;
@@ -1417,7 +1492,8 @@ svg {
 
 #confirmationBox h2 {
   margin-bottom: 8px;
-  font-size: 19px;
+  font-size: var(--large, 19px);
+  line-height: var(--large-line, inherit);
 }
 
 #confirmationBox p {
@@ -1436,6 +1512,148 @@ svg {
   text-align: center;
 }
 
+
+/* What it takes for the font made of dots to stay sharp: each text has to begin on a whole pixel of the screen. In the
+   middle of something, it does if the width of that is an even number of pixels, as is that of each text. The same goes
+   for heights. Browsers that can't round lengths do without, and blur some of the texts a little */
+
+html[data-font="pixel"] {
+  --even: 2px;
+}
+
+@media (min-resolution: 2dppx), (-webkit-min-device-pixel-ratio: 2) {
+  html[data-font="pixel"] { --even: 1px; }
+}
+
+@media (min-resolution: 3dppx), (-webkit-min-device-pixel-ratio: 3) {
+  html[data-font="pixel"] { --even: calc(2px / 3); }
+}
+
+[data-font="pixel"] #funds {
+  min-width: 100px;
+}
+
+@media (max-width: 340px) {
+  [data-font="pixel"] #funds {
+    min-width: 76px;
+    font-size: var(--medium);
+  }
+}
+
+/* The characters fill the height of the font, and would touch the edges */
+[data-font="pixel"] #paused {
+  padding: 2px 5px;
+}
+
+/* Two lines have to fit */
+[data-font="pixel"] #notice {
+  line-height: 20px;
+}
+
+[data-font="pixel"] .demandItem {
+  padding-bottom: 1px;
+  text-align: left;
+}
+
+/* The lines inside, not beside, the box, as they are one pixel high */
+[data-font="pixel"] #toolRow {
+  border-bottom: 0;
+  box-shadow: inset 0 -1px rgba(255, 255, 255, 0.2);
+}
+
+[data-font="pixel"] #toolRow button {
+  gap: 6px;
+  height: 100%;
+}
+
+[data-font="pixel"] .row {
+  border-top: 0;
+  box-shadow: inset 0 1px var(--line);
+}
+
+[data-font="pixel"] #sheet[data-page="disasters"] .row:first-child,
+[data-font="pixel"] #sheet[data-page="settings"] .row:first-child,
+[data-font="pixel"] .history li:first-child .row {
+  box-shadow: none;
+}
+
+[data-font="pixel"] .demandRow {
+  height: 26px;
+}
+
+@supports (width: round(down, 100%, 1px)) {
+  /* What is left over on the right if the screen is an odd number of pixels wide */
+  html[data-font="pixel"] {
+    --rest: (100% - round(down, 100%, var(--even)));
+  }
+
+  [data-font="pixel"] #sheet {
+    max-height: round(down, 85%, 2px);
+    padding-right: calc(var(--safe-right) + var(--rest));
+  }
+
+  [data-font="pixel"] #startContent, [data-font="pixel"] #confirmationBox, [data-font="pixel"] #newCityContent,
+  [data-font="pixel"] #newCityFooter {
+    padding-right: calc(16px + var(--safe-right) + var(--rest));
+  }
+
+  [data-font="pixel"] #newCityTitle {
+    right: calc(90px + var(--rest));
+  }
+
+  [data-font="pixel"] #actionBar {
+    right: calc(8px + var(--safe-right) + var(--rest));
+  }
+
+  [data-font="pixel"] #toolbar button {
+    flex: 0 0 round(down, 100% / 6, var(--even));
+  }
+
+  /* As wide as their texts need on the narrowest screen, in proportion */
+  [data-font="pixel"] #toolRow {
+    display: grid;
+    grid-template-columns: repeat(3, round(down, (100% - 4px) / 3, var(--even)));
+  }
+
+  [data-font="pixel"] #toolRow[data-category="transport"] {
+    grid-template-columns: repeat(4, round(down, (100% - 6px) / 4, var(--even)));
+  }
+
+  [data-font="pixel"] #toolRow[data-category="facilities"] {
+    grid-template-columns: round(down, (100% - 6px) * 0.192, var(--even)) repeat(2, round(down, (100% - 6px) * 0.232, var(--even)))
+                           round(down, (100% - 6px) * 0.344, var(--even));
+  }
+
+  [data-font="pixel"] .choice button {
+    flex: 0 0 round(down, (100% - (var(--count) - 1) * 2px) / var(--count), var(--even));
+  }
+
+  [data-font="pixel"] .shortcuts button, [data-font="pixel"] #sheetFooter button:not(:only-child) {
+    flex: 0 0 round(down, (100% - 8px) / 2, var(--even));
+  }
+
+  [data-font="pixel"] .problems li {
+    flex: 0 0 round(down, (100% - 18px) / 4, var(--even));
+  }
+
+  [data-font="pixel"] .summary.even {
+    display: grid;
+    grid-template-columns: repeat(4, round(down, (100% - 12px) / 4, var(--even)));
+    column-gap: 4px;
+    justify-content: start;
+  }
+
+  /* The map has 120 by 100 tiles. Not when held sideways, see below */
+  @media (min-height: 501px), (max-width: 499px) {
+    [data-font="pixel"] #savedMap {
+      width: round(down, min(100%, (100cqh - 360px - var(--safe-top) - var(--safe-bottom)) * 1.2), 12px);
+    }
+
+    [data-font="pixel"] #newCityMap {
+      width: round(down, min(100%, (100cqh - 372px - var(--safe-top) - var(--safe-bottom)) * 1.2), 12px);
+    }
+  }
+}
 
 /* Held sideways there is little height to spare: put the names of the tools beside the pictures */
 
@@ -1480,7 +1698,8 @@ svg {
   }
 
   #actionBar #buildButton {
-    font-size: 16px;
+    font-size: var(--medium, 16px);
+    line-height: var(--medium-line, inherit);
   }
 
   /* The bulldozer has no row, but the buttons take the same space */
@@ -1498,7 +1717,7 @@ svg {
 
   #startContent h1 {
     margin-bottom: 16px;
-    font-size: 32px;
+    font-size: var(--title, 32px);
   }
 
   /* The picture goes beside the buttons */
@@ -1524,7 +1743,8 @@ svg {
   }
 
   .budgetDetail {
-    font-size: 13px;
+    font-size: var(--small, 13px);
+    line-height: var(--small-line, inherit);
   }
 
   #sheet {
