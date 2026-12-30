@@ -310,5 +310,5 @@ export const strings = {
   carryOn: '続ける',
 
   useBuildButton: '高い建物は「建てる」ボタンで建てます',
-  saveFailed: '都市を保存できませんでした',
+  saveFailed: '保存できません。閉じると続きが消えます',
 };

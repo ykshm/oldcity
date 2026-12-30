@@ -531,11 +531,16 @@ export class City {
 
 
 export function loadSavedCity(): SavedCity | null {
-  if (!canStore) {
-    return null;
+  let data: any;
+  try {
+    data = Storage.getSavedGame();
+  } catch (error) {
+    // There may be nothing wrong with the city, if there is one at all
+    if (!canStore) {
+      return null;
+    }
+    throw error;
   }
-
-  const data = Storage.getSavedGame();
   if (data === null) {
     return null;
   }

@@ -76,13 +76,13 @@ export class Hud {
   }
 
   // Answers something the player did
-  showNotice(text: string) {
+  showNotice(text: string, duration: number = NOTICE_TIME) {
     window.clearTimeout(this.noticeTimer);
     this.answer = text;
     this.noticeTimer = window.setTimeout(() => {
       this.answer = null;
       this.updateNotice();
-    }, NOTICE_TIME);
+    }, duration);
     this.updateNotice();
   }
 

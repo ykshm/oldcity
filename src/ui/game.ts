@@ -29,6 +29,8 @@ import { ToolPanel } from './toolPanel';
 
 const SAVE_INTERVAL = 30 * 1000;
 const SAVE_RETRY = 1000; // If the map is moving just when it's time to save
+const SAVE_SOON = 400; // After a decision in a sheet. By then the sheet has moved away
+const SAVE_WARNING_TIME = 8000;
 const REFRESH_INTERVAL = 250; // ms between looks at whether the city affects what is marked on it
 // Presses come in pairs by accident, or because someone is used to it. The buttons and the map move about in response
 // to the first, so the second could hit anything
@@ -98,9 +100,11 @@ export class Game {
     this.gestures = new Gestures(this.canvas, this.camera, (x, y) => this.tap(x, y), this.makeDraggable());
     this.notices = new Notices((x, y) => city.map.testBounds(x, y));
     this.sheets = new GameSheets(city, this.notices, {
+      isSaved: () => !this.hasSaveFailed,
       onChanged: () => {
         this.hud.update();
-        this.save();
+        this.hasUnsavedChanges = true;
+        this.scheduleSave(SAVE_SOON);
       },
       onDisaster: (disaster, place) => {
         this.hasUnsavedChanges = this.needsRender = true;
@@ -593,7 +597,7 @@ export class Game {
       this.hasSaveFailed = false;
     } catch (error) {
       if (!this.hasSaveFailed) {
-        this.hud.showNotice(strings.saveFailed);
+        this.hud.showNotice(strings.saveFailed, SAVE_WARNING_TIME);
       }
       this.hasSaveFailed = true;
     }

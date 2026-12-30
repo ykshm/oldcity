@@ -16,6 +16,10 @@ import { MiscUtils } from './miscUtils.js';
 // A very thin wrapper around localStorage, in case we wish to move to some other storage mechanism
 // (such as indexedDB) in the future
 
+var PROBE_KEY = 'oldcityProbe';
+var TYPICAL_LENGTH = 250000; // Characters in a saved game
+
+
 var getSavedGame = function() {
   var savedGame = window.localStorage.getItem(this.KEY);
 
@@ -64,10 +68,15 @@ var transitionOldSave = function(savedGame) {
 };
 
 
-// Merely touching localStorage throws if the user has told the browser to block all cookies
+// Merely touching localStorage throws if the user has told the browser to block all cookies. In other cases it can be
+// read, but there is no room to write. So the only way to find out is to try it with something the size of a city,
+// or less if there is a city already, which will make room for the next
 var canStore = function() {
   try {
-    return window.localStorage !== undefined && window.localStorage !== null;
+    var hasGame = window.localStorage.getItem(Storage.KEY) !== null;
+    window.localStorage.setItem(PROBE_KEY, new Array(hasGame ? 2 : TYPICAL_LENGTH).join(' '));
+    window.localStorage.removeItem(PROBE_KEY);
+    return true;
   } catch (e) {
     return false;
   }

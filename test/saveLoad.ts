@@ -9,13 +9,21 @@ describe("saving and loading", () => {
 
     let store: {[key: string]: string};
     let modules: any;
+    let capacity: number;
 
     beforeEach(() => {
         store = {};
+        capacity = Infinity;
         (globalThis as any).window = {
             localStorage: {
                 getItem: (key: string) => key in store ? store[key] : null,
-                setItem: (key: string, value: string) => { store[key] = value; },
+                removeItem: (key: string) => { delete store[key]; },
+                setItem: (key: string, value: string) => {
+                    if (value.length > capacity) {
+                        throw new Error("Full");
+                    }
+                    store[key] = value;
+                },
             },
         };
 
@@ -36,6 +44,36 @@ describe("saving and loading", () => {
         const {GameMap, Simulation} = modules;
         return new Simulation(new GameMap(120, 100), Simulation.LEVEL_EASY, Simulation.SPEED_MED, savedGame);
     };
+
+    describe("finding out whether there is room", () => {
+        const canStore = () => {
+            jest.resetModules();
+            return require("../src/storage.js").Storage.canStore;
+        };
+
+        it("should leave nothing behind", () => {
+            expect(canStore()).toBe(true);
+            expect(store).toEqual({});
+        });
+
+        it("should say no without room for a city", () => {
+            capacity = 1000;
+            expect(canStore()).toBe(false);
+            expect(store).toEqual({});
+        });
+
+        it("should not take twice the room of a city", () => {
+            modules.Storage.saveGame({name: "Test"});
+            capacity = 1000;
+            expect(canStore()).toBe(true);
+            expect(modules.Storage.getSavedGame()).toMatchObject({name: "Test"});
+        });
+
+        it("should say no if the browser blocks it", () => {
+            Object.defineProperty((globalThis as any).window, "localStorage", {get: () => { throw new Error("Blocked"); }});
+            expect(canStore()).toBe(false);
+        });
+    });
 
     it("should store the game under this game's own key", () => {
         modules.Storage.saveGame({name: "Test"});

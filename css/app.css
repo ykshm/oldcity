@@ -732,6 +732,10 @@ svg {
   font-size: 14px;
 }
 
+.note + .shortcuts {
+  margin-top: 8px;
+}
+
 .shortcuts {
   display: flex;
   gap: 8px;

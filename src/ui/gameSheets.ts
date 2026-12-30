@@ -28,6 +28,8 @@ export interface GameSheetsListener {
   // The place is null if nothing came of it
   onDisaster(disaster: Disaster, place: Place | null): void;
   onNewCity(): void;
+  // Is the city being saved without trouble?
+  isSaved(): boolean;
 }
 
 const PAUSED = 0; // Not one of SPEEDS
@@ -80,8 +82,11 @@ export class GameSheets {
     about.rel = 'noopener';
     links.appendChild(about);
 
-    this.sheet.open({content: [shortcuts, createHeading(strings.menuItems.speed), speed.element, links], name: 'menu',
-                     title: strings.menu});
+    const content = [shortcuts, createHeading(strings.menuItems.speed), speed.element, links];
+    if (!listener.isSaved()) {
+      content.unshift(createNote(strings.saveFailed));
+    }
+    this.sheet.open({content, name: 'menu', title: strings.menu});
   }
 
   // Leaving it in any way other than deciding keeps the settings. Even so, a bill that is due gets paid: the original

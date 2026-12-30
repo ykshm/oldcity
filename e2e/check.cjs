@@ -415,6 +415,60 @@ async function measureFrames(browser, url, storageState) {
           `${times.length} frames, median ${at(0.5).toFixed(1)}ms, 95% under ${at(0.95).toFixed(1)}ms, longest ${at(1).toFixed(1)}ms; median interval ${intervals[intervals.length >> 1].toFixed(1)}ms`);
   }
 
+  // When the whole map is in view, a reduced copy of it is shown. It must look the same as reducing the map itself
+  const difference = await page.evaluate(() => {
+    const {city, camera: c, view} = window.oldCity;
+    const pixels = () => {
+      const copy = document.createElement('canvas');
+      copy.width = view.canvas.width;
+      copy.height = view.canvas.height;
+      copy.getContext('2d').drawImage(view.canvas, 0, 0);
+      return copy.getContext('2d').getImageData(0, 0, copy.width, copy.height).data;
+    };
+    city.setPaused(true);
+    c.tileSize = c.minTileSize;
+    c.centreOn(60, 50);
+    view.render([]);
+    view.lastScaleChange = -Infinity;
+    view.render([]);
+    const isCopy = view.reduced !== null;
+    // Something changes
+    city.map.setTile(60, 50, 840, 0);
+    city.map.setTile(3, 97, 840, 0);
+    view.render([]);
+    const copied = pixels();
+    view.lastScaleChange = Infinity;
+    view.render([]);
+    const direct = pixels();
+    let largest = 0;
+    for (let i = 0; i < direct.length; i++)
+      largest = Math.max(largest, Math.abs(direct[i] - copied[i]));
+    c.tileSize = 32;
+    view.render([]);
+    return {isCopy, isDropped: view.reduced === null, largest};
+  });
+  check('drawing: the reduced copy of the map looks the same', difference.isCopy && difference.isDropped &&
+        difference.largest === 0, JSON.stringify(difference));
+
+  // Saving takes a few milliseconds, so it waits until the map stands still
+  await page.evaluate(() => {
+    const g = window.oldCity;
+    const original = g.city.save.bind(g.city);
+    window.saves = [];
+    g.city.save = (screen) => { window.saves.push(g.gestures.isActive()); original(screen); };
+  });
+  await touch.send('touchStart', [[300, 300]]);
+  await page.evaluate(() => { const g = window.oldCity; g.hasUnsavedChanges = true; g.scheduleSave(0); });
+  for (let i = 0; i < 4; i++) {
+    await touch.move([[300, 300]], [[100, 400]], 25);
+    await touch.move([[100, 400]], [[300, 300]], 25);
+  }
+  const early = await page.evaluate(() => window.saves.length);
+  await touch.send('touchEnd', []);
+  await page.waitForFunction(() => window.saves.length > 0, null, {timeout: 10000});
+  const saves = await page.evaluate(() => window.saves);
+  check('saving: waits until the map stands still', early === 0 && saves.every((isMoving) => !isMoving));
+
   // Everything else that competes with the frames
   const others = await page.evaluate(() => {
     const {city, camera: c} = window.oldCity;
@@ -428,6 +482,86 @@ async function measureFrames(browser, url, storageState) {
   });
   console.log(`     longest step of the simulation ${others.step.toFixed(1)}ms, saving ${others.save.toFixed(1)}ms (slowed down 4 times)`);
   await finish(s, 'speed');
+}
+
+
+// A browser that has no room, or is told not to keep anything
+async function checkFailedSaves(browser, url, storageState) {
+  const full = () => {
+    window.isFull = true;
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (window.isFull)
+        throw new DOMException('Full', 'QuotaExceededError');
+      original.call(this, key, value);
+    };
+  };
+  const blocked = () => Object.defineProperty(window, 'localStorage', {get: () => { throw new DOMException('Blocked', 'SecurityError'); }});
+
+  for (const [name, prepare, state] of [['full', full, undefined], ['blocked', blocked, undefined], ['full, with a city', full, storageState]]) {
+    const context = await browser.newContext({viewport: {width: 390, height: 664}, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+                                              storageState: state});
+    await context.addInitScript(prepare);
+    const page = await context.newPage();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(String(e)));
+    page.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning')
+        problems.push(m.text());
+    });
+    await page.goto(url + '?debug=1');
+    await page.locator('#newCityButton').waitFor();
+    check(`storage ${name}: the start screen says so`, (await text(page, 'startMessage')).includes('保存できません'));
+    if (state === undefined) {
+      await picture(page, `storage-${name}-start`);
+      await newCity(page);
+    } else {
+      await page.locator('#continueButton').tap();
+      await page.waitForFunction(() => window.oldCity !== undefined);
+      await page.evaluate(() => {
+        const g = window.oldCity;
+        g.city.setPaused(false);
+        g.hasUnsavedChanges = true;
+        g.scheduleSave(0);
+      });
+      await pause(300);
+    }
+    check(`storage ${name}: the game says so`, (await text(page, 'noticeText')).includes('保存できません') &&
+          await page.locator('#notice').isVisible());
+    await picture(page, `storage-${name}-game`);
+    const before = await page.evaluate(() => {
+      const g = window.oldCity;
+      window.notices = [];
+      const original = g.hud.showNotice.bind(g.hud);
+      g.hud.showNotice = (...texts) => { window.notices.push(texts[0]); original(...texts); };
+      return g.city.simulation._cityTime * 16 + g.city.simulation._phaseCycle;
+    });
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate(() => { const g = window.oldCity; g.hasUnsavedChanges = true; g.scheduleSave(0); });
+      await pause(300);
+    }
+    const after = await page.evaluate(() => {
+      const {simulation} = window.oldCity.city;
+      return simulation._cityTime * 16 + simulation._phaseCycle;
+    });
+    check(`storage ${name}: says so once, and the game goes on`, await page.evaluate(() => window.notices.length) === 0 && after > before);
+    await page.locator('#menuButton').tap();
+    await pause(500);
+    check(`storage ${name}: the menu says so too`, (await text(page, 'sheetBody')).includes('保存できません'));
+    if (name === 'full') {
+      await picture(page, 'storage-full-menu');
+      await page.evaluate(() => { window.isFull = false; });
+      await page.locator('#sheetClose').tap();
+      await page.evaluate(() => { const g = window.oldCity; g.hasUnsavedChanges = true; g.scheduleSave(0); });
+      await pause(500);
+      await page.locator('#menuButton').tap();
+      await pause(500);
+      check('storage: saves again once there is room', await page.evaluate(() => localStorage.getItem('oldcityGame') !== null) &&
+            !(await text(page, 'sheetBody')).includes('保存できません'));
+    }
+    check(`storage ${name}: no errors`, problems.length === 0, problems.join('; '));
+    await context.close();
+  }
 }
 
 
@@ -510,6 +644,7 @@ run(async (browser, url) => {
     fs.writeFileSync(path.join(PICTURES, 'storage.json'), JSON.stringify(storageState));
   await checkScreens(browser, url, storageState);
   await checkRotation(browser, url, storageState);
+  await checkFailedSaves(browser, url, storageState);
   await measureFrames(browser, url, storageState);
   await checkOtherPages(browser, url);
 }).catch((e) => {
