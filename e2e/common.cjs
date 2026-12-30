@@ -138,9 +138,9 @@ async function open(browser, url, device, {storageState, query = '?debug=1', cpu
   });
   await context.addInitScript((font) => {
     try {
-      const {hasGrid} = JSON.parse(localStorage.getItem('oldcityPreferences')) || {};
+      const stored = JSON.parse(localStorage.getItem('oldcityPreferences')) || {};
       if (font !== 'pixel')
-        localStorage.setItem('oldcityPreferences', JSON.stringify({hasGrid, font}));
+        localStorage.setItem('oldcityPreferences', JSON.stringify({...stored, font}));
     } catch (e) {} // Some checks take the storage away
   }, FONT);
   const page = await context.newPage();

@@ -7,8 +7,9 @@
 
 import { AnimationManager } from '../animationManager';
 import { ANIMBIT, BIT_MASK, POWERBIT, ZONEBIT } from '../tileFlags';
-import { LASTTINYEXP, LIGHTNINGBOLT, TILE_COUNT } from '../tileValues';
+import { LASTTINYEXP, LIGHTNINGBOLT, TILE_COUNT, TINYEXP } from '../tileValues';
 import { TileUtils } from '../tileUtils';
+import { preferences } from './preferences';
 
 /*
  * Decides which picture each map tile currently shows: the frames of animated tiles, and the blinking bolt on zones
@@ -19,9 +20,13 @@ import { TileUtils } from '../tileUtils';
  * the animations, that looking up a tile doesn't create garbage, and that the frames change less often.
  */
 
-// ms. Time is only looked at when the screen is refreshed, so this lasts six times 1/60s, or 100ms. A period of exactly
-// 100ms would last six times or seven, depending on rounding
-export const ANIMATION_PERIOD = 95;
+// ms between two frames. Time is only looked at when the screen is refreshed, and the first time after this has passed
+// counts. Being a little short, it always takes the same number of refreshes: 12 at 60Hz for five frames a second, where
+// exactly 200ms would take 12 or 13, depending on rounding
+export const getPeriod = (framesPerSecond: number) => 1000 / framesPerSecond - 5;
+
+// An explosion plays once and then leaves rubble, which shouldn't take long. So it has a speed of its own
+export const EXPLOSION_PERIOD = getPeriod(10);
 const BLINK_PERIOD = 500;
 
 const NEVER_SHOWN = -1;
@@ -40,8 +45,10 @@ export class TileAnimator {
   private lastFrames: Int16Array;
 
   private lastStep = -Infinity;
+  private lastExplosionStep = -Infinity;
   private lastBlink = -Infinity;
   private isStepping = false;
+  private isExplosionStepping = false;
   private isBlinking = false;
 
   constructor(private map: TileMap) {
@@ -59,9 +66,16 @@ export class TileAnimator {
       changed = true;
     }
 
-    this.isStepping = !isPaused && now - this.lastStep > ANIMATION_PERIOD;
+    this.isStepping = !isPaused && now - this.lastStep > getPeriod(preferences.tileRate);
     if (this.isStepping) {
       this.lastStep = now;
+      changed = true;
+    }
+
+    // This also paints what the simulation has changed on the map meanwhile
+    this.isExplosionStepping = !isPaused && now - this.lastExplosionStep > EXPLOSION_PERIOD;
+    if (this.isExplosionStepping) {
+      this.lastExplosionStep = now;
       changed = true;
     }
 
@@ -87,7 +101,8 @@ export class TileAnimator {
     const last = this.lastFrames[index];
     const isContinuing = last !== NEVER_SHOWN && this.isInSequence(value, last);
 
-    if (!this.isStepping) {
+    const isExplosion = value >= TINYEXP && value <= LASTTINYEXP;
+    if (!(isExplosion ? this.isExplosionStepping : this.isStepping)) {
       return isContinuing ? last : value;
     }
 

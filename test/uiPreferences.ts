@@ -68,6 +68,17 @@ describe("preferences", () => {
         expect(preferences.hasGrid).toBe(false);
     });
 
+    it("should only take speeds of the tiles that can be chosen", () => {
+        const preferences = new Preferences();
+        expect(preferences.tileRate).toBe(5);
+        preferences.tileRate = 8;
+        expect(new Preferences().tileRate).toBe(8);
+        ["7", '"8"', "null", "1000"].forEach((text) => {
+            stored[KEY] = `{"tileRate":${text}}`;
+            expect(new Preferences().tileRate).toBe(5);
+        });
+    });
+
     it("should use sizes on the canvas at which the dots are sharp", () => {
         // The same as in the stylesheet: 12px, and 18px or 16px
         expect([14, 18].map((size) => getDottedSize(size * 2) / 2)).toEqual([12, 18]);

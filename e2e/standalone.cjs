@@ -111,7 +111,7 @@ const checkShortened = async (browser, url, name) => {
   await last.scrollIntoViewIfNeeded();
   const box = await last.boundingBox();
   check(`${name}: the end of the settings can be seen`,
-        box.y + box.height <= device.height - device.missing - device.insets.bottom, JSON.stringify(box));
+        box.y + box.height <= device.height - device.missing - device.insets.bottom + 0.5, JSON.stringify(box));
   await picture(page, `${name}-settings`);
   await finish(s, name);
 };

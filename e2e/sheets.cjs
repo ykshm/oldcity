@@ -7,7 +7,7 @@
 
 // The menu, the budget and the other sheets, and making a new city. See README.md
 
-const {DEVICES, buildTown, camera, check, checkLayout, finish, near, newCity, open, pause, picture, run, settled, text} =
+const {DEVICES, FONT, buildTown, camera, check, checkLayout, finish, near, newCity, open, pause, picture, run, settled, text} =
   require('./common.cjs');
 
 const GUARD = 450; // ms for which a sheet that just opened, and the map after it closed, ignore presses
@@ -245,6 +245,8 @@ async function checkSheets(browser, url) {
   const header = await page.locator('#sheetHeader').boundingBox();
   await touch.gesture([[195, header.y + 15]], [[195, header.y + 40]], {steps: 5, rest: 150});
   check('sheet: pulling a little leaves it open', await openPage(page) === 'menu');
+  // Until it is back in its place, the next touch might miss it
+  await pause(GUARD);
   await touch.gesture([[195, header.y + 15]], [[195, header.y + 160]]);
   await pause(GUARD);
   check('sheet: pulling it down closes it', await openPage(page) === null && !await page.locator('#sheetLayer').isVisible());
@@ -535,6 +537,110 @@ async function checkNewCity(browser, url) {
 }
 
 
+// How fast the animated tiles are, measured on what is painted. Temporary, as is the setting: see tileRateSetting.ts
+async function checkTileRate(browser, url) {
+  const s = await open(browser, url, DEVICES.iphoneSE);
+  const {page} = s;
+  await newCity(page);
+  await page.evaluate(() => {
+    const {camera, city, gestures} = window.oldCity;
+    gestures.reset();
+    for (let x = 50; x < 70; x++)
+      for (let y = 40; y < 60; y++)
+        city.map.setTile(x, y, 0, 0);
+    // Smoke, of which all eight pictures differ
+    city.map.setTile(60, 44, 844, 0x0800);
+    camera.tileSize = 32;
+    camera.centreOn(60, 50);
+  });
+
+  // The times at which another picture is seen in the place of a tile, until the time is over or it shows rubble
+  const watch = (x, y, time) => page.evaluate(([left, top, duration]) => new Promise((resolve) => {
+    const {camera, canvas, city} = window.oldCity;
+    const place = camera.mapToScreen({left, top, right: left + 1, bottom: top + 1});
+    const size = 32 * devicePixelRatio;
+    const copy = document.createElement('canvas');
+    copy.width = copy.height = size;
+    const context = copy.getContext('2d', {willReadFrequently: true});
+    const start = performance.now();
+    const times = [];
+    let last = null;
+    const look = (now) => {
+      context.drawImage(canvas, place.left * devicePixelRatio, place.top * devicePixelRatio, size, size, 0, 0, size, size);
+      const picture = context.getImageData(0, 0, size, size).data.join();
+      if (last !== null && picture !== last)
+        times.push(now);
+      last = picture;
+      const value = city.map.getTileValue(left, top);
+      if (now - start > duration || value >= 44 && value <= 47)
+        resolve({duration: now - start, times, value});
+      else
+        requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }), [x, y, time]);
+  const setting = page.locator('[data-setting="tileRate"]');
+  const rate = () => setting.locator('span').innerText();
+  const press = (label) => setting.locator(`button[aria-label="${label}"]`).tap();
+  const measure = async (expected) => {
+    // The sheet covers the lower half, and the city waits for it. The tiles don't
+    const {times} = await watch(60, 44, 6000);
+    const gaps = times.slice(1).map((t, i) => t - times[i]);
+    const measured = 1000 * gaps.length / (times[times.length - 1] - times[0]);
+    check(`speed of the tiles: ${expected} pictures a second`, near(measured, expected, expected * 0.03) &&
+          Math.max(...gaps) - Math.min(...gaps) < 40, `${measured.toFixed(2)}, ${Math.min(...gaps).toFixed(0)} to ${Math.max(...gaps).toFixed(0)}ms apart`);
+  };
+
+  await openFromMenu(page, 'settings');
+  check('speed of the tiles: 5 a second at first', await rate() === '1秒に5枚', await rate());
+  await measure(5);
+  const seen = [await rate()];
+  while (await setting.locator('button[aria-label="遅くする"]').isEnabled()) {
+    await press('遅くする');
+    seen.push(await rate());
+  }
+  await measure(2);
+
+  // An explosion takes as long as ever
+  await page.evaluate(() => window.oldCity.city.map.setTile(62, 44, 860, 0x0800));
+  const explosion = await watch(62, 44, 5000);
+  check('speed of the tiles: an explosion soon leaves rubble', explosion.value >= 44 && explosion.value <= 47 &&
+        explosion.duration < 1000, `${explosion.duration.toFixed(0)}ms`);
+
+  while (await setting.locator('button[aria-label="速くする"]').isEnabled()) {
+    await press('速くする');
+    seen.push(await rate());
+  }
+  check('speed of the tiles: goes through all values', seen.join() ===
+        [5, 4, 3, 2, 3, 4, 5, 6, 8, 10].map((n) => `1秒に${n}枚`).join(), seen.join());
+  await measure(10);
+  await press('遅くする');
+  await press('遅くする');
+
+  await page.goto('about:blank');
+  await page.goto(url + '?debug=1');
+  await page.locator('#continueButton').tap();
+  await openFromMenu(page, 'settings');
+  check('speed of the tiles: is kept', await rate() === '1秒に6枚', await rate());
+  await finish(s, 'speed of the tiles');
+
+  for (const name of ['iphoneSE', 'iphone14', 'proMax', 'landscapeSE']) {
+    const other = await open(browser, url, DEVICES[name]);
+    await newCity(other.page);
+    await openFromMenu(other.page, 'settings');
+    await other.page.locator('[data-setting="tileRate"]').scrollIntoViewIfNeeded();
+    await pause(200);
+    const faults = await checkLayout(other.page);
+    const sizes = await other.page.locator('[data-setting="tileRate"] button').evaluateAll((all) =>
+      all.map((b) => [b.offsetWidth, b.offsetHeight]));
+    check(`speed of the tiles: fits on ${name}`, faults.length === 0 && sizes.length === 2 && sizes.flat().every((n) => n >= 44),
+          `${sizes.join(' and ')}; ${faults.join('; ')}`);
+    await picture(other.page, `tile-rate-${FONT}-${name}`);
+    await finish(other, `speed of the tiles on ${name}`);
+  }
+}
+
+
 async function checkScreens(browser, url) {
   for (const name of Object.keys(DEVICES)) {
     const s = await open(browser, url, DEVICES[name]);
@@ -605,5 +711,6 @@ run(async (browser, url) => {
   await checkSheets(browser, url);
   await checkCelebration(browser, url);
   await checkNewCity(browser, url);
+  await checkTileRate(browser, url);
   await checkScreens(browser, url);
 });

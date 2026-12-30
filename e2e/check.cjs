@@ -270,7 +270,7 @@ async function checkTimeAndSaving(browser, url) {
       `(${seen.shortest.toFixed(0)} to ${seen.longest.toFixed(0)}ms apart), ${perSecond(seen.refreshes)} refreshes a second`;
     check(`time: ${steps} steps a second when ${name}`, seen.steps >= steps * seconds * 0.85 - 1 && seen.steps <= steps * seconds + 1, detail);
     check(`vehicles: move ${moves} times a second when ${name}`, near(seen.moves, moves * seconds, 3), detail);
-    check(`tiles: change 10 times a second when ${name}`, near(seen.frames, 10 * seconds, 2), detail);
+    check(`tiles: change 5 times a second when ${name}`, near(seen.frames, 5 * seconds, 1), detail);
   }
 
   // Between two steps they are shown on the way, except where they jump
@@ -547,7 +547,18 @@ async function measureFrames(browser, url, storageState) {
     g.city.save = (screen) => { window.saves.push(g.gestures.isActive()); original(screen); };
   });
   await touch.send('touchStart', [[300, 300]]);
-  await page.evaluate(() => { const g = window.oldCity; g.hasUnsavedChanges = true; g.scheduleSave(0); });
+  // The answer may come before the page has dealt with the touch
+  const isNoticed = await page.waitForFunction(() => window.oldCity.gestures.isActive(), null, {timeout: 3000})
+    .then(() => true, () => false);
+  await page.evaluate(() => {
+    const g = window.oldCity;
+    // One that was due anyway, just before the touch, doesn't count
+    window.saves = [];
+    window.cancelled = 0;
+    addEventListener('pointercancel', () => window.cancelled++, true);
+    g.hasUnsavedChanges = true;
+    g.scheduleSave(0);
+  });
   for (let i = 0; i < 4; i++) {
     await touch.move([[300, 300]], [[100, 400]], 25);
     await touch.move([[100, 400]], [[300, 300]], 25);
@@ -556,7 +567,8 @@ async function measureFrames(browser, url, storageState) {
   await touch.send('touchEnd', []);
   await page.waitForFunction(() => window.saves.length > 0, null, {timeout: 10000});
   const saves = await page.evaluate(() => window.saves);
-  check('saving: waits until the map stands still', early === 0 && saves.every((isMoving) => !isMoving));
+  check('saving: waits until the map stands still', isNoticed && early === 0 && saves.every((isMoving) => !isMoving),
+        `touch noticed: ${isNoticed}, ${early} early, then ${saves.join()}, ${await page.evaluate(() => window.cancelled)} touches cancelled`);
 
   // Everything else that competes with the frames
   const others = await page.evaluate(() => {
@@ -700,7 +712,8 @@ async function checkOtherPages(browser, url) {
   await page.locator('#aboutLink').tap();
   const again = await openedAgain;
   await again.waitForLoadState();
-  await again.locator('.back').tap();
+  // The page may close before the answer to the tap has come
+  await again.locator('.back').tap().catch(() => undefined);
   await pause(1000);
   check('about: leads straight back', again.isClosed() || again.url().endsWith('/index.html'),
         again.isClosed() ? 'closed' : again.url());

@@ -13,9 +13,14 @@ const KEY = 'oldcityPreferences';
 
 export type FontName = 'pixel' | 'smooth';
 
+// For trying out how fast the animated tiles should be, in frames a second. Temporary, see tileRateSetting.ts
+export const TILE_RATES = [2, 3, 4, 5, 6, 8, 10];
+const DEFAULT_TILE_RATE = 5;
+
 interface Values {
   hasGrid?: unknown;
   font?: unknown;
+  tileRate?: unknown;
 }
 
 function load(): Values {
@@ -46,6 +51,15 @@ export class Preferences {
 
   set font(value: FontName) {
     this.change({font: value});
+  }
+
+  get tileRate(): number {
+    const {tileRate} = this.values;
+    return typeof tileRate === 'number' && TILE_RATES.indexOf(tileRate) !== -1 ? tileRate : DEFAULT_TILE_RATE;
+  }
+
+  set tileRate(value: number) {
+    this.change({tileRate: value});
   }
 
   private change(changed: Values) {
