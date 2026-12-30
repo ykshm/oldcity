@@ -556,6 +556,96 @@ async function checkLiving(browser, url) {
 }
 
 
+async function checkGrid(browser, url) {
+  const s = await open(browser, url, DEVICES.iphone14, {cpu: 4});
+  const {page} = s;
+  await newCity(page);
+  await prepareMap(page);
+
+  // How far the pixels on either side of the edges of a tile are from those in the original, without the grid
+  const strengthAt = (x, y) => page.evaluate(([tileX, tileY]) => {
+    const {camera: c, view} = window.oldCity;
+    const canvas = document.getElementById('map');
+    const ratio = canvas.width / c.viewport.width;
+    const left = Math.round(tileX * c.tileSize * ratio) - Math.round(c.x * ratio);
+    const top = Math.round((tileY + 0.5) * c.tileSize * ratio) - Math.round(c.y * ratio);
+    // Reading from the map itself would change how the browser keeps it
+    const sample = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+    const read = () => {
+      sample.drawImage(canvas, left - 2, top, 5, 1, 0, 0, 5, 1);
+      return sample.getImageData(0, 0, 5, 1).data;
+    };
+    view.render([]);
+    const shown = read();
+    const paint = view.paintForeground;
+    view.paintForeground = () => undefined;
+    view.render([]);
+    const plain = read();
+    view.paintForeground = paint;
+    return [0, 1, 2, 3, 4].map((i) => Math.max(...[0, 1, 2].map((n) => Math.abs(shown[4 * i + n] - plain[4 * i + n]))));
+  }, [x, y]);
+  const isShown = (strength) => strength[1] > 25 || strength[2] > 25;
+
+  await lookAt(page, 53, 70);
+  check('grid: not while looking', !isShown(await strengthAt(55, 66)));
+  for (const tool of ['road', 'residential', 'bulldozer']) {
+    await chooseTool(page, tool);
+    check(`grid: shown with the tool ${tool}`, isShown(await strengthAt(55, 66)));
+  }
+  await lookAt(page, 53, 70);
+  for (const [name, x, y] of [['bare land', 55, 66], ['a road', 55, 70], ['trees', 47, 66]]) {
+    const strength = await strengthAt(x, y);
+    check(`grid: visible on ${name}, and sharp`, isShown(strength) && strength[4] === 0, strength.join());
+  }
+  await lookAt(page, 59, 66);
+  check('grid: visible on water', isShown(await strengthAt(62, 66)));
+  await lookAt(page, 53, 70, 12);
+  check('grid: shown from 12px on', isShown(await strengthAt(55, 66)));
+
+  // While the map moves, with the most lines there can be
+  const time = (isOn) => page.evaluate((on) => new Promise((resolve) => {
+    const game = window.oldCity;
+    const paint = game.view.paintForeground;
+    if (!on)
+      game.view.paintForeground = () => undefined;
+    const work = [], intervals = [];
+    game.onFrame = (duration, interval) => {
+      game.camera.x += 1;
+      game.needsRender = true;
+      work.push(duration);
+      intervals.push(interval);
+      if (work.length === 120) {
+        game.onFrame = null;
+        game.view.paintForeground = paint;
+        resolve([work, intervals].map((list) => list.slice(20).sort((a, b) => a - b)[50]));
+      }
+    };
+  }), isOn);
+  const [plainWork, plainInterval] = await time(false);
+  const [work, interval] = await time(true);
+  check('grid: keeps the map moving smoothly, on a processor slowed down 4 times', interval < plainInterval + 2,
+        `${plainWork.toFixed(1)}ms of work every ${plainInterval.toFixed(1)}ms without, ` +
+        `${work.toFixed(1)}ms every ${interval.toFixed(1)}ms with`);
+
+  await lookAt(page, 53, 70, 11);
+  check('grid: not on smaller tiles', !isShown(await strengthAt(55, 66)));
+
+  await lookAt(page, 53, 70);
+  await page.locator('#menuButton').tap();
+  await pause(450);
+  await page.locator('#sheetBody button', {hasText: '設定'}).tap();
+  await pause(450);
+  await page.locator('[data-setting="grid"]').tap();
+  check('grid: can be turned off', !isShown(await strengthAt(55, 66)));
+  await page.reload();
+  await page.locator('#continueButton').tap();
+  await chooseTool(page, 'road');
+  await lookAt(page, 53, 70);
+  check('grid: stays off', !isShown(await strengthAt(55, 66)));
+  await finish(s, 'grid');
+}
+
+
 async function measurePlans(browser, url) {
   const s = await open(browser, url, DEVICES.iphone14, {cpu: 4});
   const {page} = s;
@@ -693,6 +783,7 @@ run(async (browser, url) => {
   await checkInspection(browser, url);
   await checkAnnouncements(browser, url);
   await checkLiving(browser, url);
+  await checkGrid(browser, url);
   await measurePlans(browser, url);
   await checkScreens(browser, url);
 }).catch((e) => {

@@ -291,6 +291,7 @@ export const strings = {
     autoBulldoze: {title: '自動で整地する', note: '木やがれきの上に、そのまま建てられます(1マス $1)'},
     autoBudget: {title: '自動予算', note: '毎年1月に予算の画面を開かず、今の配分で支払います'},
     disasters: {title: '災害が起きる', note: 'オフでもメニューから起こせます'},
+    grid: {title: 'マス目を表示する', note: '道具を選んでいる間、地図に細い線を出します'},
   },
 
   // For finding out what is wrong with the display from a screenshot

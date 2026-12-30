@@ -12,6 +12,7 @@ import { Place, ToolName } from './construction';
 import { byId, setVisible } from './dom';
 import { GameSheets } from './gameSheets';
 import { Draggable, Gestures } from './gestures';
+import { paintGrid } from './grid';
 import { Hud } from './hud';
 import { MapLabels, NOTICE_HEIGHT } from './mapLabels';
 import { MapView } from './mapView';
@@ -19,6 +20,7 @@ import { Marks } from './marks';
 import { Notices } from './notices';
 import { guardMap } from './pageGuards';
 import { OutlineUse, Placement } from './placement';
+import { preferences } from './preferences';
 import { findRevealingPosition } from './reveal';
 import { strings } from './strings';
 import { ToolPanel } from './toolPanel';
@@ -95,7 +97,12 @@ export class Game {
     this.view = new MapView(this.canvas, city.map, this.camera, tileImage, spriteImage);
     this.placement = new Placement(city.construction);
     this.marks = new Marks(this.placement);
-    this.view.paintForeground = this.marks.paint;
+    this.view.paintForeground = (context, frame) => {
+      if (this.placement.tool !== null && preferences.hasGrid) {
+        paintGrid(context, frame, city.map.width, city.map.height);
+      }
+      this.marks.paint(context, frame);
+    };
     this.labels = new MapLabels(this.placement, this.camera);
     this.gestures = new Gestures(this.canvas, this.camera, (x, y) => this.tap(x, y), this.makeDraggable());
     this.notices = new Notices((x, y) => city.map.testBounds(x, y));
@@ -103,7 +110,7 @@ export class Game {
       isSaved: () => !this.hasSaveFailed,
       onChanged: () => {
         this.hud.update();
-        this.hasUnsavedChanges = true;
+        this.hasUnsavedChanges = this.needsRender = true;
         this.scheduleSave(SAVE_SOON);
       },
       onDisaster: (disaster, place) => {
