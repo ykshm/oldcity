@@ -51,7 +51,7 @@
 
 ## 今の状態
 
-`images/tiles.png` には、市長公邸と図書館は採用した絵(`art/gifts/accepted/mayor-house.png`、`library.png`、2026-12-31)が入っている。残りは仮の絵(`art/gifts/placeholder/`)のまま。2026-12-31 に、画像を512×544画素(1088枚)に伸ばし、`bank`、`casino`、`crab-statue` の仮の絵を 1024〜1050 に入れた。1051〜1087 は空き。本物の絵を入れるときは、下の手順で同じ番号に上書きする。
+`images/tiles.png` には、12種類とも採用した絵(`art/gifts/accepted/<ID>.png`、2026-12-31)が入っている。仮の絵(`art/gifts/placeholder/`)は、どれも使っていない。
 
 ## 採用の手順
 

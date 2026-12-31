@@ -1,0 +1,877 @@
+# Programmatic pixel-art generator for bank proposals a, b, and c (48x48, 14-colour palette).
+# usage: python3 -I art/gifts/incoming/bank/source/bank-draw.txt art/gifts/incoming/bank
+
+import math
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+def _make_a():
+    def make_canvas(size: int = 48):
+        grid = [['g'] * size for _ in range(size)]
+
+        def put(x: int, y: int, c: str) -> None:
+            if 0 <= x < size and 0 <= y < size:
+                grid[y][x] = c
+
+        def hline(x0: int, x1: int, y: int, c: str) -> None:
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x: int, y0: int, y1: int, c: str) -> None:
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0: int, y0: int, x1: int, y1: int, c: str) -> None:
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return grid, put, hline, vline, rect
+
+    def apply_shadow(grid: list[list[str]], x: int, y: int) -> None:
+        if 2 <= x <= 44 and 2 <= y <= 44:
+            cur = grid[y][x]
+            if cur == 'g':
+                grid[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                grid[y][x] = 'd'
+            elif cur == 't':
+                grid[y][x] = 's'
+
+    def draw_solid_vault_door_8x8(put, x0: int, y0: int) -> None:
+        """
+        8px-diameter solid brushed-steel circular bank vault door at [x0..x0+7] x [y0..y0+7],
+        with two heavy external steel hinge blocks on the right portal jamb (x0+8).
+        Features:
+        - 1px 'k' corner recess shadow outside the 4-6-8-8-8-8-6-4 circular 'm' steel ring
+        - Solid gleaming 'w'/'l'/'d' brushed-steel plug interior (zero fan blades, zero letter/face shapes)
+        - Central 'w' dial hub anchored to a single continuous horizontal 'm'/'k' crane-hinge bar
+        """
+        rows = [
+            ".kmmmmk.",
+            "kmwwllmk",
+            "mwlllldm",
+            "mwlwmmkm",
+            "mllkkkdm",
+            "mllllddm",
+            "kmllddmk",
+            ".kmmmmk.",
+        ]
+        for dy, row in enumerate(rows):
+            for dx, ch in enumerate(row):
+                if ch != '.':
+                    put(x0 + dx, y0 + dy, ch)
+
+        # Heavy vertical steel hinge lugs mounted on the right portal jamb (x0 + 8)
+        put(x0 + 8, y0 + 2, 'l')
+        put(x0 + 8, y0 + 3, 'k')
+        put(x0 + 8, y0 + 5, 'l')
+        put(x0 + 8, y0 + 6, 'k')
+
+    def draw_rotunda_crown(put, hline, vline, rect) -> None:
+        """
+        Architectural Beaux-Arts stepped square stone attic pedestal [x=23..33, y=7..15]
+        enclosing a centered 7x7 radial-faceted classical stone & antique-bronze dome
+        [x=25..31, y=8..14] crowned with a 1px 'y' golden finial at (28, 11).
+        Leaves wide 'd' flat roof margins and the 'm' perimeter stone border unobstructed.
+        """
+        # Unbroken 11x9 rectangular stone attic pedestal anchored flat on the 'd' roof
+        rect(23, 7, 33, 15, 'm')
+        hline(23, 32, 7, 'l')       # sunlit north stone curb
+        vline(23, 7, 15, 'w')       # sunlit west stone curb
+        hline(24, 32, 15, 'l')      # front south stone curb
+        vline(34, 8, 16, 'k')       # crisp 1px east drop shadow on roof
+        hline(24, 34, 16, 'k')      # crisp 1px south drop shadow on roof
+
+        # Centered 7x7 (3-5-7-7-7-5-3) radial-faceted classical dome (1990s Micropolis shading)
+        dome_rows = [
+            (8, 27, "wlm"),
+            (9, 26, "wwlsm"),
+            (10, 25, "wwllsdd"),
+            (11, 25, "wllysdk"),
+            (12, 25, "llssddk"),
+            (13, 26, "lsddk"),
+            (14, 27, "mdk"),
+        ]
+        for y, x_start, pat in dome_rows:
+            for i, ch in enumerate(pat):
+                put(x_start + i, y, ch)
+
+    def draw_ornamental_shrub(grid: list[list[str]], put, cx: int, cy: int) -> None:
+        for dx, dy in [(0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx - 1, cy - 1, 'g')
+        put(cx + 1, cy + 1, 'k')
+        apply_shadow(grid, cx + 2, cy + 1)
+        apply_shadow(grid, cx + 1, cy + 2)
+
+    def build_a() -> list[str]:
+        grid, put, hline, vline, rect = make_canvas(48)
+
+        # 1. Forecourt pavement: flat granite entrance threshold apron (NO wide library stairs)
+        # and straight 6px 'm' stone walkway (x=21..26, centered at cx=23.5) to bottom edge y=47.
+        rect(19, 30, 28, 30, 'm')
+        rect(21, 30, 26, 47, 'm')
+
+        # 2. Crisp 1990s Micropolis SE cast shadow ('G' on lawn, 'd' on 'm' pavement)
+        # Roof east shadow (roof is x=16..40, y=4..18; shadow at x=41..43 leaves x=44..45 lawn margin)
+        for sy in range(7, 21):
+            for sx in range(41, 44):
+                apply_shadow(grid, sx, sy)
+        # 45-degree SE wall cast shadow (SE corner drops (40,18) -> (31,27))
+        for h in range(1, 10):
+            sy = 18 + h
+            se_x = 40 - h
+            for dx in range(1, 4):
+                apply_shadow(grid, se_x + dx, sy + 1)
+                apply_shadow(grid, se_x + dx, sy + 2)
+        # South ground shadow under main block (y=28..29) and projecting central portico (y=30..31)
+        for sx in range(9, 35):
+            apply_shadow(grid, sx, 28)
+            apply_shadow(grid, sx + 1, 29)
+        for sx in range(15, 36):
+            apply_shadow(grid, sx, 30)
+        for sx in range(16, 35):
+            apply_shadow(grid, sx, 31)
+        # Crisp 1px plinth shadow across walkway top at y=30, sunlit 'm' walkway from y=31..47
+        hline(20, 27, 30, 'd')
+        hline(21, 26, 31, 'm')
+
+        # 3. True 1990s 45-degree (1:1) Oblique Main Stone Volume
+        # Roof rectangle: [x=16..40, y=4..18] (25px wide x 15px deep)
+        # Exact 1:1 (-1, +1) drop by H = 9 pixels -> main baseline y=27, x=7..31.
+        # Total building horizontal span: x=7..40 = 34px (~32px spec, narrower & much taller than library!).
+
+        # 3a. Bright sunlit Left ('w') marble/limestone 45-degree oblique side wall (x=7..15, 9px thick)
+        # Ends cleanly along the 45-degree SW ridge (15,18)->(7,26) so 'w' NEVER bleeds into the 'l' front wall!
+        for dx in range(1, 10):
+            lx = 16 - dx
+            y_top = 4 + dx
+            y_bot = 17 + dx
+            vline(lx, y_top, y_bot, 'w')
+            put(lx, y_top + 1, 'l')  # subtle 45-degree stone cornice molding
+
+        # Three stately 45-degree columns of recessed slate-gray security windows ('d'/'m', Hospital style)
+        for lx in (13, 11, 9):
+            y_top = 4 + (16 - lx)
+            # Upper tier window
+            put(lx, y_top + 3, 'm')
+            put(lx, y_top + 4, 'd')
+            put(lx, y_top + 5, 'd')
+            # Lower tier window
+            put(lx, y_top + 9, 'm')
+            put(lx, y_top + 10, 'd')
+            put(lx, y_top + 11, 'd')
+
+        # 3b. Main Front ('l') shaded limestone wall (exact 1:1 45-degree '/' edges on left & right)
+        # Strictly 'l'/'m' (no white 'w' bleed along y=19), creating a razor-sharp 3D ridge against the 'w' left wall!
+        for h in range(1, 10):
+            sy = 18 + h
+            xl = 16 - h
+            xr = 40 - h
+            hline(xl, xr, sy, 'l')
+            put(xr, sy, 'm')        # shaded SE 45-degree corner edge
+            if h == 9:
+                hline(xl, xr, sy, 'm')  # main stone plinth base at y=27
+
+        # Flanking main front wall recessed window slots (left pier x=8..13, right pier x=35..38)
+        put(11, 22, 'd')
+        put(11, 23, 'k')
+        put(10, 25, 'd')
+        put(10, 26, 'k')
+        put(36, 21, 'd')
+        put(36, 22, 'k')
+        put(35, 24, 'd')
+        put(35, 25, 'k')
+
+        # 4. Flat 'd' Roof [x=16..40, y=4..18] Framed All Around by 'm' Stone Parapet Line
+        rect(16, 4, 40, 18, 'd')
+        vline(16, 4, 18, 'w')       # 1px sunlit outer west stone lip
+        vline(17, 4, 18, 'm')       # west 'm' stone parapet coping
+        hline(17, 40, 4, 'm')       # north 'm' stone parapet coping
+        hline(17, 40, 18, 'm')      # south 'm' stone parapet coping
+        vline(40, 4, 18, 'm')       # east 'm' stone parapet coping
+        hline(18, 39, 5, 'k')       # 1px inner north parapet shadow
+        vline(39, 5, 17, 'k')       # 1px inner east parapet shadow
+
+        # Beaux-Arts stepped square stone pedestal & classical bronze/stone rotunda dome
+        draw_rotunda_crown(put, hline, vline, rect)
+
+        # 5. Central Projecting Beaux-Arts 4-Column Vault Portico [x=14..34, y=19..29]
+        # Coaxially centered at cx = 23.5 (exact tile center!), separated from the 'w' left wall by 'l' masonry!
+        # Clean classical entablature (y=19..20): 'l' cornice shelf, 'm'/'s' bronze-trimmed frieze, 'd' shadow reveal
+        hline(14, 34, 19, 'l')
+        put(14, 19, 'w')            # 1px sunlit NW corner tip of projecting cornice
+        put(34, 19, 'm')
+        hline(14, 34, 20, 'm')
+        for sx in (16, 19, 22, 25, 28, 31):
+            put(sx, 20, 's')        # subtle antique-bronze architectural frieze trim (never text!)
+        put(34, 20, 'd')
+
+        # Solid classical limestone stylobate plinth base at y=29 (NO wide library stairs, NO pediment)
+        hline(14, 34, 29, 'm')
+        hline(20, 27, 29, 'l')      # bright granite threshold directly beneath the 8px vault door
+        put(14, 29, 'l')
+        put(34, 29, 'd')
+
+        # Deep recessed dark granite portico interior [x=14..33, y=21..28] + shaded right pilaster edge x=34
+        rect(14, 21, 33, 28, 'd')
+        vline(34, 21, 28, 'm')
+        hline(19, 28, 21, 'k')      # deep lintel shadow above vault chamber
+
+        # Narrow intercolumnar security window slots at x=16 and x=31 (y=21..28)
+        for wx in (16, 31):
+            vline(wx, 21, 28, 'd')
+            put(wx, 22, 'k')
+            put(wx, 23, 'k')
+            put(wx, 25, 'k')
+            put(wx, 26, 'k')
+
+        # 4 Stately, Sculpted Vertical Classical Stone Columns (y=21..28, symmetric around cx = 23.5):
+        # Column 1 [14..15], Column 2 [17..18], Column 3 [29..30], Column 4 [32..33]
+        for px in (14, 17, 29, 32):
+            vline(px, 21, 28, 'w')      # crisp sunlit left marble flute
+            vline(px + 1, 21, 28, 'l')  # shaded limestone right shaft
+            # Classical Doric/Ionic capital (y=21) and Attic base molding (y=28)
+            put(px, 21, 'w')
+            put(px + 1, 21, 'm')
+            put(px, 28, 'l')
+            put(px + 1, 28, 'm')
+
+        # Unmistakable 8px-diameter Solid Brushed-Steel Circular Vault Door centered at [20..27] x [21..28]
+        draw_solid_vault_door_8x8(put, 20, 21)
+
+        # 6. Symmetrical Lush Rounded Parterre Flowerbeds Dotted with 'y' Blooms (flanking x=21..26 walkway)
+        # Left bed: x=10..18, y=34..40 | Right bed: x=29..37, y=34..40
+        # Soft rounded outer lawn corners + neat 1px 'm' inner stone curb next to the walkway
+        for fx0, fx1, curb_x in ((10, 18, 19), (29, 37, 28)):
+            rect(fx0, 34, fx1, 40, 'G')
+            # Soft rounded outer corners on the lawn side
+            for cx, cy in ((fx0, 34), (fx1, 34), (fx0, 40), (fx1, 40)):
+                put(cx, cy, 'g')
+            vline(curb_x, 35, 39, 'm')  # low cut-stone inner garden curb facing the central walkway
+
+        flowers = [
+            # Left flowerbed ('y' golden blooms + 2 'o' warm marigold accents)
+            (12, 35, 'y'), (16, 35, 'y'),
+            (11, 36, 'o'), (14, 36, 'y'), (17, 37, 'y'),
+            (12, 38, 'y'), (15, 38, 'o'),
+            (13, 39, 'y'), (16, 39, 'y'),
+            # Right flowerbed
+            (31, 35, 'y'), (35, 35, 'y'),
+            (30, 37, 'y'), (33, 36, 'y'), (36, 36, 'o'),
+            (32, 38, 'o'), (35, 38, 'y'),
+            (31, 39, 'y'), (34, 39, 'y'),
+        ]
+        for fx, fy, fc in flowers:
+            put(fx, fy, fc)
+
+        # Compact manicured shrubs framing the outer forecourt lawn
+        draw_ornamental_shrub(grid, put, 5, 38)
+        draw_ornamental_shrub(grid, put, 42, 38)
+
+        # 7. Sparse irregular 1px lawn speckles ('G' and 't', ~2-4 per 100 lawn pixels)
+        lawn_speckles = [
+            (4, 4, 'G'), (11, 3, 't'), (27, 2, 'G'), (44, 4, 't'),
+            (4, 12, 'G'), (5, 22, 't'), (4, 30, 'G'), (44, 15, 'G'),
+            (44, 27, 't'), (6, 32, 'G'), (41, 32, 'G'),
+            (4, 43, 't'), (14, 44, 'G'), (33, 44, 'G'), (44, 44, 't'),
+        ]
+        for sx, sy, sc in lawn_speckles:
+            if 2 <= sx <= 45 and 2 <= sy <= 45 and grid[sy][sx] == 'g':
+                grid[sy][sx] = sc
+
+        return [''.join(row) for row in grid]
+    return build_a()
+
+
+def _make_b():
+    class ObliqueScene:
+        """Exact 1:1 45-degree oblique voxel renderer (sx = wx + wz, sy = wy - wz) with Z-buffer."""
+
+        def __init__(self, size: int = 48):
+            self.size = size
+            self.voxels: dict[tuple[int, int, int], tuple[str, str, str]] = {}
+
+        def set_voxel(
+            self,
+            wx: int,
+            wy: int,
+            wz: int,
+            top_c: str,
+            left_c: str,
+            front_c: str,
+        ) -> None:
+            self.voxels[(wx, wy, wz)] = (top_c, left_c, front_c)
+
+        def render(self, grid: list[list[str]]) -> None:
+            zbuf = [[-1e9] * self.size for _ in range(self.size)]
+
+            def plot(sx: int, sy: int, z_key: float, col: str) -> None:
+                if 0 <= sx < self.size and 0 <= sy < self.size:
+                    if z_key > zbuf[sy][sx]:
+                        zbuf[sy][sx] = z_key
+                        grid[sy][sx] = col
+
+            for (wx, wy, wz), (top_c, left_c, front_c) in self.voxels.items():
+                if (wx - 1, wy, wz) not in self.voxels and left_c:
+                    plot(wx + wz, wy - wz, wz + 0.1, left_c)
+                if (wx, wy + 1, wz) not in self.voxels and front_c:
+                    plot(wx + wz, wy - wz, wz + 0.2, front_c)
+                if (wx, wy, wz + 1) not in self.voxels and top_c:
+                    plot(wx + wz + 1, wy - wz - 1, wz + 1.0, top_c)
+
+    def put(grid: list[list[str]], x: int, y: int, c: str) -> None:
+        if 0 <= x < len(grid) and 0 <= y < len(grid):
+            grid[y][x] = c
+
+    def fill_rect(grid: list[list[str]], x0: int, y0: int, x1: int, y1: int, c: str) -> None:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                put(grid, x, y, c)
+
+    def draw_shrub(grid: list[list[str]], x0: int, y0: int) -> None:
+        pattern = [
+            '.GG.',
+            'GgGG',
+            'GGGG',
+            '.GG.',
+        ]
+        for dy, row in enumerate(pattern):
+            for dx, ch in enumerate(row):
+                if ch != '.':
+                    put(grid, x0 + dx, y0 + dy, ch)
+
+    def build_b() -> list[str]:
+        size = 48
+        grid = [['g'] * size for _ in range(size)]
+
+        # 1. Sparse irregular lawn speckles (G and a few inner t dots; outer 2px strictly g/G)
+        speckles_g = [
+            (4, 4), (13, 3), (21, 3), (43, 4),
+            (3, 11), (6, 15), (43, 28),
+            (3, 33), (7, 35), (43, 34),
+            (4, 44), (14, 45), (34, 45), (43, 44),
+            (1, 14), (46, 20), (15, 1), (36, 46),
+        ]
+        speckles_t = [
+            (5, 7), (18, 5), (43, 31), (9, 43), (38, 44),
+        ]
+        for sx, sy in speckles_g:
+            put(grid, sx, sy, 'G')
+        for sx, sy in speckles_t:
+            put(grid, sx, sy, 't')
+
+        # 2. Ground Paving:
+        # 2a. West armored-truck driveway (4px wide at x=0..1, y=24..27) + security loading bay (x=2..8, y=21..29)
+        fill_rect(grid, 0, 24, 1, 27, 'm')
+        fill_rect(grid, 2, 21, 8, 29, 'm')
+
+        # 2b. Front stone plaza threshold (x=17..30, y=34..36) + 6px south walkway (x=21..26, y=37..47)
+        fill_rect(grid, 17, 34, 30, 36, 'm')
+        fill_rect(grid, 21, 37, 26, 47, 'm')
+
+        # 3. Crisp SE Cast Shadows on Ground (G on lawn, d on m paving; kept <= x=44 so x=45 stays pure g)
+        for y in range(6, 28):
+            x_max = 44 if 7 <= y <= 24 else 43
+            for x in range(39, x_max + 1):
+                if grid[y][x] == 'g':
+                    grid[y][x] = 'G'
+        for dy in range(0, 11):
+            y = 25 + dy
+            rx = 41 - dy
+            for sx in range(rx, min(44, rx + 3) + 1):
+                if grid[y][sx] == 'g':
+                    grid[y][sx] = 'G'
+                elif grid[y][sx] == 'm':
+                    grid[y][sx] = 'd'
+        for x in range(10, 35):
+            if grid[34][x] == 'g':
+                grid[34][x] = 'G'
+            elif grid[34][x] == 'm':
+                grid[34][x] = 'd'
+        for x in range(11, 34):
+            if grid[35][x] == 'g':
+                grid[35][x] = 'G'
+
+        # 4. Parked White-and-Blue Armored Bank Truck in West Security Bay (x=4..5, y=23..26)
+        put(grid, 4, 23, 'w')
+        put(grid, 5, 23, 'w')
+        put(grid, 4, 24, 'B')
+        put(grid, 5, 24, 'B')
+        put(grid, 4, 25, 'w')
+        put(grid, 5, 25, 'l')
+        put(grid, 4, 26, 'k')
+        put(grid, 5, 26, 'k')
+        for ty in range(24, 27):
+            put(grid, 6, ty, 'd')
+
+        # 5. Two-Tier 1:1 Oblique Limestone Skyscraper Bank & Grand Banking-Hall Podium
+        scene = ObliqueScene(size)
+
+        # 5a. Lower Grand Banking-Hall Podium: wx in 8..32 (25px), wy in 16..33 (18px), wz in 0..8 (H=9)
+        # Podium roof: sx=17..41, sy=7..24; front wall: sy=25..33 (unbroken entablature at sy=25 + 8px colonnade sy=26..33)
+        for wx in range(8, 33):
+            for wy in range(16, 34):
+                for wz in range(0, 9):
+                    if wx in (8, 32) or wy in (16, 33):
+                        top_c = 'm'
+                    elif wy == 17 or wx == 31:
+                        top_c = 'k'
+                    else:
+                        top_c = 'd'
+
+                    # Calm sunlit 45-degree white left wall (w) with subtle m stone window slots
+                    left_c = 'w'
+                    if wy in (19, 24, 29) and wz in (2, 3, 6, 7):
+                        left_c = 'm'
+                    if wz == 0:
+                        left_c = 'l'
+
+                    # Front stone wall (l) with under-cornice shadow (wz=8) and granite plinth (wz=0)
+                    if wz == 8:
+                        front_c = 'd'
+                    elif wz == 0:
+                        front_c = 'm'
+                    else:
+                        front_c = 'l'
+
+                    scene.set_voxel(wx, wy, wz, top_c, left_c, front_c)
+
+        # 5b. Upper Setback Financial Tower: wx in 9..22 (14px), wy in 20..29 (10px), wz in 9..16 (total H=17, +8px above podium)
+        # Tower roof: sx=26..39, sy=3..12 (leaves y=2 pure g margin and 2px setback inside sx=41).
+        for wx in range(9, 23):
+            for wy in range(20, 30):
+                for wz in range(9, 17):
+                    # Pure flat d roof deck framed by m stone border + 1px k inner N/E shadow (NO skylight box!)
+                    if wx in (9, 22) or wy in (20, 29):
+                        top_c = 'm'
+                    elif wy == 21 or wx == 21:
+                        top_c = 'k'
+                    else:
+                        top_c = 'd'
+
+                    # Gleaming sunlit 45-degree left tower wall (w) with rhythmic m skyscraper windows
+                    left_c = 'w'
+                    if wy in (22, 25, 28) and wz in (10, 12, 14):
+                        left_c = 'm'
+
+                    # Front Art-Deco tower wall (l): golden-bronze crown frieze (wz=16) + 3 clean floors of 4 k windows
+                    if wz == 16:
+                        front_c = 'y' if wx in (11, 14, 17, 20) else 's'
+                    elif wz in (11, 13, 15):
+                        front_c = 'l'
+                    elif wz in (10, 12, 14) and wx in (11, 14, 17, 20):
+                        front_c = 'k'
+                    elif wz == 9:
+                        front_c = 'm'
+                    else:
+                        front_c = 'l'
+
+                    scene.set_voxel(wx, wy, wz, top_c, left_c, front_c)
+
+        scene.render(grid)
+
+        # 5c. Cast Tower Shadow onto Podium East Roof Terrace (d -> k shadow)
+        for sy in range(12, 22):
+            for sx in range(32, 39):
+                if grid[sy][sx] == 'd' and (sx + sy) <= 55:
+                    grid[sy][sx] = 'k'
+
+        # 6. Front Banking-Hall Colonnade (Unbroken Flat Entablature + 4 Full 8px Upright Pillars)
+        # Flanking outer limestone wall slit windows
+        for sy in (28, 29):
+            put(grid, 12, sy, 'k')
+        for sy in (27, 28):
+            put(grid, 35, sy, 'k')
+
+        # Unbroken flat horizontal limestone entablature beam at sy=25 (sx=15..32) below sy=24 m roof parapet
+        put(grid, 15, 25, 'w')
+        for sx in range(16, 33):
+            put(grid, sx, 25, 'l')
+
+        # Dark recessed colonnade bays behind the 4 upright pillars (sx=15..32, sy=26..33)
+        fill_rect(grid, 15, 26, 32, 33, 'd')
+
+        # Vertical k banking-hall windows inside outer recesses (sx=17 and sx=30)
+        for sy in (27, 28, 30, 31):
+            put(grid, 17, sy, 'k')
+            put(grid, 30, sy, 'k')
+
+        # 4 Thick Full-Height (8px: sy=26..33) Upright Stone Pillars (sx=15..16, 18..19, 28..29, 31..32)
+        for px in (15, 18, 28, 31):
+            for sy in range(26, 34):
+                put(grid, px, sy, 'w')
+                put(grid, px + 1, sy, 'l')
+            # Crisp sunlit capital at sy=26 and granite plinth base at sy=33
+            put(grid, px + 1, 26, 'w')
+            put(grid, px, 33, 'l')
+            put(grid, px + 1, 33, 'm')
+
+        # 7. Unmistakable 8px-Diameter Solid Steel Circular Bank Vault Door (sx=20..27, sy=26..33)
+        # Tucked cleanly beneath the unbroken sy=25 stone entablature:
+        # 8x8 m outer steel ring + k circular seam + full 4x4 gleaming w/l solid steel disc + right hinges & dial (NO X fan!)
+        vault_8x8 = [
+            'ddmmmmdd',
+            'dmkkkkmd',
+            'mkwwllkd',
+            'mkwlklmm',
+            'mklddlkm',
+            'mkllllmm',
+            'dmkkkkmd',
+            'ddmmmmdd',
+        ]
+        for dy, row in enumerate(vault_8x8):
+            for dx, ch in enumerate(row):
+                put(grid, 20 + dx, 26 + dy, ch)
+
+        # 8. Forecourt Stone-Curbed Flowerbeds with Yellow (y) Blooms + Corner Shrubs
+        for bx0, bx1 in ((10, 18), (29, 37)):
+            fill_rect(grid, bx0, 38, bx1, 42, 't')
+            for x in range(bx0, bx1 + 1):
+                put(grid, x, 38, 'l')
+                put(grid, x, 42, 's')
+            for y in range(38, 43):
+                put(grid, bx0, y, 'l')
+                put(grid, bx1, y, 's')
+            fill_rect(grid, bx0 + 1, 39, bx1 - 1, 41, 'G')
+            for x in range(bx0 + 1, bx1 + 2):
+                if grid[43][x] == 'g':
+                    put(grid, x, 43, 'G')
+            for y in range(39, 44):
+                if grid[y][bx1 + 1] == 'g':
+                    put(grid, bx1 + 1, y, 'G')
+
+        for fx, fy in ((12, 39), (15, 39), (17, 40), (13, 40), (11, 41), (16, 41)):
+            put(grid, fx, fy, 'y')
+        for fx, fy in ((31, 39), (35, 39), (33, 40), (30, 41), (34, 41), (36, 40)):
+            put(grid, fx, fy, 'y')
+
+        draw_shrub(grid, 4, 38)
+        draw_shrub(grid, 40, 38)
+
+        return [''.join(row) for row in grid]
+    return build_b()
+
+
+def _make_c():
+    class ObliqueScene:
+        """Z-buffered 1:1 45-degree oblique voxel projector: sx = gx + gz, sy = gy - gz."""
+
+        def __init__(self, size: int = 48):
+            self.size = size
+            self.ground = [['g'] * size for _ in range(size)]
+            self.voxels: dict[tuple[int, int, int], str] = {}
+
+        def put_ground(self, x: int, y: int, c: str) -> None:
+            if 0 <= x < self.size and 0 <= y < self.size:
+                self.ground[y][x] = c
+
+        def ground_rect(self, x0: int, y0: int, x1: int, y1: int, c: str) -> None:
+            for y in range(y0, y1 + 1):
+                for x in range(x0, x1 + 1):
+                    self.put_ground(x, y, c)
+
+        def set_voxel(self, gx: int, gy: int, gz: int, c: str) -> None:
+            if gz >= 0:
+                self.voxels[(gx, gy, gz)] = c
+
+        def render(self) -> list[list[str]]:
+            canvas = [row[:] for row in self.ground]
+            base_xy = {(gx, gy) for (gx, gy, gz) in self.voxels if gz == 0}
+
+            # Cast crisp top-left sun shadow onto lawn ('G') and pavement ('d'), leaving x=44..45 pure 'g'
+            for (gx, gy, gz) in self.voxels:
+                if gz == 0:
+                    for step in (1, 2, 3):
+                        sx, sy = gx + step, gy + step
+                        if 2 <= sx <= 43 and 2 <= sy <= 45 and (sx, sy) not in base_xy:
+                            if canvas[sy][sx] == 'g':
+                                canvas[sy][sx] = 'G'
+                            elif canvas[sy][sx] in ('m', 'l'):
+                                canvas[sy][sx] = 'd'
+                if (gx + 1, gy, gz) not in self.voxels:
+                    for step in (1, 2):
+                        sx = gx + gz + step
+                        sy = gy - gz + step
+                        if 2 <= sx <= 43 and 2 <= sy <= 45:
+                            if canvas[sy][sx] == 'g':
+                                canvas[sy][sx] = 'G'
+                            elif canvas[sy][sx] in ('m', 'l'):
+                                canvas[sy][sx] = 'd'
+
+            # Exact Z-buffer sort for 1:1 oblique projection (sx = gx + gz, sy = gy - gz)
+            zbuf: dict[tuple[int, int], int] = {}
+            for (gx, gy, gz), col in self.voxels.items():
+                sx = gx + gz
+                sy = gy - gz
+                if 0 <= sx < self.size and 0 <= sy < self.size:
+                    depth_key = gz * 1024 + gy - gx
+                    if depth_key >= zbuf.get((sx, sy), -999999):
+                        zbuf[(sx, sy)] = depth_key
+                        canvas[sy][sx] = col
+
+            return canvas
+
+    def draw_sentinel_tree(canvas: list[list[str]], cx: int, cy: int) -> None:
+        """Compact dark 'G' sentinel tree with top-left 'g' highlight, 's' trunk, and SE shadow."""
+        size = len(canvas)
+
+        def put(x: int, y: int, c: str) -> None:
+            if 2 <= x <= 45 and 2 <= y <= 45 and 0 <= x < size and 0 <= y < size:
+                canvas[y][x] = c
+
+        crown = [
+            (0, -2), (1, -2),
+            (-1, -1), (0, -1), (1, -1), (2, -1),
+            (-1, 0), (0, 0), (1, 0), (2, 0),
+            (0, 1), (1, 1),
+        ]
+        for dx, dy in crown:
+            put(cx + dx, cy + dy, 'G')
+        for dx, dy in [(0, -2), (-1, -1), (0, -1)]:
+            put(cx + dx, cy + dy, 'g')
+        put(cx + 2, cy, 'k')
+        put(cx + 1, cy + 1, 'k')
+        put(cx, cy + 2, 's')
+        for sx, sy in [(cx + 2, cy + 1), (cx + 1, cy + 2), (cx + 2, cy + 2)]:
+            if 2 <= sx <= 43 and 2 <= sy <= 45 and canvas[sy][sx] == 'g':
+                canvas[sy][sx] = 'G'
+
+    def build_c() -> list[str]:
+        sc = ObliqueScene(48)
+
+        # 1. Forecourt paving ('m') between the U-wings + straight 6px south walkway (x=21..26 -> y=46..47)
+        sc.ground_rect(11, 28, 34, 34, 'm')
+        sc.ground_rect(14, 35, 32, 36, 'm')
+        sc.ground_rect(21, 34, 26, 47, 'm')
+
+        # 2. U-Wing Stone Bullion Depository (depth 18px: gy=13..30, compact width narrower than library)
+        # Rear main bullion depository hall: gx=6..34 (29px), gy=13..27 (15px)
+        # Two stout forward-stepping stone wings (3px forward projection: gy=28..30):
+        #   Left Wing:  gx=6..10  (5px wide x 3px projection)
+        #   Right Wing: gx=30..34 (5px wide x 3px projection)
+        #   Central Recessed Treasury Court: gx=11..29 (19px wide)
+        def in_u_footprint(gx: int, gy: int) -> bool:
+            if 13 <= gy <= 27 and 6 <= gx <= 34:
+                return True
+            if 28 <= gy <= 30 and (6 <= gx <= 10 or 30 <= gx <= 34):
+                return True
+            return False
+
+        pts = {(gx, gy) for gy in range(13, 31) for gx in range(6, 35) if in_u_footprint(gx, gy)}
+        z_roof = 7  # gz=0..7 + courtyard plinth = 9..10px tall stone treasury
+
+        for (gx, gy) in pts:
+            is_west = (gx - 1, gy) not in pts
+            is_east = (gx + 1, gy) not in pts
+            is_north = (gx, gy - 1) not in pts
+            is_south = (gx, gy + 1) not in pts
+
+            for gz in range(0, z_roof):
+                if is_west:
+                    if gx == 6:
+                        # Outer sunlit West cut-stone flank ('w') with 'l' granite base trim & narrow 'd'/'k' slits
+                        if gz == 0:
+                            col = 'l'
+                        elif gz in (3, 4) and gy in (16, 20, 24, 28):
+                            col = 'k' if gz == 3 else 'd'
+                        else:
+                            col = 'w'
+                    else:
+                        # Right Wing inner West cheek wall inside U-court: shaded 'm'/'d' stone so Pillar #3 pops!
+                        if gy == 28 or gz == 0:
+                            col = 'd'
+                        else:
+                            col = 'm'
+                elif is_south:
+                    # Front stone walls ('l') with flat cornice molding (gz=6), 'm' upper plinth (gz=1), 's' base (gz=0)
+                    if gz == z_roof - 1:
+                        col = 'm' if (gx <= 10 or gx >= 30) else 'w'
+                    elif gz == 1:
+                        col = 'm'
+                    elif gz == 0:
+                        col = 's'
+                    else:
+                        col = 'l'
+                elif is_east:
+                    col = 'd'
+                else:
+                    col = 'l'
+                sc.set_voxel(gx, gy, gz, col)
+
+            # Clean U-contoured 'd' flat roof bordered all around by 'm' stone parapet ('k' inner N/E shadow)
+            on_perimeter = is_west or is_east or is_north or is_south
+            on_inner_corner = any(
+                (gx + dx, gy + dy) not in pts for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx and dy)
+            )
+            if on_perimeter or on_inner_corner:
+                rcol = 'm'
+            elif (gx, gy - 1) in pts and (gx, gy - 2) not in pts:
+                rcol = 'k'
+            elif (gx + 1, gy) in pts and (gx + 2, gy) not in pts:
+                rcol = 'k'
+            else:
+                # Inset reinforced steel/stone vault ceiling rib frame on the 'd' roof (NO blue skylight box!)
+                in_rib_rect = (11 <= gx <= 29) and (17 <= gy <= 23)
+                on_rib_edge = in_rib_rect and (gx in (11, 20, 29) or gy in (17, 23))
+                if on_rib_edge:
+                    rcol = 'm'
+                else:
+                    rcol = 'd'
+            sc.set_voxel(gx, gy, z_roof, rcol)
+
+        canvas = sc.render()
+
+        def put(x: int, y: int, c: str) -> None:
+            if 0 <= x < 48 and 0 <= y < 48:
+                canvas[y][x] = c
+
+        def hline(x0: int, x1: int, y: int, c: str) -> None:
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x: int, y0: int, y1: int, c: str) -> None:
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        # 3. 4 Thick Vertical Stone Pillars & 11x8 Slightly-Ajar Round Steel Vault Door with Gold Bullion Gleam
+        # 3a. Outer Engaged Vertical Stone Pillars (#1 on Left Wing at x=11..12, #4 on Right Wing at x=35..36)
+        # Topped by a crisp 1px 'd' cornice soffit at y=24 and framed by 'd' vertical shadow grooves on both sides
+        # so Pillar #1 never merges with the sunlit 'w' West wall and all 4 pillars read clearly at 1x!
+        hline(12, 16, 24, 'd')
+        for py in range(25, 29):
+            put(10, py, 'd')
+            put(11, py, 'w')
+            put(12, py, 'l')
+            put(13, py, 'd')
+        put(11, 29, 'l')
+        put(12, 29, 'm')
+
+        hline(35, 39, 24, 'd')
+        for py in range(25, 29):
+            put(34, py, 'd')
+            put(35, py, 'w')
+            put(36, py, 'l')
+            if py <= 27:
+                put(37, py, 'd')
+        put(35, 29, 'l')
+
+        # 3b. Central Recessed Treasury Flat Cornice (y=21) & Inner Monumental Stone Pillars (#2 at x=18..19, #3 at x=31..32)
+        hline(18, 35, 21, 'w')
+        put(35, 21, 'l')
+
+        # Recessed left bay shadow & narrow vertical security slit (x=15..17, y=22..28)
+        vline(17, 22, 28, 'd')
+        put(15, 25, 'k')
+        put(15, 26, 'k')
+
+        # Inner Left Pillar (#2): x=18..19 ('w' sunlit left edge, 'l' column shaft), y=22..29
+        put(18, 22, 'w')
+        put(19, 22, 'm')
+        for py in range(23, 29):
+            put(18, py, 'w')
+            put(19, py, 'l')
+        put(18, 29, 'w')
+        put(19, 29, 'm')
+
+        # Inner Right Pillar (#3): x=31..32 ('w' sunlit left edge, 'l' column shaft), y=22..28
+        put(31, 22, 'w')
+        put(32, 22, 'm')
+        for py in range(23, 28):
+            put(31, py, 'w')
+            put(32, py, 'l')
+            put(33, py, 'd')
+        put(31, 28, 'w')
+        put(32, 28, 'm')
+
+        # 3c. Iconic 11x8 Slightly-Ajar Round Steel Bank Vault (x=20..30, y=22..29):
+        # - Deep black 'k' alcove corners make the round 8x8 steel vault silhouette pop immediately at 1x!
+        # - Left crescent (x=20..22) inside the curved 'm' circular vault frame is the open dark 'k' vault chamber
+        #   revealing a gleaming stacked pyramid of gold bullion ingots ('y' bright gold + 'o' warm shadow gold)!
+        # - Right 8x8 (x=23..30, y=22..29) is an unbroken 4-6-8-8-8-8-6-4 solid round steel vault door
+        #   ('m' outer steel ring, 'w' upper-left bevel sheen, solid 'l' steel face, 'k' inner circular seam,
+        #    horizontal 'k' locking bolt bars, compact 'w'/'d' center wheel hub, 'd' right hinges — NO X fan blades!).
+        vault_rows = [
+            "kkmmkwwmmkk",  # y=22: dark 'k' corners + 'mm' frame top + 'wwmm' 4px top of 8x8 round steel door (dx=5..8)
+            "kmkkwmllmmk",  # y=23: 'm' frame + 'kk' black vault ceiling + 'wmllmm' 6px upper door rim (dx=4..9)
+            "mkkwmllllmm",  # y=24: 'm' frame + 'kk' black vault chamber + 'wmllllmm' 8px round steel door (dx=3..10)
+            "mkymkkwllkm",  # y=25: 'k' chamber + 'y' top gold bar + 'mkkwllkm' 8px door (bolt bar + 'w' hub + 'k' seam)
+            "myomlldllkm",  # y=26: 'yo' middle gold ingot + 'mlldllkm' 8px door (solid 'l' steel + 'd' hub + 'k' seam)
+            "myymkklllmd",  # y=27: 'yy' bottom gold bars + 'mkklllmd' 8px door (second bolt bar + 'lll' steel + 'md' rim)
+            "kmoommllmdk",  # y=28: 'm' frame + 'oo' warm gold base + 'mmllmd' 6px lower door rim (dx=4..9)
+            "kkmmkmmddkk",  # y=29: dark 'k' corners + 'mm' frame sill + 'mmdd' 4px bottom of 8x8 round door (dx=5..8)
+        ]
+        for dy, row_str in enumerate(vault_rows):
+            for dx, ch in enumerate(row_str):
+                put(20 + dx, 22 + dy, ch)
+
+        # Crisp courtyard ground shadow beneath wing bases (zero wide library stairs!)
+        hline(6, 10, 31, 'd')
+        hline(29, 34, 31, 'd')
+
+        # 4. Formal 'G' Flowerbeds Richly Dotted with 'y' Golden Blossoms Flanking the South Walkway
+        # Left flowerbed (x=11..19, y=38..43) with warm 't'/'s' stone border
+        hline(11, 19, 38, 't')
+        vline(11, 38, 42, 't')
+        hline(11, 19, 43, 's')
+        vline(19, 39, 43, 's')
+        for fy in range(39, 43):
+            hline(12, 18, fy, 'G')
+        for bx, by, bc in [
+            (13, 39, 'y'), (16, 39, 'y'), (18, 40, 'o'),
+            (14, 41, 'y'), (17, 41, 'y'), (12, 42, 'y'), (15, 42, 'o'), (18, 42, 'y'),
+        ]:
+            put(bx, by, bc)
+
+        # Right flowerbed (x=28..36, y=38..43) with warm 't'/'s' stone border
+        hline(28, 36, 38, 't')
+        vline(28, 38, 42, 't')
+        hline(28, 36, 43, 's')
+        vline(36, 39, 43, 's')
+        for fy in range(39, 43):
+            hline(29, 35, fy, 'G')
+        for bx, by, bc in [
+            (30, 39, 'y'), (33, 39, 'y'), (35, 40, 'o'),
+            (31, 41, 'y'), (34, 41, 'y'), (29, 42, 'y'), (32, 42, 'o'), (35, 42, 'y'),
+        ]:
+            put(bx, by, bc)
+
+        # 5. Two Dark 'G' Sentinel Trees Flanking the Treasury Forecourt
+        draw_sentinel_tree(canvas, 5, 38)
+        draw_sentinel_tree(canvas, 40, 38)
+
+        # 6. Sparse Irregular Lawn Speckles ('G' and 't', strictly inside 2..45)
+        speckles = [
+            (4, 4, 'G'), (10, 3, 't'), (23, 3, 'G'), (37, 4, 't'), (43, 5, 'G'),
+            (3, 12, 'G'), (4, 21, 't'), (3, 30, 'G'), (44, 15, 't'), (44, 27, 'G'),
+            (4, 44, 't'), (9, 44, 'G'), (38, 44, 'G'), (43, 44, 't'),
+        ]
+        for sx, sy, sc_col in speckles:
+            if 2 <= sx <= 45 and 2 <= sy <= 45 and canvas[sy][sx] == 'g':
+                canvas[sy][sx] = sc_col
+
+        return [''.join(row) for row in canvas]
+    return build_c()
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I bank-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', _make_a), ('b', _make_b), ('c', _make_c)]:
+        rows = fn()
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in rows for c in row])
+        save(im, os.path.join(out_dir, f'bank-{letter}.png'))
+        with open(os.path.join(src_dir, f'bank-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()

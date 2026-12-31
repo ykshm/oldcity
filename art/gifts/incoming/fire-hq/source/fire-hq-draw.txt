@@ -1,0 +1,550 @@
+# Programmatic pixel-art generator for fire-hq proposals a, b, and c (48x48, 14-colour palette).
+# Combines Z-buffered 1:1 oblique 4-bay red apparatus halls ('r' walls, 'd'/'m' flat roofs, 1 open bay
+# revealing an emerging red-and-white fire engine front) with an upright 3D oblique ~20px training tower
+# ('k' multi-floor openings, 'y' vertical ladder, and long down-right cast shadow).
+# usage: python3 -I art/gifts/incoming/fire-hq/source/fire-hq-draw.txt art/gifts/incoming/fire-hq
+
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+
+def make_canvas():
+    g = [['g'] * SIZE for _ in range(SIZE)]
+
+    def put(x, y, c):
+        if 0 <= x < SIZE and 0 <= y < SIZE:
+            g[y][x] = c
+
+    def hline(x0, x1, y, c):
+        for x in range(x0, x1 + 1):
+            put(x, y, c)
+
+    def vline(x, y0, y1, c):
+        for y in range(y0, y1 + 1):
+            put(x, y, c)
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            hline(x0, x1, y, c)
+
+    return g, put, hline, vline, rect
+
+
+def apply_shadow_pixel(g, x, y):
+    if 2 <= x <= 45 and 2 <= y <= 45:
+        cur = g[y][x]
+        if cur == 'g':
+            g[y][x] = 'G'
+        elif cur in ('m', 'l'):
+            g[y][x] = 'd'
+        elif cur == 't':
+            g[y][x] = 's'
+
+
+class ObliqueScene:
+    """Exact Z-buffered 1:1 oblique 3D voxel scene: (sx, sy) = (gx + gz, gy - gz)."""
+
+    def __init__(self, max_z=16):
+        self.max_z = max_z
+        self.vox = {}
+
+    def add_box(self, x0, y0, x1, y1, H,
+                roof='m', west='r', south='r', eave_south=None,
+                win_west='s', win_south='k', win_zs=(2, 4),
+                win_step_x=3, win_step_y=3, z0=0,
+                parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r',
+                inner_k=True):
+        for gz in range(z0, z0 + H):
+            rel_z = gz - z0
+            for gy in range(y0, y1 + 1):
+                for gx in range(x0, x1 + 1):
+                    w_col = west
+                    if (win_west and rel_z in win_zs
+                            and (y0 + 1 <= gy <= y1 - 1)
+                            and ((gy - y0 - 1) % win_step_y == 0)):
+                        w_col = win_west
+                    s_col = south
+                    if eave_south and gz == z0 + H - 1:
+                        s_col = eave_south
+                    elif (win_south and rel_z in win_zs
+                          and (x0 + 2 <= gx <= x1 - 2)
+                          and ((gx - x0 - 2) % win_step_x == 0)):
+                        s_col = win_south
+                    self.vox[(gx, gy, gz)] = {
+                        'west': w_col,
+                        'south': s_col,
+                    }
+        rz = z0 + H
+        for gy in range(y0, y1 + 1):
+            for gx in range(x0, x1 + 1):
+                existing = self.vox.get((gx, gy, rz))
+                if existing and not existing.get('is_roof'):
+                    continue
+                c = roof
+                if gx == x0:
+                    c = parapet_w
+                elif gy == y1:
+                    c = parapet_s
+                elif gy == y0:
+                    c = parapet_n
+                elif gx == x1:
+                    c = parapet_e
+                elif inner_k and (gy == y0 + 1 or gx == x1 - 1) and (x1 - x0 >= 4 and y1 - y0 >= 4):
+                    c = 'k'
+                self.vox[(gx, gy, rz)] = {'is_roof': True, 'color': c}
+
+    def paint_south(self, gx, gy_front, gz, c):
+        cell = self.vox.get((gx, gy_front, gz))
+        if cell and not cell.get('is_roof'):
+            cell['south'] = c
+
+    def render(self, g, put, cast_shadows=True):
+        if cast_shadows:
+            max_h = {}
+            for (gx, gy, gz), cell in self.vox.items():
+                if cell.get('is_roof') and gz > max_h.get((gx, gy), 0):
+                    max_h[(gx, gy)] = gz
+            for (gx, gy), H in max_h.items():
+                for dy in range(1, 4):
+                    for dx in range(1, 3):
+                        apply_shadow_pixel(g, gx + dx, gy + dy)
+                for gz in range(0, H + 1):
+                    for dx in (1, 2):
+                        apply_shadow_pixel(g, gx + gz + dx, gy - gz)
+
+        for gz in range(0, self.max_z + 1):
+            for gy in range(0, SIZE):
+                for gx in range(0, SIZE):
+                    cell = self.vox.get((gx, gy, gz))
+                    if not cell:
+                        continue
+                    sx, sy = gx + gz, gy - gz
+                    if not (0 <= sx < SIZE and 0 <= sy < SIZE):
+                        continue
+                    if cell.get('is_roof'):
+                        if (gx, gy, gz + 1) not in self.vox:
+                            put(sx, sy, cell['color'])
+                    else:
+                        west_empty = (gx - 1, gy, gz) not in self.vox or self.vox[(gx - 1, gy, gz)].get('is_roof')
+                        south_empty = (gx, gy + 1, gz) not in self.vox or self.vox[(gx, gy + 1, gz)].get('is_roof')
+                        if west_empty:
+                            put(sx, sy, cell['west'])
+                        elif south_empty:
+                            put(sx, sy, cell['south'])
+
+
+def draw_upright_drill_tower(g, put, hline, vline, rect, x0, y_top, width=10, height=20,
+                             wall_w='r', wall_s='r', roof_col='d', quoin_col=None, siren=False):
+    """
+    Draws an unmistakable UPRIGHT ~10x20px 3D oblique Fire Training Tower:
+    - 3px 45-degree beveled sunlit left wall (x0..x0+2)
+    - (width-3)px upright front wall (x0+3..x0+width-1) standing straight vertically so it never leans like a 45-deg pipe!
+    - 4px deep 45-degree oblique flat roof deck at top with parapet & 1px 'k' inner shadow
+    - 4 floors of 2x2 black ('k') training window openings + 1px yellow ('y') vertical scaling ladder
+    - Long diagonal down-right cast shadow ('G' on grass, 'd' on paving) emphasizing its ~20px height!
+    """
+    x1 = x0 + width - 1
+    y_bot = y_top + height - 1
+    depth = 3  # 3px oblique left-wall bevel -> front face is [x0+3 .. x1] x [y_top+3 .. y_bot]
+
+    # 1. Cast a dramatic long down-right tower shadow (6px right & 5px down!)
+    for sy in range(y_top + 4, y_bot + 1):
+        for dx in range(1, 5):
+            apply_shadow_pixel(g, x1 + dx, sy + (dx // 2) + 1)
+    for dy in range(1, 6):
+        for sx in range(x0 + depth + dy - 1, x1 + 5):
+            apply_shadow_pixel(g, sx, y_bot + dy)
+
+    # 2. Sunlit 45-deg beveled West (left) wall: columns dx = 0..depth-1
+    for dx in range(depth):
+        col_x = x0 + dx
+        ya = y_top + depth - dx
+        yb = y_bot - (depth - 1 - dx)
+        vline(col_x, ya, yb, wall_w)
+        # Side drill openings / windows on middle column of left wall
+        if dx == 1:
+            for wy in range(ya + 3, yb - 2, 4):
+                put(col_x, wy, 's' if wall_w == 'r' else 'k')
+
+    # 3. Upright Front (south) wall: [x0+depth .. x1] x [y_top+depth .. y_bot]
+    fx0 = x0 + depth
+    fy0 = y_top + depth
+    rect(fx0, fy0, x1, y_bot, wall_s)
+    # Shaded right edge line ('s' on red wall, 'd' on grey wall) for 3D crispness
+    edge_c = 's' if wall_s == 'r' else 'd'
+    vline(x1, fy0 + 1, y_bot, edge_c)
+    if quoin_col:
+        for qy in range(fy0 + 1, y_bot, 2):
+            put(fx0, qy, quoin_col)
+
+    # 4. Top 45-deg oblique flat roof deck (4 rows: y_top .. y_top+depth)
+    for r_dy in range(depth + 1):
+        ry = y_top + r_dy
+        rx_start = x0 + (depth - r_dy)
+        rx_end = x1 - r_dy if r_dy < depth else x1  # wait: in 1:1 oblique, east edge also angles 45-deg!
+        # Keep east edge parallel to west edge: at r_dy=0 (back), shifted right?
+        # Wait: west wall bottom goes from (x0, y_bot-2) down-right to (x0+2, y_bot)? NO!
+        # Let's check 1:1 oblique direction! In PD/FD/Hospital:
+        # Roof is at TOP-RIGHT, and walls go DOWN-LEFT (or roof is horizontal and left wall goes down-left)!
+        pass
+
+
+def draw_upright_tower_1990s(g, put, hline, vline, rect, fx0, fy_top, fw=7, fh=16, side_w=3,
+                             wall_w='r', wall_s='r', roof_col='d', quoin_col=None, siren=False):
+    """
+    Upright ~10x20px 1989 Micropolis Fire Training Tower matching FD & PD geometry 100%:
+    - Top flat roof: horizontal/vertical rectangle [fx0..fx1] x [ry0..ry1] (4px deep, parapet + 1px 'k' inner shadow)
+    - Sunlit Left wall: [fx0-side_w .. fx0-1] with 45-deg DOWN-LEFT ('/') top edge from (fx0, ry0) to (fx0-side_w, ry0+side_w),
+      vertical outer left edge, and crisp horizontal ground base at fy_bot (identical to FD line 43 & PD line 31!)
+    - Upright Front wall: [fx0..fx1] x [fy_top..fy_bot] with 4 stacked 2x2 'k' drill openings & vertical 'y' yellow ladder
+    - Long down-right cast shadow ('G' on lawn, 'd' on 'm' paving).
+    """
+    fx1 = fx0 + fw - 1
+    ry0 = fy_top - 4
+    ry1 = fy_top - 1
+    fy_bot = fy_top + fh - 1
+
+    # 1. Long down-right cast shadow ('G' on grass, 'd' on 'm' paving) — 5px right, 5px down!
+    for sy in range(ry0 + 2, fy_bot + 1):
+        for dx in range(1, 6):
+            if sy + (dx // 2) <= 45:
+                apply_shadow_pixel(g, fx1 + dx, sy + (dx // 2))
+    for dy in range(1, 5):
+        for sx in range(fx0 - side_w + dy, fx1 + 6):
+            apply_shadow_pixel(g, sx, fy_bot + dy)
+
+    # 2. Sunlit Left (west) wall with 45-deg DOWN-LEFT ('/') top edge matching FD, PD, and Apparatus Hall!
+    for d in range(1, side_w + 1):
+        wx = fx0 - d
+        wy0 = ry0 + d
+        vline(wx, wy0, fy_bot, wall_w)
+        if d == 2:
+            for wy in range(wy0 + 3, fy_bot - 2, 4):
+                put(wx, wy, 's' if wall_w == 'r' else 'k')
+
+    # 3. Upright Front (south) wall: [fx0 .. fx1] x [fy_top .. fy_bot]
+    rect(fx0, fy_top, fx1, fy_bot, wall_s)
+    vline(fx1, fy_top, fy_bot, 's' if wall_s == 'r' else 'd')
+    if quoin_col:
+        for qy in range(fy_top, fy_bot, 2):
+            put(fx0, qy, quoin_col)
+
+    # 4. Horizontal/vertical Top Flat Roof Deck [fx0..fx1] x [ry0..ry1] with parapet & 1px 'k' inner shadow
+    par_c = 'r' if wall_w == 'r' else 'l'
+    rect(fx0, ry0, fx1, ry1, roof_col)
+    hline(fx0, fx1, ry0, par_c)
+    vline(fx0, ry0, ry1, par_c)
+    vline(fx1, ry0, ry1, 's' if par_c == 'r' else 'm')
+    hline(fx0, fx1, ry1, par_c)
+    if fw >= 5:
+        hline(fx0 + 1, fx1 - 1, ry0 + 1, 'k')
+        vline(fx1 - 1, ry0 + 1, ry1 - 1, 'k')
+
+    # 5. Multi-floor 2x2 black ('k') training window openings (4 floors)
+    for wy in range(fy_top + 1, fy_bot - 2, 4):
+        put(fx0 + 1, wy, 'k');     put(fx0 + 2, wy, 'k')
+        put(fx0 + 1, wy + 1, 'k'); put(fx0 + 2, wy + 1, 'k')
+
+    # 6. Crisp bright yellow ('y') vertical training ladder climbing straight up the front wall
+    lx = fx1 - 2
+    for ly in range(fy_top, fy_bot + 1):
+        put(lx, ly, 'y')
+        if ly % 2 == 0:
+            put(lx + 1, ly, 'y')
+        else:
+            put(lx + 1, ly, 'k')
+
+    if siren:
+        mx = fx0 + 2
+        put(mx, ry0 - 1, 'l'); put(mx, ry0 - 2, 'w'); put(mx, ry0 - 3, 'r')
+
+
+def carve_four_garage_bays(sc, put_after_list, gx_start, gy_front, open_bay_idx=1):
+    """
+    Carves 4 crisp 5px-wide fire-apparatus garage doors along gy = gy_front:
+      Bay 0: +0..+4, Pier: +5..+6, Bay 1: +7..+11, Pier: +12, Bay 2: +13..+17, Pier: +18..+19, Bay 3: +20..+24
+    """
+    bay_starts = [gx_start, gx_start + 7, gx_start + 13, gx_start + 20]
+    for idx, bx in enumerate(bay_starts):
+        for dx in range(5):
+            sc.paint_south(bx + dx, gy_front, 4, 'k')
+        if idx == open_bay_idx:
+            for gz in range(0, 4):
+                for dx in range(5):
+                    sc.paint_south(bx + dx, gy_front, gz, 'k')
+            put_after_list.append((bx, gy_front))
+        else:
+            for gz in range(0, 4):
+                for dx in range(5):
+                    if dx == 0:
+                        c = 'k'
+                    else:
+                        c = 'l' if (gz in (0, 2)) else 'd'
+                    sc.paint_south(bx + dx, gy_front, gz, c)
+
+
+def paint_open_bay_fire_trucks(put, open_bays):
+    """
+    Paints a crisp 3px-wide Fire Engine front cab ('r' red cab + 'y' roof beacon + 'w' windshield + 'w'/'l' bumper)
+    emerging 1px out of the pitch-black ('k') open garage doorway onto the concrete apron!
+    """
+    for bx, gy_front in open_bays:
+        tx = bx + 2
+        ty = gy_front
+        # Cab roof + yellow flashing beacon deep inside dark 'k' bay (sy = ty - 2)
+        put(tx, ty - 2, 'r'); put(tx + 1, ty - 2, 'y'); put(tx + 2, ty - 2, 'r')
+        # Gleaming 3px white cab windshield (sy = ty - 1)
+        put(tx, ty - 1, 'w'); put(tx + 1, ty - 1, 'w'); put(tx + 2, ty - 1, 'w')
+        # Vivid red fire-engine front hood & grille (sy = ty)
+        put(tx, ty, 'r');     put(tx + 1, ty, 'w');     put(tx + 2, ty, 'r')
+        # White chrome bumper & headlights jutting 1px forward onto apron (sy = ty + 1)
+        put(tx, ty + 1, 'w'); put(tx + 1, ty + 1, 'l'); put(tx + 2, ty + 1, 'w')
+
+
+def draw_roof_fd(put, x0, y0, big=True):
+    """Crisp yellow 'FD' rooftop lettering with 1px 'd' left/bottom shadow."""
+    pts = []
+    if big:
+        for dy in range(7):
+            pts.extend([(x0, y0 + dy), (x0 + 1, y0 + dy), (x0 + 6, y0 + dy), (x0 + 7, y0 + dy)])
+        for dx in (2, 3, 4):
+            pts.append((x0 + dx, y0))
+        for dx in (2, 3):
+            pts.append((x0 + dx, y0 + 3))
+        pts.extend([(x0 + 8, y0), (x0 + 9, y0), (x0 + 8, y0 + 6), (x0 + 9, y0 + 6)])
+        for dy in range(1, 6):
+            pts.append((x0 + 10, y0 + dy))
+    else:
+        for dy in range(5):
+            pts.extend([(x0, y0 + dy), (x0 + 4, y0 + dy)])
+        pts.extend([(x0 + 1, y0), (x0 + 2, y0), (x0 + 1, y0 + 2)])
+        pts.extend([(x0 + 5, y0), (x0 + 6, y0 + 1), (x0 + 6, y0 + 2), (x0 + 6, y0 + 3), (x0 + 5, y0 + 4)])
+
+    for px, py in pts:
+        put(px - 1, py, 'd')
+        put(px, py + 1, 'd')
+    for px, py in pts:
+        put(px, py, 'y')
+
+
+def draw_fire_engine_side(put, rect, x, y):
+    """6x3 side aerial ladder fire truck ('r' body, 'w' cab/turntable ladder, 'y' beacon, 'k' wheels)."""
+    rect(x, y, x + 5, y + 1, 'r')
+    put(x, y, 'w'); put(x + 1, y, 'y')
+    put(x + 2, y, 'w'); put(x + 3, y, 'l'); put(x + 4, y, 'w')
+    put(x + 1, y + 2, 'k'); put(x + 4, y + 2, 'k')
+
+
+def draw_tree_cluster(put, cx, cy, kind='small'):
+    if kind == 'small':
+        for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx, cy, 'g')
+        put(cx + 1, cy + 2, 'k')
+    else:
+        pts = [
+            (-1, -2), (0, -2), (1, -2),
+            (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+            (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0),
+            (-1, 1), (0, 1), (1, 1), (2, 1),
+            (0, 2), (1, 2),
+        ]
+        for dx, dy in pts:
+            put(cx + dx, cy + dy, 'G')
+        for dx, dy in [(-1, -1), (0, -1), (-1, 0)]:
+            put(cx + dx, cy + dy, 'g')
+        put(cx + 2, cy + 1, 'k')
+        put(cx + 1, cy + 2, 'k')
+
+
+def scatter_dots(g, lit_dots):
+    for x, y, c in lit_dots:
+        if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == 'g':
+            g[y][x] = c
+
+
+# ==============================================================================
+# PROPOSAL A: 王道「左〜中央・4連大車庫棟（屋上FD）＋右奥・直立20px訓練塔（開口＆黄はしご）＋2本出動路」
+# ==============================================================================
+def build_a():
+    g, put, hline, vline, rect = make_canvas()
+
+    # Wide front concrete apron ('m') + two 6px asphalt emergency exit driveways ('d') to south border
+    rect(4, 34, 32, 41, 'm')
+    rect(7, 40, 12, 47, 'd')
+    rect(21, 40, 26, 47, 'd')
+    # East paved drill yard around base of training tower
+    rect(30, 18, 41, 32, 'm')
+
+    # 1. Right-Upper Upright ~20px Red Training Tower (total width 10px: x=31..40, total height 20px: y=5..24)
+    draw_upright_tower_1990s(g, put, hline, vline, rect,
+                             fx0=34, fy_top=9, fw=7, fh=16, side_w=3,
+                             wall_w='r', wall_s='r', roof_col='d')
+
+    # Practice props in East drill yard (terracotta burn-container 't'/'y' & blue hydrant tank 'b'/'B')
+    rect(35, 27, 38, 28, 't'); put(36, 27, 'y'); put(38, 28, 's')
+    rect(35, 30, 38, 31, 'b'); put(38, 30, 'B')
+
+    # 2. Left-to-Center Wide 4-Bay Red Apparatus Hall (gx = 3..28, gy = 23..34, H = 6 -> roof sx = 9..34, sy = 17..28)
+    sc = ObliqueScene(max_z=10)
+    open_bays = []
+    sc.add_box(3, 23, 28, 34, H=6, roof='m', west='r', south='r',
+               win_west='s', win_south=None, win_zs=(2, 4),
+               parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r', inner_k=True)
+    carve_four_garage_bays(sc, open_bays, gx_start=4, gy_front=34, open_bay_idx=1)
+
+    sc.render(g, put)
+    paint_open_bay_fire_trucks(put, open_bays)
+
+    # Bold yellow 'FD' on the Apparatus Hall 'm' roof + skylight highlight dots
+    draw_roof_fd(put, x0=15, y0=20, big=True)
+    put(11, 20, 'l'); put(12, 19, 'l')
+
+    draw_tree_cluster(put, 37, 39, 'large')
+    draw_tree_cluster(put, 16, 42, 'small')
+    scatter_dots(
+        g,
+        [(5, 6, 'G'), (15, 5, 't'), (25, 5, 'G'), (3, 15, 'G'),
+         (44, 29, 't'), (43, 36, 'G'), (4, 44, 't'), (31, 44, 'G')],
+    )
+    return g
+
+
+# ==============================================================================
+# PROPOSAL B: 近代防災センター「左奥・直立20px訓練塔＆北東訓練ヤード＋手前4連ガラス天窓車庫＆司令棟＋中央8px大通り」
+# ==============================================================================
+def build_b():
+    g, put, hline, vline, rect = make_canvas()
+
+    # NE Tarmac Rescue & Extinguisher Practice Yard (x = 18..41, y = 7..21)
+    rect(18, 7, 41, 21, 'm')
+    rect(19, 8, 40, 20, 'd')
+    rect(20, 9, 39, 19, 'm')
+    # Practice burn-prop ('t'/'y') & blue hose-drafting pool ('b'/'B') in NE yard
+    rect(24, 11, 27, 13, 't'); put(25, 12, 'y'); put(27, 13, 'k')
+    rect(31, 11, 36, 15, 'b'); hline(31, 36, 11, 'B'); vline(36, 11, 15, 'B')
+
+    # Wide front forecourt apron ('m') + single wide 8px central emergency boulevard (x = 17..24)
+    rect(5, 36, 36, 42, 'm')
+    rect(17, 41, 24, 47, 'm')
+
+    # 1. Left-Rear Upright 20px Red-and-Concrete Drill Tower with Siren Mast (ry0 = 5 -> siren tip at y=2!)
+    draw_upright_tower_1990s(g, put, hline, vline, rect,
+                             fx0=8, fy_top=9, fw=7, fh=15, side_w=3,
+                             wall_w='r', wall_s='m', roof_col='d', quoin_col='r', siren=True)
+
+    # 2. Front Wide 4-Bay Modern Red Apparatus Hall (gx = 5..29, gy = 23..36, H = 6 -> roof sx = 11..35, sy = 17..30)
+    #    + East Raised Command Wing (gx = 29..37, gy = 24..35, H = 8)
+    sc = ObliqueScene(max_z=12)
+    open_bays = []
+    sc.add_box(5, 23, 29, 36, H=6, roof='d', west='r', south='r',
+               win_west='s', win_south=None, win_zs=(2, 4),
+               parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r', inner_k=True)
+    carve_four_garage_bays(sc, open_bays, gx_start=5, gy_front=36, open_bay_idx=2)
+
+    sc.add_box(27, 24, 37, 35, H=8, roof='m', west='r', south='r',
+               win_west='s', win_south='k', win_zs=(2, 5),
+               parapet_w='r', parapet_n='r', parapet_e='s', parapet_s='r', inner_k=True)
+
+    sc.render(g, put)
+    paint_open_bay_fire_trucks(put, open_bays)
+
+    # Blue-glass skylight on left of dark 'd' roof + PD-HQ-style Ø11px Helipad Circle & 'H' on right of dark 'd' roof!
+    rect(13, 21, 18, 26, 'l'); rect(14, 22, 17, 25, 'b'); hline(14, 17, 22, 'B'); put(14, 25, 'w')
+    hx, hy, hr = 25, 24, 5
+    for dy in range(-hr, hr + 1):
+        for dx in range(-hr, hr + 1):
+            d2 = dx * dx + dy * dy
+            if d2 <= hr * hr + 1:
+                put(hx + dx, hy + dy, 'y' if d2 >= (hr - 1) * (hr - 1) + 1 else 'd')
+    vline(hx - 2, hy - 2, hy + 2, 'w')
+    vline(hx + 2, hy - 2, hy + 2, 'w')
+    hline(hx - 1, hx + 1, hy, 'w')
+
+    # Compact yellow 'FD' cleanly centered inside the raised East Command Wing 'm' roof (sx=36..43)
+    draw_roof_fd(put, x0=37, y0=19, big=False)
+
+    # A second full Red-and-White Aerial Ladder Truck parked on the front apron
+    draw_fire_engine_side(put, rect, 8, 38)
+
+    draw_tree_cluster(put, 39, 41, 'large')
+    draw_tree_cluster(put, 7, 42, 'small')  # y_max = 44 <= 45 (clean 2px lawn border!)
+    scatter_dots(
+        g,
+        [(4, 4, 't'), (20, 4, 'G'), (3, 16, 'G'), (44, 14, 't'),
+         (44, 31, 'G'), (4, 33, 't'), (30, 44, 't')],
+    )
+    return g
+
+
+# ==============================================================================
+# PROPOSAL C: コートヤード型広域消防本部「北側4連車庫棟＋東側独立20px訓練塔＆防火水槽＋大中庭を出動するはしご車（西・南出動路）」
+# ==============================================================================
+def build_c():
+    g, put, hline, vline, rect = make_canvas()
+
+    # Spacious Central Concrete Scramble Courtyard ('m') with West road (y=29..33) AND two South driveways (x=9..14, 21..26)
+    rect(0, 29, 9, 33, 'm')
+    rect(6, 25, 31, 40, 'm')
+    rect(9, 39, 14, 47, 'd')
+    rect(21, 39, 26, 47, 'd')
+
+    # 1. North Set-Back Wide 4-Bay Apparatus Hall facing into the courtyard (gx = 3..28, gy = 13..24, H = 6)
+    sc = ObliqueScene(max_z=10)
+    open_bays = []
+    sc.add_box(3, 13, 28, 24, H=6, roof='d', west='r', south='r',
+               win_west='s', win_south=None, win_zs=(2, 4),
+               parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r', inner_k=True)
+    carve_four_garage_bays(sc, open_bays, gx_start=4, gy_front=24, open_bay_idx=1)
+
+    sc.render(g, put)
+    paint_open_bay_fire_trucks(put, open_bays)
+
+    # Bold yellow 'FD' on the North Apparatus Hall 'd' roof + rooftop hose-drying skylight rack
+    draw_roof_fd(put, x0=12, y0=10, big=True)
+    rect(26, 10, 31, 15, 'm'); hline(26, 31, 10, 'l'); put(28, 12, 'w'); put(29, 13, 'd')
+
+    # 2. Free-Standing Upright 20px East Brick-and-Quoin Drill Tower overlooking courtyard & cistern (x=31..40, y=14..33)!
+    draw_upright_tower_1990s(g, put, hline, vline, rect,
+                             fx0=34, fy_top=17, fw=7, fh=17, side_w=3,
+                             wall_w='r', wall_s='r', roof_col='m', quoin_col='l')
+
+    # Blue Static-Water Fire Cistern Pool (防火水槽: 'b'/'B' framed by 'l' concrete curb) directly south of the Drill Tower!
+    rect(32, 36, 41, 42, 'l')
+    rect(33, 37, 40, 41, 'b')
+    hline(33, 40, 37, 'B'); vline(40, 37, 41, 'B')
+
+    # Full 6px Red-and-White Aerial Ladder Fire Truck actively rolling out across the central courtyard!
+    draw_fire_engine_side(put, rect, 14, 32)
+
+    draw_tree_cluster(put, 4, 41, 'small')
+    draw_tree_cluster(put, 39, 8, 'large')
+    scatter_dots(
+        g,
+        [(5, 4, 'G'), (18, 4, 't'), (32, 4, 'G'), (3, 25, 't'),
+         (44, 28, 't'), (17, 44, 'G'), (35, 44, 't')],
+    )
+    return g
+
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I fire-hq-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', build_a), ('b', build_b), ('c', build_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'fire-hq-{letter}.png'))
+        with open(os.path.join(src_dir, f'fire-hq-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()
