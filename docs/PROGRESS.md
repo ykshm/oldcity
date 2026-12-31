@@ -157,14 +157,16 @@
 ### 持ち主の決定と作業(2026-12-31)
 
 - タイルの動きは1秒5枚でよい(固定済み、84adfb6)。
-- 絵: Gemini が `art/gifts-1` に市長公邸3案と図書館3案を置いた。6枚とも `scripts/art/check.py` に合格。持ち主の決定: 市長公邸は案 c を採用。図書館は作り直させている。絵のライセンスは問題ない(持ち主が確認)。
+- 絵: Gemini が `art/gifts-1` に市長公邸3案と図書館3案を置いた。6枚とも `scripts/art/check.py` に合格。持ち主の決定: 市長公邸は案 c を採用。図書館は作り直した版の案 a を採用(1c2b0e4 で組み込み済み。タイル 965〜973)。絵のライセンスは問題ない(持ち主が確認)。
   - 市長公邸の案 c を `images/tiles.png` のタイル 956〜964 に組み込んだ(4cddec3)。変わったのは9枚だけ(`install.py --compare`)。出所は `docs/UPSTREAM.md` に記録。`art/gifts/incoming/mayor-house/` も作業ブランチに取り込んだ。残りの8種類は仮の絵のまま。
   - 絵が届いたときの手順: `git fetch origin art/gifts-1`、`git archive` でスクラッチに取り出す、`check.py`、`preview.py` で見本を作り持ち主に見せる、採用が決まったら `accepted/<ID>.png` に写し、`install.py` で写しを作って `images/tiles.png` を置き換え、`docs/UPSTREAM.md` に1行足す。
 - `tsconfig.json` に `exclude`(`tools` など)を足した(82ce26f)。`tools/` に取得した他のソースが型の検査に入り、ビルドが失敗したため。
 - 効果音: 持ち主が「欲しい、先に付けたい」と言った。調査は済み(164ed49、`docs/sound-survey.md`)。元のゲームの GPL 公開版(SimHacker/micropolis)の WAV を使える(同じ GPLv3 と追加条件。EA の著作権表示の追記が要る)。一番の制約は、iPhone の消音が入っていると鳴らないこと。
   - 主の会話が仮に決めた点(持ち主の確認は未了): 道具の音は元と同じ声「O」「A」「E」、設定「効果音」の最初の値は入、消音スイッチに従う(他のアプリの音楽を止めない)。
-  - 区切り1(音の部品、設定、道具と画面の操作の音)を実装中。詳細は `docs/sound-implementation.md` の予定。区切り2(災害、乗り物、お知らせの音。`src/messages.ts` と `src/spriteManager.js` の小さい変更が要る)は、区切り1の実機確認の後。
+  - 区切り1(音の部品、設定、道具と画面の操作の音): 済み(19d4412、92c8ba6、89d3e7d)。`sounds/` に WAV 8個(変換なし)。`npm test` は402件成功、e2e の `sounds`、`sheets`、`check`、`construction`、`standalone` は成功(実装役の報告)。音は誰も聞いていない。実機確認が要る(消音、他のアプリの音楽、ホーム画面から開いて裏に回して戻ったとき、音量、遅れ)。詳細は `docs/sound-implementation.md`。区切り2(災害、乗り物、お知らせの音。`src/messages.ts` と `src/spriteManager.js` の小さい変更が要る)は、区切り1の実機確認の後。
 - PC で開くと、マウスで移動と建設はできるが、拡大縮小の手段が無い(ホイールにもボタンにも対応していない)。対象外としている。
+- 持ち主の追加の指示(2026-12-31): (1) PC のホイールでの拡大縮小を実装する(独立した作業コピーの `wheel-zoom` ブランチで実装中。済んだら cherry-pick する)。(2) 以前「使わないもの」とした銀行、埋立地、カジノ、像も入れる。像はカニの像にする。調査中(`docs/design/gifts-2-survey.md` の予定)。タイルの番号(0〜1023)に空きが無いので、番号の拡張が要る見込み。実装は調査の後。画面の名前に「Claude」を入れるかは持ち主の判断(主の会話は「カニの像」を勧めた)。
+- main は作業ブランチの履歴の途中にある(`git merge-base main HEAD` が main の先頭)。取り込みは履歴を進めるだけで済む。
 
 ## Cloudflare Pages(2026-12-30 に持ち主が別のチャットで設定)
 
