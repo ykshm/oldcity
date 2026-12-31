@@ -1,0 +1,837 @@
+# Programmatic pixel-art generator for clock-tower proposals a, b, and c (48x48, 14-colour palette).
+# usage: python3 -I art/gifts/incoming/clock-tower/source/clock-tower-draw.txt art/gifts/incoming/clock-tower
+
+import math
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+def _make_a():
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+    def apply_shadow(g, x, y):
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            cur = g[y][x]
+            if cur == 'g':
+                g[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                g[y][x] = 'd'
+            elif cur == 't':
+                g[y][x] = 's'
+
+    def draw_tree_cluster(g, put, cx, cy, kind='large'):
+        if kind == 'medium':
+            pts_G = [
+                (0, -1), (1, -1),
+                (-1, 0), (0, 0), (1, 0), (2, 0),
+                (-1, 1), (0, 1), (1, 1), (2, 1),
+                (0, 2), (1, 2),
+            ]
+            for dx, dy in pts_G:
+                put(cx + dx, cy + dy, 'G')
+            for dx, dy in [(0, -1), (-1, 0), (0, 0)]:
+                put(cx + dx, cy + dy, 'g')
+            put(cx + 2, cy + 1, 'k')
+            put(cx + 1, cy + 2, 'k')
+            for dx, dy in [(3, 1), (2, 2), (1, 3), (2, 3)]:
+                apply_shadow(g, cx + dx, cy + dy)
+        else:
+            pts_G = [
+                (-1, -2), (0, -2), (1, -2),
+                (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+                (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0),
+                (-1, 1), (0, 1), (1, 1), (2, 1),
+                (0, 2), (1, 2),
+            ]
+            for dx, dy in pts_G:
+                put(cx + dx, cy + dy, 'G')
+            for dx, dy in [(-1, -2), (-2, -1), (-1, -1), (0, -1), (-1, 0)]:
+                put(cx + dx, cy + dy, 'g')
+            put(cx + 2, cy + 1, 'k')
+            put(cx + 1, cy + 2, 'k')
+            for dx, dy in [(3, 0), (3, 1), (2, 2), (3, 2), (1, 3), (2, 3)]:
+                apply_shadow(g, cx + dx, cy + dy)
+
+    def build_a():
+        g, put, hline, vline, rect = make_canvas()
+
+        # 1. Compact stone plaza (x=12..36, y=35..42) + 6px south walkway (x=22..27, y=42..47)
+        rect(12, 35, 36, 42, 'm')
+        rect(22, 42, 27, 47, 'm')
+
+        # 2. Realistic SE ground-plane cast shadow from the 32px-tall tower & pointed spire!
+        # Projects down-right from the tower's ground footprint [x=16..31, y=30..35] across the
+        # east half of the plaza ('d') and far onto the east-southeast lawn ('G') tapering to a spire tip.
+        # Plinth base shadow right below front face (y=36..37)
+        for sx in range(18, 36):
+            apply_shadow(g, sx, 36)
+        for sx in range(28, 37):
+            apply_shadow(g, sx, 37)
+        # Long diagonal tower shaft shadow band projecting SE from right base (x=31, y=29..35)
+        for step in range(1, 11):
+            y_top = 29 + (step // 2)
+            y_bot = 35 + ((step + 1) // 2)
+            for sy in range(y_top, y_bot + 1):
+                apply_shadow(g, 31 + step, sy)
+        # Pointed spire shadow apex at east-southeast end (x=42..44, y=36..39)
+        for sy in range(35, 40):
+            apply_shadow(g, 42, sy)
+        for sy in range(36, 39):
+            apply_shadow(g, 43, sy)
+        apply_shadow(g, 44, 37)
+
+        # 3. Four clearly separated 's' wooden park benches on the plaza
+        # Two horizontal front benches (y=40)
+        hline(16, 18, 40, 's')
+        put(16, 41, 'd'); put(18, 41, 'd')
+        hline(30, 32, 40, 's')
+        put(30, 41, 'd'); put(32, 41, 'd')
+        # Two vertical side benches (x=13 and x=35, y=36..38)
+        vline(13, 36, 38, 's')
+        vline(14, 36, 38, 'd')
+        vline(35, 36, 38, 's')
+        vline(36, 36, 38, 'd')
+
+        # Symmetrical terracotta flower planters flanking the south walkway entrance
+        put(20, 41, 'r'); put(20, 42, 't')
+        put(29, 41, 'r'); put(29, 42, 't')
+
+        # 4. Upright Brick Clock Tower (total shaft width 14px: x=17..30, total height 32px: y=4..35)
+        # 4a. Sunlit Left Wall (x=17..19, 3px wide) in 't' lit brick with 45-deg down-left '/' top bevel
+        vline(19, 11, 29, 't')
+        vline(18, 12, 30, 't')
+        vline(17, 13, 31, 't')
+        # Left-wall stone cornice bevels ('/') matching front horizontal stone bands
+        put(19, 10, 'l'); put(18, 11, 'l'); put(17, 12, 'l')
+        put(19, 22, 'l'); put(18, 23, 'l'); put(17, 24, 'l')
+        # Subtle side slit windows on sunlit left wall
+        put(18, 17, 's'); put(18, 18, 's')
+        put(18, 26, 's'); put(18, 27, 's')
+
+        # 4b. Upright Front Wall (x=20..30, 11px wide, centered at cx=25) in 's' shaded brick
+        rect(20, 11, 30, 29, 's')
+
+        # Horizontal 'l' stone cornice bands (top eave y=11, mid stringcourse y=23)
+        hline(20, 29, 11, 'l'); put(30, 11, 'm')
+        hline(20, 29, 23, 'l'); put(30, 23, 'm')
+
+        # Alternating 'l' stone quoins along front-left corner (x=20) and right edge (x=30)
+        # Kept clear of y=16..18 so the Ø9px white clock circle has rich 's' brick contrast on all 4 sides!
+        for qy in (13, 15, 19, 21, 25, 27, 29):
+            put(20, qy, 'l')
+            put(30, qy, 'l')
+        # Subtle shaded right edge line on non-quoin rows for 3D crispness
+        put(30, 11, 'm')
+        put(30, 23, 'm')
+
+        # Centered narrow slit window on lower brick stage (cx=25, y=25..27) with 'l' stone sill
+        vline(25, 25, 27, 'k')
+        put(25, 28, 'l')
+
+        # 4c. Pointed Copper-Patina Green Roof (y=4..10) + Golden Weathervane at (25, 4)
+        # Outer left silhouette uses 'G'/'w' so it NEVER blends into the 'g' lawn background,
+        # with 'g'/'w' sunlit copper highlight tucked cleanly 1px inside the left slope!
+        put(25, 4, 'y')  # golden weathervane dot
+        put(25, 5, 'G')
+        put(24, 6, 'w'); put(25, 6, 'g'); put(26, 6, 'G')
+        put(23, 7, 'G'); put(24, 7, 'g'); hline(25, 27, 7, 'G')
+        put(22, 8, 'G'); put(23, 8, 'g'); hline(24, 28, 8, 'G')
+        put(21, 9, 'G'); put(22, 9, 'g'); hline(23, 29, 9, 'G')
+        put(20, 10, 'G'); put(21, 10, 'g'); put(22, 10, 'g'); hline(23, 30, 10, 'G')
+
+        # 4d. Frontal Round White Clock Face (cx=25, cy=17, diameter 9px, R=4)
+        cx, cy = 25, 17
+        for dy in range(-4, 5):
+            for dx in range(-4, 5):
+                if dx * dx + dy * dy <= 20:
+                    put(cx + dx, cy + dy, 'w')
+
+        # 4 'd' cardinal hour dots at 12, 3, 6, 9 o'clock (NO numbers!)
+        put(cx, cy - 3, 'd')
+        put(cx + 3, cy, 'd')
+        put(cx, cy + 3, 'd')
+        put(cx - 3, cy, 'd')
+
+        # 2 'k' clock hands pointing to ~10:10
+        put(cx, cy, 'k')
+        # Short hour hand toward 10 o'clock
+        put(cx - 1, cy - 1, 'k')
+        put(cx - 2, cy - 1, 'k')
+        # Long minute hand toward 2 o'clock
+        put(cx + 1, cy - 1, 'k')
+        put(cx + 2, cy - 2, 'k')
+
+        # 4e. Wider Stepped Stone Base Plinth (x=16..31, y=30..35) & 3x4 Arched Entrance Doorway
+        # Sunlit left stone plinth face (x=16..19) with clean 45-deg '/' bevel in 'l' (reserving 'w' for clock!)
+        vline(19, 30, 35, 'l')
+        vline(18, 31, 35, 'l')
+        vline(17, 32, 35, 'l')
+        vline(16, 33, 34, 'l'); put(16, 35, 'm')
+
+        # Front stone plinth face (x=20..31, y=30..35)
+        hline(20, 30, 30, 'l'); put(31, 30, 'm')
+        rect(20, 31, 31, 35, 'm')
+        vline(20, 31, 35, 'l')  # sunlit front-left stone corner
+        vline(31, 31, 35, 'd')  # shaded front-right stone edge
+
+        # Centered 3x4 dark 'k' arched doorway (x=24..26, y=32..35) with 'l' stone arch surround
+        hline(24, 26, 31, 'l')
+        put(23, 32, 'l'); put(24, 32, 'l'); put(25, 32, 'k'); put(26, 32, 'l')
+        vline(23, 33, 35, 'l')
+        rect(24, 33, 26, 35, 'k')
+        # Light stone threshold step at y=36
+        hline(24, 26, 36, 'l')
+
+        # 5. Three G/g/k pixel-cluster park trees on surrounding lawn (strictly within 2..45)
+        draw_tree_cluster(g, put, 8, 14, 'large')
+        draw_tree_cluster(g, put, 6, 35, 'large')
+        draw_tree_cluster(g, put, 39, 13, 'large')
+
+        # Subtle Micropolis lawn texture dots (strictly within 3..44)
+        for x, y, c in [
+            (5, 5, 'G'), (15, 6, 't'), (33, 5, 'G'), (43, 6, 't'),
+            (4, 24, 't'), (12, 24, 'G'), (35, 22, 'G'), (43, 24, 't'),
+            (39, 43, 'G'), (6, 43, 'G'), (15, 44, 't'), (32, 44, 'G'),
+        ]:
+            if g[y][x] == 'g':
+                g[y][x] = c
+
+        return g
+    return build_a()
+
+def _make_b():
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+    def apply_shadow(g, x, y):
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            cur = g[y][x]
+            if cur == 'g':
+                g[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                g[y][x] = 'd'
+            elif cur == 't':
+                g[y][x] = 's'
+
+    def draw_tree_cluster(put, cx, cy, kind='large'):
+        if kind == 'sw_lush':
+            # Lush 5x4 corner canopy fitting cleanly within y=42..45, x=5..9
+            pts_G = [
+                (-1, -1), (0, -1), (1, -1),
+                (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0),
+                (-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1),
+                (-1, 2), (0, 2), (1, 2),
+            ]
+            for dx, dy in pts_G:
+                put(cx + dx, cy + dy, 'G')
+            for dx, dy in [(-1, -1), (0, -1), (-1, 0), (0, 0)]:
+                put(cx + dx, cy + dy, 'g')
+            put(cx + 2, cy + 1, 'k')
+            put(cx + 1, cy + 2, 'k')
+        else:
+            pts_G = [
+                (-1, -2), (0, -2), (1, -2),
+                (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+                (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0),
+                (-1, 1), (0, 1), (1, 1), (2, 1),
+                (0, 2), (1, 2),
+            ]
+            for dx, dy in pts_G:
+                put(cx + dx, cy + dy, 'G')
+            for dx, dy in [(-1, -1), (0, -1), (-1, 0)]:
+                put(cx + dx, cy + dy, 'g')
+            put(cx + 2, cy + 1, 'k')
+            put(cx + 1, cy + 2, 'k')
+
+    def build_b():
+        g, put, hline, vline, rect = make_canvas()
+
+        # ==========================================================================
+        # 1. PAVED PLAZA & TWO CONNECTING WALKS (drawn first so shadows fall naturally)
+        # ==========================================================================
+        # Paved square: x=11..36, y=36..42 ('m')
+        rect(11, 36, 36, 42, 'm')
+        # South walk (6px wide): x=22..27, y=42..47 ('m')
+        rect(22, 42, 27, 47, 'm')
+        # West walk (4px wide): x=0..11, y=38..41 ('m')
+        rect(0, 38, 11, 41, 'm')
+
+        # ==========================================================================
+        # 2. CRISP GEOMETRIC CAST SHADOWS (Top-Left Sun -> Down-Right 45-deg Shadows)
+        # ==========================================================================
+        # 2a. 1-story Civic Hall Base ground shadow (east of x=37, south of y=35)
+        for sy in range(29, 38):
+            dx_end = 40 if sy <= 36 else 39
+            for sx in range(38, dx_end + 1):
+                apply_shadow(g, sx, sy)
+        for sx in range(12, 38):
+            apply_shadow(g, sx, 36)
+
+        # 2b. Tall 32px Clock Tower + Pointed Spire razor-straight geometric shadow!
+        #     Upper 45-deg '\' shaft shadow edge from (32, 16) -> (40, 24),
+        #     meeting a sharp triangular spire shadow tip reaching (44, 26),
+        #     and sweeping diagonally down-right across the right wing and SE lawn.
+        for sy in range(16, 37):
+            if sy <= 23:
+                # Straight 45-deg '\' upper edge of tower shaft shadow
+                x_max = 32 + (sy - 16)  # 32 at y=16 .. 39 at y=23
+            elif sy <= 26:
+                # Pointed spire shadow tapering out to x=44 at y=26
+                x_max = 40 + (sy - 23) + (1 if sy == 26 else 0)  # 41, 42, 44
+            elif sy <= 30:
+                # Lower slope of spire shadow tapering back to tower shaft width (x=42)
+                x_max = 44 - (sy - 26) // 2  # 44, 43, 43, 42
+            else:
+                # Lower tower shaft shadow edge angling into right-wing shadow
+                x_max = max(40, 42 - (sy - 30))
+            for sx in range(32, min(44, x_max) + 1):
+                apply_shadow(g, sx, sy)
+
+        # Diagonal shadow cast by tall central tower across the NE corner of the front plaza
+        for sx in range(31, 37):
+            apply_shadow(g, sx, 37)
+        for sx in range(33, 37):
+            apply_shadow(g, sx, 38)
+
+        # ==========================================================================
+        # 3. LOW SYMMETRICAL 1-STORY BRICK-AND-STONE CIVIC HALL / GATEHOUSE BASE
+        #    Span: x=10..37, y=27..35 (3px sunlit 't' left wall x=10..12 matching tower scale
+        #    + symmetrical front wings & recessed 'd' flat roof flanks!)
+        # ==========================================================================
+        # 3a. Sunlit 1:1 oblique left wall ('t'): x=10..12 with 45-deg '/' top bevel
+        for d, wx in enumerate([12, 11, 10], start=1):
+            wy_top = 27 + d  # 28, 29, 30 -> at x=10: y=30..35 (H=5 wall + 1px stone cap)
+            vline(wx, wy_top, 35, 't')
+            put(wx, wy_top, 'l')  # sunlit stone parapet cap along 45-deg bevel
+        # Side window on sunlit left wall
+        put(11, 32, 'k'); put(11, 33, 's')
+
+        # 3b. Symmetrical recessed flat roof flanks ('d') on left (x=13..16) and right (x=32..37), y=27..30
+        rect(13, 27, 16, 30, 'd')
+        hline(13, 16, 27, 'l')   # back stone parapet
+        vline(13, 27, 30, 'l')   # left stone parapet return
+        hline(14, 16, 28, 'k')   # crisp 1px inner parapet shadow
+
+        rect(32, 27, 37, 30, 'd')
+        hline(32, 37, 27, 'l')   # back stone parapet
+        vline(37, 27, 30, 's')   # shaded east brick parapet
+        hline(32, 36, 28, 'k')   # crisp 1px inner parapet shadow
+        vline(36, 28, 29, 'k')
+        # Diagonal tower shadow falling across the inner half of the right wing roof (x=32..34)
+        put(32, 27, 'm'); put(33, 27, 'm'); put(34, 27, 'm')
+        rect(32, 29, 33, 30, 'k')
+
+        # 3c. Symmetrical Left (x=13..19) & Right (x=32..37) 1-Story Brick Front Wings (y=31..35, H=5)
+        rect(13, 31, 19, 35, 's')
+        rect(32, 31, 37, 35, 's')
+        # Continuous 'l' stone cornice at y=31 (darkened to 'm' at x=32..34 by tower shadow)
+        hline(13, 19, 31, 'l')
+        hline(32, 37, 31, 'l')
+        hline(32, 34, 31, 'm')
+
+        # Outer corner stone quoins of the Civic Hall Base (x=13 and x=37)
+        for qy in (32, 34):
+            put(13, qy, 'l')
+            put(37, qy, 'm')
+
+        # Paired rhythmic 'k' arched windows (x=15,17 on Left Wing; x=33,35 on Right Wing)
+        for wx in (15, 17, 33, 35):
+            put(wx, 32, 'k')
+            put(wx, 33, 'k')
+            put(wx, 34, 'l')  # crisp stone window sill
+
+        # ==========================================================================
+        # 4. CENTRAL UPRIGHT BRICK CLOCK TOWER (x=17..31, y=4..35: 15px wide x 32px tall!)
+        #    - 3px sunlit 't' left wall: x=17..19
+        #    - 12px upright 's' front wall: x=20..31
+        # ==========================================================================
+        # 4a. Sunlit 't' left wall (x=17..19, rising from Civic Hall roof up to spire eaves y=11)
+        vline(17, 11, 30, 't')
+        vline(18, 11, 30, 't')
+        vline(19, 12, 30, 't')
+        # Narrow side stairwell slits on sunlit left wall
+        put(18, 17, 'k'); put(18, 18, 's'); put(18, 19, 's')
+        put(18, 27, 'k'); put(18, 28, 's')
+
+        # 4b. Upright 's' front brick wall (x=20..31, y=12..35)
+        rect(20, 12, 31, 35, 's')
+
+        # Stone eave cornice (y=12) + mid-tower stone belt-course (y=25) + lower belt-course (y=31)
+        hline(20, 30, 12, 'l'); put(31, 12, 'm')
+        put(17, 11, 'l'); put(18, 11, 'l'); put(19, 12, 'l')
+
+        hline(20, 30, 25, 'l'); put(31, 25, 'm')
+        put(17, 24, 'l'); put(18, 24, 'l'); put(19, 25, 'l')
+
+        hline(20, 30, 31, 'l'); put(31, 31, 'm')
+
+        # Crisp 'l' stone corner quoins along x=20 and x=31
+        for qy in range(13, 36, 2):
+            if qy not in (12, 25, 31):
+                put(20, qy, 'l')
+                put(31, qy, 'l')
+        for qy in range(14, 36, 2):
+            if qy not in (12, 25, 31):
+                put(31, qy, 'd')
+
+        # Belfry 3-lancet arched gallery (y=27..29) between clock stage & gatehouse portal
+        for lx in (23, 25, 27):
+            put(lx, 27, 'k')
+            put(lx, 28, 'k')
+            put(lx, 29, 'l')
+
+        # Grand Arched Gatehouse Entrance Portal at base of tower (centered at x=25, y=31..35)
+        put(25, 31, 'w')  # stone arch keystone
+        for py in range(32, 36):
+            put(23, py, 'l')
+            put(27, py, 'l')
+        put(24, 32, 'l'); put(25, 32, 'k'); put(26, 32, 'l')
+        rect(24, 33, 26, 35, 'k')
+        hline(24, 26, 35, 'd')
+        put(25, 35, 'l')
+
+        # Warm golden entrance lanterns flanking the portal
+        put(22, 33, 'y')
+        put(28, 33, 'y')
+
+        # ==========================================================================
+        # 5. STEEP POINTED DARK-SLATE PYRAMID ROOF (y=4..11)
+        #    - Needle-sharp 2px finial spire point ('y' at y=4, 'o' bronze collar at y=5)
+        #    - Steep bell-cast slate pyramid ('m' sunlit left slope, 'd' main/right slope, 'k' right shadow edge)
+        # ==========================================================================
+        put(24, 4, 'y')   # gleaming golden finial tip at y=4
+        put(24, 5, 'o')   # bronze finial orb at y=5 -> unmistakably steep, sharp spire apex!
+
+        pyramid_rows = [
+            # (y, x_left, x_hip_end_m, x_right)
+            (6,  23, 23, 25),
+            (7,  22, 23, 26),
+            (8,  21, 22, 27),
+            (9,  20, 21, 28),
+            (10, 18, 20, 30),  # bell-cast eave flare
+            (11, 17, 19, 31),  # full 15px eave overhang (17..19 'm' over left wall, 20..31 'd'/'k' over front wall)
+        ]
+        for ry, xl, xm, xr in pyramid_rows:
+            for rx in range(xl, xm + 1):
+                put(rx, ry, 'm')
+            for rx in range(xm + 1, xr):
+                put(rx, ry, 'd')
+            put(xr, ry, 'k')
+
+        # ==========================================================================
+        # 6. FRONTAL ROUND WHITE CLOCK FACE (Ø11px, R=5, centered at cx=25, cy=18)
+        #    - Perfectly round 'w' white dial (Bresenham R=5: 5,7,9,11,11,11,11,11,9,7,5)
+        #    - 4 'd' cardinal dots at 12, 3, 6, 9 o'clock
+        #    - 2 razor-crisp 1px diagonal 'k' hands at ~10:10 (short hour + long minute, NO digits!)
+        # ==========================================================================
+        cx, cy = 25, 18
+        for dy in range(-5, 6):
+            for dx in range(-5, 6):
+                if dx * dx + dy * dy <= 29:
+                    put(cx + dx, cy + dy, 'w')
+
+        # 4 'd' cardinal hour dots at 12, 3, 6, 9 o'clock
+        put(cx, cy - 4, 'd')  # 12 o'clock (25, 14)
+        put(cx + 4, cy, 'd')  #  3 o'clock (29, 18)
+        put(cx, cy + 4, 'd')  #  6 o'clock (25, 22)
+        put(cx - 4, cy, 'd')  #  9 o'clock (21, 18)
+
+        # 2 'k' hands at ~10:10 + center arbor
+        put(cx, cy, 'k')              # center pivot (25, 18)
+        # Short hour hand (~10 o'clock, 2 steps up-left)
+        put(cx - 1, cy - 1, 'k')      # (24, 17)
+        put(cx - 2, cy - 2, 'k')      # (23, 16)
+        # Long minute hand (~:10, 3 steps up-right)
+        put(cx + 1, cy - 1, 'k')      # (26, 17)
+        put(cx + 2, cy - 2, 'k')      # (27, 16)
+        put(cx + 3, cy - 3, 'k')      # (28, 15)
+
+        # ==========================================================================
+        # 7. PLAZA FOUNTAIN TROUGH, 3 WOODEN BENCHES & 2 LUSH CORNER TREES
+        # ==========================================================================
+        # Small 4x3 blue stone fountain trough ('b'/'B'/'w') on left of plaza: water x=14..17, y=38..40
+        hline(14, 17, 37, 'l')
+        vline(13, 38, 40, 'l')
+        vline(18, 38, 40, 'd')
+        hline(14, 17, 41, 'd')
+        rect(14, 38, 17, 40, 'b')
+        hline(14, 16, 38, 'B')
+        put(14, 39, 'B')
+        put(15, 39, 'w')  # central water jet
+        put(16, 40, 'w')  # surface ripple highlight
+
+        # 3 's' wooden benches with subtle 1px 'd' under-shadow on clean 'm' plaza paving
+        for bx, by in [(19, 40), (29, 38), (32, 41)]:
+            put(bx, by, 's');     put(bx + 1, by, 's')
+            put(bx, by + 1, 'd'); put(bx + 1, by + 1, 'd')
+
+        # 2 lush 'G'/'g'/'k' corner trees framing the plaza (strictly inside 2..45!)
+        draw_tree_cluster(put, 7, 43, 'sw_lush')   # SW corner tree (x=5..9, y=42..45)
+        draw_tree_cluster(put, 39, 41, 'large')    # SE corner tree (x=37..41, y=39..43)
+
+        # Classic sparse 1px Micropolis lawn texture dots ('G' and 't')
+        lawn_dots = [
+            (5, 6, 'G'), (12, 5, 't'), (35, 6, 'G'), (42, 9, 't'),
+            (4, 17, 't'), (11, 16, 'G'), (37, 13, 't'),
+            (5, 28, 'G'), (43, 36, 't'), (16, 44, 'G'), (32, 44, 't'),
+        ]
+        for dx, dy, dc in lawn_dots:
+            if 2 <= dx <= 45 and 2 <= dy <= 45 and g[dy][dx] == 'g':
+                g[dy][dx] = dc
+
+        return g
+    return build_b()
+
+def _make_c():
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+    def apply_shadow_pixel(g, x, y):
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            cur = g[y][x]
+            if cur == 'g':
+                g[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                g[y][x] = 'd'
+            elif cur == 't':
+                g[y][x] = 's'
+
+    def draw_shade_tree(put, cx, cy, size='large'):
+        """Lush 1989 Micropolis G/g/k shade tree canopy with top-left sunlit foliage and SE shadow."""
+        if size == 'large':
+            pts = [
+                (-1, -3), (0, -3), (1, -3),
+                (-2, -2), (-1, -2), (0, -2), (1, -2), (2, -2),
+                (-3, -1), (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1), (3, -1),
+                (-3, 0), (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (3, 0),
+                (-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1), (3, 1),
+                (-1, 2), (0, 2), (1, 2), (2, 2),
+                (1, 3), (2, 3),
+            ]
+            for dx, dy in pts:
+                put(cx + dx, cy + dy, 'G')
+            # Top-left sunlit leaf clusters
+            for dx, dy in [(-1, -2), (0, -2), (-2, -1), (-1, -1), (-2, 0), (-1, 0)]:
+                put(cx + dx, cy + dy, 'g')
+            # Deep interior/under-canopy 'k' shadow accents + 's' trunk glimpse
+            for dx, dy in [(2, 0), (2, 1), (1, 2), (-1, 1)]:
+                put(cx + dx, cy + dy, 'k')
+            put(cx, cy + 2, 's')
+        else:
+            pts = [
+                (-1, -2), (0, -2), (1, -2),
+                (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+                (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0),
+                (-1, 1), (0, 1), (1, 1), (2, 1),
+                (0, 2), (1, 2), (2, 2),
+            ]
+            for dx, dy in pts:
+                put(cx + dx, cy + dy, 'G')
+            for dx, dy in [(-1, -1), (0, -1), (-1, 0)]:
+                put(cx + dx, cy + dy, 'g')
+            put(cx + 2, cy + 0, 'k')
+            put(cx + 1, cy + 1, 'k')
+            put(cx, cy + 2, 's')
+
+    def build_c():
+        g, put, hline, vline, rect = make_canvas()
+
+        # --------------------------------------------------------------------------
+        # 1. ROUNDED GARDEN PLAZA (x=12..36, y=35..43) + 6px SOUTH WALKWAY (x=22..27, y=43..47)
+        # --------------------------------------------------------------------------
+        plaza_rows = [
+            (35, 16, 33),
+            (36, 12, 36),
+            (37, 12, 36),
+            (38, 12, 36),
+            (39, 12, 36),
+            (40, 13, 35),
+            (41, 15, 33),
+            (42, 18, 30),
+            (43, 21, 28),
+        ]
+        for py, x0, x1 in plaza_rows:
+            hline(x0, x1, py, 'm')
+
+        # 6px straight South walkway exiting cleanly across outer 2px (x=22..27, y=43..47)
+        rect(22, 43, 27, 47, 'm')
+
+        # Crisp 'l' light-stone inner decorative arc inside the semi-circular plaza
+        inner_arc = [
+            (14, 37), (14, 38), (14, 39), (15, 40), (16, 40), (17, 41), (18, 41), (19, 42), (20, 42), (21, 42),
+            (34, 37), (34, 38), (34, 39), (33, 40), (32, 40), (31, 41), (30, 41), (29, 42), (28, 42),
+        ]
+        for ax, ay in inner_arc:
+            put(ax, ay, 'l')
+        # Central stone entrance step apron
+        hline(22, 29, 36, 'l')
+
+        # --------------------------------------------------------------------------
+        # 2. LONG DIAGONAL DOWN-RIGHT CAST SHADOW ('G' on lawn, 'd' on 'm'/'l' plaza)
+        # --------------------------------------------------------------------------
+        # Diagonal tower shaft + pointed spire shadow stretching across East lawn & SE plaza
+        for sy in range(20, 36):
+            x_end = min(43, 32 + (sy - 20))
+            for sx in range(32, x_end + 1):
+                apply_shadow_pixel(g, sx, sy)
+        # Crisp pointed spire shadow tip on East lawn (x=42..44, y=33..35)
+        for sx, sy in [(43, 34), (44, 35), (43, 36)]:
+            apply_shadow_pixel(g, sx, sy)
+        # Front base & shaft shadow sweeping diagonally across SE plaza while leaving SW promenade sunlit
+        shadow_bands = [
+            (36, 18, 42),
+            (37, 20, 41),
+            (38, 26, 40),
+            (39, 29, 38),
+        ]
+        for sy, x0, x1 in shadow_bands:
+            for sx in range(x0, x1 + 1):
+                apply_shadow_pixel(g, sx, sy)
+
+        # --------------------------------------------------------------------------
+        # 3. PLUMP FLORAL SHRUB BORDERS ('G' cushions with 'r'/'y'/'o' flower clusters) & 3 's' BENCHES
+        # --------------------------------------------------------------------------
+        # West curved shrub border hugging left rim of rounded plaza
+        west_shrub = [
+            (10, 36), (11, 36), (9, 37), (10, 37), (11, 37), (9, 38), (10, 38), (11, 38),
+            (10, 39), (11, 39), (10, 40), (11, 40), (12, 40),
+            (12, 41), (13, 41), (14, 41), (14, 42), (15, 42), (16, 42), (17, 42),
+            (18, 43), (19, 43), (20, 43),
+        ]
+        for hx, hy in west_shrub:
+            put(hx, hy, 'G')
+        # Clustered rose ('r') and marigold ('y'/'o') flower patches inside West shrub cushion
+        for fx, fy, fc in [
+            (10, 37, 'r'), (10, 38, 'r'),
+            (11, 40, 'y'), (12, 41, 'o'),
+            (15, 42, 'r'), (16, 42, 'y'),
+            (19, 43, 'y'),
+        ]:
+            put(fx, fy, fc)
+
+        # East curved shrub border hugging right rim of rounded plaza
+        east_shrub = [
+            (37, 36), (38, 36), (37, 37), (38, 37), (39, 37), (37, 38), (38, 38), (39, 38),
+            (37, 39), (38, 39), (36, 40), (37, 40), (38, 40),
+            (34, 41), (35, 41), (36, 41), (31, 42), (32, 42), (33, 42), (34, 42),
+            (29, 43), (30, 43),
+        ]
+        for hx, hy in east_shrub:
+            put(hx, hy, 'G')
+        # Clustered flower patches inside East shrub cushion
+        for fx, fy, fc in [
+            (38, 37, 'y'), (38, 38, 'o'),
+            (37, 40, 'r'), (35, 41, 'r'),
+            (32, 42, 'y'), (33, 42, 'y'),
+            (29, 43, 'r'),
+        ]:
+            put(fx, fy, fc)
+
+        # 3 's' wooden park benches clearly positioned on the stone plaza promenade
+        # Bench 1: West plaza bench
+        hline(15, 17, 38, 's')
+        put(15, 39, 'd'); put(17, 39, 'd')
+        # Bench 2: SW plaza bench flanking walkway approach
+        hline(18, 20, 40, 's')
+        put(18, 41, 'd'); put(20, 41, 'd')
+        # Bench 3: SE plaza bench symmetrically flanking walkway approach
+        hline(29, 31, 40, 's')
+        put(29, 41, 'd'); put(31, 41, 'd')
+
+        # --------------------------------------------------------------------------
+        # 4. UPRIGHT CARILLON BRICK CLOCK TOWER (x=17..31, y=4..35) + FLARED BASE (x=15..33, y=31..35)
+        # --------------------------------------------------------------------------
+        # 4a. Sunlit Left Brick Wall (x=17..19, 't') with 45-deg top oblique roof line
+        vline(19, 10, 30, 't')
+        vline(18, 10, 30, 't')
+        vline(17, 11, 30, 't')
+        # Side open belfry arch on sunlit left face (x=18, y=11..13) framed cleanly by 't' brick
+        put(18, 11, 'k'); put(18, 12, 'o'); put(18, 13, 'k')
+        # Narrow vertical stairwell slits on sunlit left brick wall
+        put(18, 19, 's'); put(18, 20, 's')
+        put(18, 25, 's'); put(18, 26, 's')
+
+        # 4b. Upright Front Brick Wall (x=20..31, y=10..30, 's')
+        rect(20, 10, 31, 30, 's')
+
+        # Continuous / banded 'l' stone corner pilaster strips (x=20 and x=31)
+        for py in range(10, 31):
+            put(20, py, 'm' if py in (17, 23) else 'l')
+            put(31, py, 'm' if py % 3 == 1 else 'l')
+
+        # Horizontal 'l' stone belfry sill / cornice band at y=14 (keeping 'w' exclusive to the clock face!)
+        hline(17, 30, 14, 'l')
+        put(31, 14, 'm')
+        # Molded 'l' stone belt-course at y=28 below the clock face
+        hline(17, 30, 28, 'l')
+        put(31, 28, 'm')
+        # Small twin gallery lancet slits at y=29 echoing twin belfry arches & twin entrance portals
+        put(23, 29, 'k'); put(28, 29, 'k')
+
+        # 4c. Twin-Arch Open Carillon Belfry Loggia (y=10..13)
+        # Distinct paired stone arch lintels at y=10 separated by 's' brick spandrel
+        put(23, 10, 'l'); put(24, 10, 'l')
+        put(27, 10, 'l'); put(28, 10, 'l')
+        # Central 3D stone carillon mullion column (x=25..26, y=11..13)
+        vline(25, 11, 13, 'l')
+        vline(26, 11, 13, 'm')
+        # Two 2x3 'k' arched openings (x=23..24 & x=27..28, y=11..13) revealing hanging 'y'/'o' golden bells!
+        for bx in (23, 27):
+            rect(bx, 11, bx + 1, 13, 'k')
+            put(bx, 11, 'o')       # bronze bell crown / yoke at arch top
+            put(bx, 12, 'y')       # gleaming sunlit golden bell left flare
+            put(bx + 1, 12, 'o')   # warm bronze-gold bell right flare
+
+        # 4d. Steep Two-Tier Pointed Dark-Slate & Copper-Green Lantern Spire (y=4..9)
+        # Golden finial at y=4
+        put(25, 4, 'y')
+        # Steep upper pointed copper-green ('G') & dark-slate ('d') spire cone (y=5..6: 3px -> 5px)
+        put(24, 5, 'G'); put(25, 5, 'G'); put(26, 5, 'd')
+        put(23, 6, 'G'); put(24, 6, 'G'); put(25, 6, 'G'); put(26, 6, 'd'); put(27, 6, 'd')
+        # Stepped open carillon lantern collar stage (y=7, x=22..28)
+        put(22, 7, 'l'); put(23, 7, 'm'); put(24, 7, 'k')
+        put(25, 7, 'y'); put(26, 7, 'k'); put(27, 7, 'd'); put(28, 7, 'k')
+        # Lower flared copper-green ('G' sunlit left) & dark-slate ('d' shaded right) roof tier (y=8..9)
+        hline(19, 24, 8, 'G'); hline(25, 29, 8, 'd'); put(30, 8, 'k')
+        hline(18, 24, 9, 'G'); hline(25, 30, 9, 'd'); put(31, 9, 'k')
+        # 45-deg oblique left roof eave overhang tip at (17, 10)
+        put(17, 10, 'G')
+
+        # 4e. Frontal Round White Clock Face (Ø9px centered at cx=25, cy=21: x=21..29, y=17..25)
+        cx, cy = 25, 21
+        for dy in range(-4, 5):
+            for dx in range(-4, 5):
+                if dx * dx + dy * dy <= 20:
+                    put(cx + dx, cy + dy, 'w')
+        # 4 crisp 'd' cardinal hour dots at 12, 3, 6, 9 o'clock (NO digits!)
+        put(cx, cy - 4, 'd')  # 12 o'clock
+        put(cx + 4, cy, 'd')  # 3 o'clock
+        put(cx, cy + 4, 'd')  # 6 o'clock
+        put(cx - 4, cy, 'd')  # 9 o'clock
+        # Center pivot + 2 crisp 'k' clock hands at ~10:10
+        put(cx, cy, 'k')          # center arbor
+        put(cx - 1, cy - 1, 'k')  # hour hand (~10 o'clock, shorter)
+        put(cx - 2, cy - 1, 'k')
+        put(cx + 1, cy - 1, 'k')  # minute hand (~:10 / 2 o'clock, longer)
+        put(cx + 2, cy - 2, 'k')
+
+        # 4f. Flared Buttressed Stone Base (x=15..33, y=30..35) with Twin Dark 'k' Entrance Portals
+        # Upper flared chamfer molding at y=30 (x=16..32)
+        hline(16, 31, 30, 'l')
+        put(32, 30, 'm')
+        # Sunlit left stepped stone buttress wing (x=15..19, y=31..35) with 45-deg oblique ground bevel
+        rect(15, 31, 19, 33, 'l')
+        hline(16, 19, 34, 'l')
+        hline(17, 19, 35, 'l')
+        hline(15, 19, 33, 'm')  # horizontal ashlar stone course joint
+        put(15, 33, 'l')
+        # Upright front dressed stone base + East buttress (x=20..33, y=31..35)
+        rect(20, 31, 33, 35, 'm')
+        vline(20, 31, 35, 'l')  # front-left buttress pier highlight
+        hline(21, 31, 31, 'l')  # stone portal architrave course
+        vline(31, 31, 35, 'l')  # front-right pilaster pier
+        vline(32, 31, 35, 'm')  # East buttress front
+        vline(33, 31, 35, 'd')  # East buttress shaded right face
+        # Central stone pier between twin entrance portals
+        vline(25, 32, 35, 'l')
+        vline(26, 32, 35, 'm')
+        # Twin dark 'k' entrance portals (2x4 each: x=23..24 & x=27..28, y=32..35)
+        rect(23, 32, 24, 35, 'k')
+        rect(27, 32, 28, 35, 'k')
+
+        # --------------------------------------------------------------------------
+        # 5. THREE G/g/k SHADE TREES ASYMMETRICALLY BALANCED ON W AND NE/SE LAWNS + LAWN DOTS
+        # --------------------------------------------------------------------------
+        draw_shade_tree(put, 8, 20, 'large')    # West park lawn mature shade tree
+        draw_shade_tree(put, 39, 10, 'large')   # NE park lawn mature shade tree
+        draw_shade_tree(put, 41, 41, 'medium')  # SE park lawn shade tree (strictly inside <= 44)
+
+        # Classic 1989 Micropolis scattered 1px lawn texture dots ('G' and 't') strictly inside 2..45
+        lawn_dots = [
+            (5, 5, 'G'), (13, 6, 't'), (32, 5, 'G'), (44, 5, 't'),
+            (4, 13, 't'), (13, 14, 'G'), (44, 18, 'G'),
+            (5, 29, 'G'), (11, 28, 't'), (44, 27, 't'),
+            (5, 39, 't'), (7, 43, 'G'), (14, 44, 'G'), (34, 44, 't'),
+        ]
+        for dx, dy, dc in lawn_dots:
+            if 2 <= dx <= 45 and 2 <= dy <= 45 and g[dy][dx] == 'g':
+                g[dy][dx] = dc
+
+        return g
+    return build_c()
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I clock-tower-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', _make_a), ('b', _make_b), ('c', _make_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'clock-tower-{letter}.png'))
+        with open(os.path.join(src_dir, f'clock-tower-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()

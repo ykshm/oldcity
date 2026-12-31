@@ -1,0 +1,1294 @@
+# Programmatic pixel-art generator for expo proposals a, b, and c (48x48, 14-colour palette).
+# usage: python3 -I art/gifts/incoming/expo/source/expo-draw.txt art/gifts/incoming/expo
+
+import math
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+def _make_a():
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+    class ObliqueScene:
+        """Exact Z-buffered 1:1 oblique 3D voxel scene (sx = gx + gz, sy = gy - gz)."""
+
+        def __init__(self, max_z=16):
+            self.max_z = max_z
+            self.vox = {}
+
+        def add_box(self, x0, y0, x1, y1, H,
+                    roof='d', west='w', south='l', eave_south='d',
+                    win_west='m', win_south=None, win_zs=(1, 2),
+                    win_step_x=3, win_step_y=3, z0=0, parapet_s='l'):
+            for gz in range(z0, z0 + H):
+                rel_z = gz - z0
+                for gy in range(y0, y1 + 1):
+                    for gx in range(x0, x1 + 1):
+                        w_col = west
+                        if (win_west and rel_z in win_zs
+                                and (y0 + 2 <= gy <= y1 - 2)
+                                and ((gy - y0 - 2) % win_step_y == 0)):
+                            w_col = win_west
+                        s_col = south
+                        if eave_south and gz == z0 + H - 1:
+                            s_col = eave_south
+                        elif (win_south and rel_z in win_zs
+                              and (x0 + 2 <= gx <= x1 - 2)
+                              and ((gx - x0 - 2) % win_step_x == 0)):
+                            s_col = win_south
+                        self.vox[(gx, gy, gz)] = {
+                            'roof': roof,
+                            'west': w_col,
+                            'south': s_col,
+                        }
+            rz = z0 + H
+            for gy in range(y0, y1 + 1):
+                for gx in range(x0, x1 + 1):
+                    existing = self.vox.get((gx, gy, rz))
+                    if existing and not existing.get('is_roof'):
+                        continue
+                    c = roof
+                    on_w = (gx == x0)
+                    on_e = (gx == x1)
+                    on_n = (gy == y0)
+                    on_s = (gy == y1)
+                    if on_w:
+                        c = 'w' if west in ('w', 't') else 'l'
+                    elif on_s:
+                        c = parapet_s
+                    elif on_n:
+                        c = 'l'
+                    elif on_e:
+                        c = 'm'
+                    elif (gy == y0 + 1 or gx == x1 - 1) and (x1 - x0 >= 4 and y1 - y0 >= 4):
+                        c = 'k'
+                    self.vox[(gx, gy, rz)] = {
+                        'is_roof': True,
+                        'color': c,
+                    }
+
+        def paint_south_screen(self, sx_target, gy_front, gz, c):
+            """Paint south facade by screen X (gx = sx_target - gz) so doors/windows stand upright."""
+            gx = sx_target - gz
+            cell = self.vox.get((gx, gy_front, gz))
+            if cell and not cell.get('is_roof'):
+                cell['south'] = c
+
+        def render(self, g, put, cast_shadows=True):
+            if cast_shadows:
+                max_h = {}
+                for (gx, gy, gz), cell in self.vox.items():
+                    if cell.get('is_roof'):
+                        if gz > max_h.get((gx, gy), 0):
+                            max_h[(gx, gy)] = gz
+                for (gx, gy), H in max_h.items():
+                    for dy in range(1, 3):
+                        for dx in range(1, 3):
+                            sx, sy = gx + dx, gy + dy
+                            if 2 <= sx <= 45 and 2 <= sy <= 45:
+                                if g[sy][sx] == 'g':
+                                    g[sy][sx] = 'G'
+                                elif g[sy][sx] in ('m', 'l'):
+                                    g[sy][sx] = 'd'
+                    for gz in range(0, H + 1):
+                        for dx in (1, 2):
+                            sx, sy = gx + gz + dx, gy - gz
+                            if 2 <= sx <= 45 and 2 <= sy <= 45:
+                                if g[sy][sx] == 'g':
+                                    g[sy][sx] = 'G'
+                                elif g[sy][sx] in ('m', 'l'):
+                                    g[sy][sx] = 'd'
+
+            for gz in range(0, self.max_z + 1):
+                for gy in range(0, SIZE):
+                    for gx in range(0, SIZE):
+                        cell = self.vox.get((gx, gy, gz))
+                        if not cell:
+                            continue
+                        sx = gx + gz
+                        sy = gy - gz
+                        if not (0 <= sx < SIZE and 0 <= sy < SIZE):
+                            continue
+                        if cell.get('is_roof'):
+                            if (gx, gy, gz + 1) not in self.vox:
+                                put(sx, sy, cell['color'])
+                        else:
+                            west_empty = (gx - 1, gy, gz) not in self.vox or self.vox[(gx - 1, gy, gz)].get('is_roof')
+                            south_empty = (gx, gy + 1, gz) not in self.vox or self.vox[(gx, gy + 1, gz)].get('is_roof')
+                            if west_empty:
+                                put(sx, sy, cell['west'])
+                            elif south_empty:
+                                put(sx, sy, cell['south'])
+
+    def draw_skylight_on_roof(put, hline, vline, rect, x0, y0, x1, y1):
+        """Crisp framed blue-glass skylight leaving dark 'd' roof margin around it."""
+        rect(x0, y0, x1, y1, 'l')
+        hline(x0, x1, y0, 'w')
+        vline(x0, y0, y1, 'w')
+        vline(x1 + 1, y0 + 1, y1, 'k')
+        hline(x0 + 1, x1 + 1, y1 + 1, 'k')
+        rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, 'b')
+        hline(x0 + 1, x1 - 1, y0 + 1, 'B')
+        vline(x1 - 1, y0 + 1, y1 - 1, 'B')
+        put(x0 + 1, y1 - 1, 'w')
+
+    def draw_grand_ribbed_dome(g, put, hline, vline, rect, cx=18, cy=13, radius=11):
+        """
+        23px-diameter Grand Circular Dome Exhibition Hall (x=7..29, y=2..24):
+        - 2px drop shadow to bottom-right (G on lawn, d on plaza, k tight base shadow)
+        - Subtle 1-2px curved cylindrical drum skirt along south/SE base + 3px front entrance canopy (w/l/k)
+        - Crisp flat 45-degree bands from top-left to bottom-right: w -> l -> m -> d (zero dithering!)
+        - 8 clean 1px radial structural ribs + apex blue-glass oculus (b/B/w)
+        """
+        r2_max = 130  # smooth 23px midpoint circle (steps: 3,5,7,8,9,9,10,10,11,11,11,11)
+
+        def in_dome(dx, dy):
+            return dx * dx + dy * dy <= r2_max
+
+        # 1. Ground/plaza cast shadow (+2..+3, +2..+3)
+        for dy in range(-radius, radius + 1):
+            for dx in range(-radius, radius + 1):
+                if in_dome(dx, dy):
+                    for sdx, sdy in ((2, 2), (3, 2), (2, 3)):
+                        sx, sy = cx + dx + sdx, cy + dy + sdy
+                        if 2 <= sx <= 45 and 2 <= sy <= 45:
+                            if g[sy][sx] == 'g':
+                                g[sy][sx] = 'G'
+                            elif g[sy][sx] in ('m', 'l'):
+                                g[sy][sx] = 'd'
+
+        # 2. Tight 'k' base shadow on SE rim + subtle 1px curved drum base along south arc
+        for dy in range(1, radius + 1):
+            for dx in range(-radius, radius + 1):
+                if in_dome(dx, dy):
+                    if dx + dy >= 6:
+                        put(cx + dx + 1, cy + dy + 2, 'k')
+                        put(cx + dx + 2, cy + dy + 1, 'k')
+                    sx, sy = cx + dx, cy + dy + 1
+                    c = 'l' if dx < -3 else ('m' if dx <= 3 else 'd')
+                    put(sx, sy, c)
+
+        # 3. Main circular dome shell: pure flat 45-degree bands (w -> l -> m -> d, zero dithering!)
+        base_band = {}
+        is_rim = {}
+        for dy in range(-radius, radius + 1):
+            for dx in range(-radius, radius + 1):
+                if not in_dome(dx, dy):
+                    continue
+                rim = not (in_dome(dx - 1, dy) and in_dome(dx + 1, dy)
+                           and in_dome(dx, dy - 1) and in_dome(dx, dy + 1))
+                is_rim[(dx, dy)] = rim
+                diag = dx + dy
+                if diag <= -7:
+                    c = 'w'
+                elif diag <= -1:
+                    c = 'l'
+                elif diag <= 6:
+                    c = 'm'
+                else:
+                    c = 'd'
+                base_band[(dx, dy)] = c
+                put(cx + dx, cy + dy, c)
+
+        # 4. 8 razor-sharp 1px structural radial ribs from apex (N, S, E, W, NE, NW, SE, SW)
+        for (dx, dy), c in base_band.items():
+            if is_rim[(dx, dy)]:
+                continue
+            if dx * dx + dy * dy <= 5:
+                continue
+            if (dx == 0) or (dy == 0) or (dx == dy) or (dx == -dy):
+                rib_c = {'w': 'l', 'l': 'm', 'm': 'd', 'd': 'm'}[c]
+                put(cx + dx, cy + dy, rib_c)
+
+        # 5. Crisp 1px perimeter cornice ring around the circular dome
+        for (dx, dy), rim in is_rim.items():
+            if not rim:
+                continue
+            diag = dx + dy
+            if diag <= -5:
+                rc = 'w'
+            elif diag <= 2:
+                rc = 'l'
+            elif diag <= 8:
+                rc = 'm'
+            else:
+                rc = 'd'
+            put(cx + dx, cy + dy, rc)
+
+        # 6. Small circular blue-glass oculus at the apex (cx, cy)
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                r2 = dx * dx + dy * dy
+                if 3 <= r2 <= 5:
+                    put(cx + dx, cy + dy, 'w' if (dx + dy <= 0) else 'm')
+                elif r2 <= 2:
+                    if dx == -1 and dy == -1:
+                        put(cx + dx, cy + dy, 'w')
+                    elif dx + dy <= 0:
+                        put(cx + dx, cy + dy, 'b')
+                    else:
+                        put(cx + dx, cy + dy, 'B')
+        put(cx - 1, cy, 'w')
+
+        # 7. Projecting 3px Front Entrance Canopy / Portal at south rim (x=14..22, y=23..26)
+        vline(23, 24, 26, 'k')
+        put(24, 25, 'd'); put(24, 26, 'd')
+        hline(14, 21, 23, 'w'); put(22, 23, 'l')
+        hline(14, 22, 24, 'l'); put(14, 24, 'w'); put(22, 24, 'm')
+        for py in (25, 26):
+            put(14, py, 'w')
+            put(15, py, 'k'); put(16, py, 'k')
+            put(17, py, 'l')
+            put(18, py, 'k')
+            put(19, py, 'l')
+            put(20, py, 'k'); put(21, py, 'k')
+            put(22, py, 'm')
+        # Crisp welcome step on plaza (y=27)
+        hline(14, 22, 27, 'l')
+        put(13, 27, 'w'); put(23, 27, 'd')
+
+    def draw_flag(put, pole_x, base_y, color):
+        """
+        4px vertical 'w' pole (base_y-3 .. base_y) flying a SOLID SINGLE-COLOR 3x2 flag
+        (pole_x+1 .. pole_x+3, base_y-3 .. base_y-2), plus 'd' pole/flag shadow on 'm' plaza.
+        """
+        # Subtle 'd' shadow on the 'm' plaza so both pole and solid flag pop at 1x
+        put(pole_x + 1, base_y, 'd')
+        put(pole_x + 2, base_y, 'd')
+        put(pole_x + 2, base_y - 1, 'd')
+        for y in range(base_y - 3, base_y + 1):
+            put(pole_x, y, 'w')
+        for dy in range(2):
+            for dx in range(1, 4):
+                put(pole_x + dx, base_y - 3 + dy, color)
+
+    def draw_round_pond(put, cx=23, cy=34):
+        """
+        Crisp 7px circular blue pond ('b' with 'B' north/east inner rim & 'w' fountain dot)
+        inside a razor-clean 1px 'w'/'l'/'d' circular stone curb.
+        """
+        def in_water(dx, dy):
+            return dx * dx + dy * dy <= 10  # 7px circle: row widths 3, 5, 7, 7, 7, 5, 3
+
+        # Exact 1px neighbor-ring stone coping curb
+        for dy in range(-4, 5):
+            for dx in range(-4, 5):
+                if not in_water(dx, dy):
+                    touches = (in_water(dx - 1, dy) or in_water(dx + 1, dy)
+                               or in_water(dx, dy - 1) or in_water(dx, dy + 1))
+                    if touches:
+                        c = 'w' if (dx + dy <= -3) else ('l' if (dx + dy <= 2) else 'd')
+                        put(cx + dx, cy + dy, c)
+
+        # 7px circular water basin
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                if in_water(dx, dy):
+                    north_or_east = (not in_water(dx, dy - 1)) or (not in_water(dx + 1, dy))
+                    put(cx + dx, cy + dy, 'B' if north_or_east else 'b')
+
+        # Single crisp 'w' central fountain jet dot (+ subtle 'l' mist pixel)
+        put(cx, cy, 'w')
+        put(cx, cy - 1, 'l')
+
+    def draw_tree_cluster(put, cx, cy, kind='large'):
+        if kind == 'small':
+            for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+                put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx + 1, cy + 2, 'k')
+        else:
+            pts = [
+                (-1, -2), (0, -2), (1, -2),
+                (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+                (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (3, 0),
+                (-1, 1), (0, 1), (1, 1), (2, 1), (3, 1),
+                (0, 2), (1, 2), (2, 2),
+            ]
+            for dx, dy in pts:
+                put(cx + dx, cy + dy, 'G')
+            for dx, dy in [(-1, -1), (0, -1), (-1, 0), (0, -2)]:
+                put(cx + dx, cy + dy, 'g')
+            put(cx + 2, cy + 1, 'k')
+            put(cx + 1, cy + 2, 'k')
+
+    def build_a():
+        g, put, hline, vline, rect = make_canvas()
+
+        # 1. Wide 'm' Paved Expo Plaza (x=6..41, y=26..41) + 8px South Avenue (x=20..27, y=41..47)
+        rect(6, 26, 41, 41, 'm')
+        vline(6, 26, 41, 'l')
+        hline(6, 19, 41, 'd')
+        hline(28, 41, 41, 'd')
+        vline(41, 26, 41, 'd')
+
+        # Connecting paved apron under East Sub-Hall (x=28..41, y=23..26) with 'd' shadow apron
+        rect(28, 23, 41, 26, 'm')
+        rect(30, 23, 41, 25, 'd')
+        rect(12, 25, 25, 26, 'd')
+
+        # 8px-wide south entrance avenue exiting cleanly across y=46..47
+        rect(20, 41, 27, 47, 'm')
+        vline(27, 42, 47, 'd')
+
+        # 2. Upper-Right Low Rectangular Sub-Exhibition Hall (gx=30..40, gy=14..23, H=4 -> roof sx=34..44, sy=10..19)
+        sc = ObliqueScene(max_z=8)
+        # Recessed covered link corridor between Grand Dome and East Sub-Hall
+        sc.add_box(27, 17, 30, 20, H=3, roof='d', west='l', south='m', eave_south='d',
+                   win_west=None, win_south=None, parapet_s='l')
+        # East Sub-Exhibition Hall
+        sc.add_box(30, 14, 40, 23, H=4, roof='d', west='w', south='l', eave_south='d',
+                   win_west='m', win_south=None, win_zs=(1, 2), parapet_s='l')
+
+        # Upright screen-aligned windows & central double entrance on East Sub-Hall south wall (gy=23)
+        for sx in (34, 40):
+            sc.paint_south_screen(sx, 23, 1, 'k')
+            sc.paint_south_screen(sx, 23, 2, 'k')
+        for sx in (36, 37, 38):
+            sc.paint_south_screen(sx, 23, 0, 'k')
+            sc.paint_south_screen(sx, 23, 1, 'k')
+            sc.paint_south_screen(sx, 23, 2, 'w')
+
+        sc.render(g, put)
+
+        # Compact blue-glass skylight centered on East Sub-Hall flat 'd' roof (roof sx=34..44, sy=10..19)
+        draw_skylight_on_roof(put, hline, vline, rect, 37, 13, 41, 16)
+        hline(36, 38, 24, 'l')
+
+        # 3. Upper-Left-Center Grand Circular Dome Exhibition Hall (cx=18, cy=13, radius=11 -> 23px diameter)
+        draw_grand_ribbed_dome(g, put, hline, vline, rect, cx=18, cy=13, radius=11)
+
+        # 4. Central Circular Blue Fountain Pond (cx=23, cy=34)
+        draw_round_pond(put, cx=23, cy=34)
+
+        # 5. 6 Ceremonial Solid Single-Color Flags (3 on left x=8..11, 3 on right x=36..39)
+        # Strictly ONE solid color per 3x2 flag (cycling r, y, b, o) on 4px 'w' poles
+        draw_flag(put, 8, 29, 'r')
+        draw_flag(put, 8, 35, 'y')
+        draw_flag(put, 8, 40, 'b')
+
+        draw_flag(put, 36, 29, 'o')
+        draw_flag(put, 36, 35, 'b')
+        draw_flag(put, 36, 40, 'r')
+
+        # 6. Lush Micropolis lawn trees in bottom corners & park accents (13 palette colors total, omitting 's')
+        draw_tree_cluster(put, 5, 42, 'large')
+        draw_tree_cluster(put, 13, 43, 'small')
+        draw_tree_cluster(put, 33, 43, 'small')
+        draw_tree_cluster(put, 40, 42, 'large')
+        draw_tree_cluster(put, 4, 20, 'small')
+
+        for x, y, c in [
+            (4, 4, 't'), (33, 4, 't'), (42, 5, 'G'),
+            (3, 12, 'G'), (44, 24, 't'), (3, 31, 't'), (44, 33, 'G'),
+            (17, 44, 't'), (30, 44, 't'),
+        ]:
+            if g[y][x] == 'g':
+                g[y][x] = c
+
+        return g
+    return build_a()
+
+def _make_b():
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+    class ObliqueScene:
+        """Exact Z-buffered 1:1 oblique 3D voxel scene (sx = gx + gz, sy = gy - gz)."""
+
+        def __init__(self, max_z=12):
+            self.max_z = max_z
+            self.vox = {}
+
+        def add_box(self, x0, y0, x1, y1, H,
+                    roof='d', west='w', south='l', eave_south='d',
+                    win_west='m', win_south='k', win_zs=(1, 2),
+                    win_step_x=3, win_step_y=3, z0=0, parapet_s=None):
+            for gz in range(z0, z0 + H):
+                rel_z = gz - z0
+                for gy in range(y0, y1 + 1):
+                    for gx in range(x0, x1 + 1):
+                        w_col = west
+                        if (win_west and rel_z in win_zs
+                                and (y0 + 2 <= gy <= y1 - 2)
+                                and ((gy - y0 - 2) % win_step_y == 0)):
+                            w_col = win_west
+                        s_col = south
+                        if eave_south and gz == z0 + H - 1:
+                            s_col = eave_south
+                        elif (win_south and rel_z in win_zs
+                              and (x0 + 2 <= gx <= x1 - 2)
+                              and ((gx - x0 - 2) % win_step_x == 0)):
+                            s_col = win_south
+                        self.vox[(gx, gy, gz)] = {
+                            'roof': roof,
+                            'west': w_col,
+                            'south': s_col,
+                        }
+            rz = z0 + H
+            p_south = parapet_s if parapet_s is not None else 'l'
+            for gy in range(y0, y1 + 1):
+                for gx in range(x0, x1 + 1):
+                    existing = self.vox.get((gx, gy, rz))
+                    if existing and not existing.get('is_roof'):
+                        continue
+                    c = roof
+                    on_w = (gx == x0)
+                    on_e = (gx == x1)
+                    on_n = (gy == y0)
+                    on_s = (gy == y1)
+                    if on_w:
+                        c = 'w' if west in ('w', 't') else 'l'
+                    elif on_s:
+                        c = p_south
+                    elif on_n:
+                        c = 'l'
+                    elif on_e:
+                        c = 'm'
+                    elif (gy == y0 + 1 or gx == x1 - 1) and (x1 - x0 >= 4 and y1 - y0 >= 4):
+                        c = 'k'
+                    self.vox[(gx, gy, rz)] = {
+                        'is_roof': True,
+                        'color': c,
+                    }
+
+        def paint_south(self, gx, gy_front, gz, c):
+            cell = self.vox.get((gx, gy_front, gz))
+            if cell and not cell.get('is_roof'):
+                cell['south'] = c
+
+        def render(self, g, put, cast_shadows=True):
+            if cast_shadows:
+                max_h = {}
+                for (gx, gy, gz), cell in self.vox.items():
+                    if cell.get('is_roof'):
+                        if gz > max_h.get((gx, gy), 0):
+                            max_h[(gx, gy)] = gz
+                for (gx, gy), H in max_h.items():
+                    for dy in range(1, 3):
+                        for dx in range(1, 3):
+                            sx, sy = gx + dx, gy + dy
+                            if 2 <= sx <= 45 and 2 <= sy <= 45:
+                                if g[sy][sx] == 'g':
+                                    g[sy][sx] = 'G'
+                                elif g[sy][sx] in ('m', 'l'):
+                                    g[sy][sx] = 'd'
+                    for gz in range(0, H + 1):
+                        for dx in (1, 2):
+                            sx, sy = gx + gz + dx, gy - gz
+                            if 2 <= sx <= 45 and 2 <= sy <= 45:
+                                if g[sy][sx] == 'g':
+                                    g[sy][sx] = 'G'
+                                elif g[sy][sx] in ('m', 'l'):
+                                    g[sy][sx] = 'd'
+
+            for gz in range(0, self.max_z + 1):
+                for gy in range(0, SIZE):
+                    for gx in range(0, SIZE):
+                        cell = self.vox.get((gx, gy, gz))
+                        if not cell:
+                            continue
+                        sx = gx + gz
+                        sy = gy - gz
+                        if not (0 <= sx < SIZE and 0 <= sy < SIZE):
+                            continue
+                        if cell.get('is_roof'):
+                            if (gx, gy, gz + 1) not in self.vox:
+                                put(sx, sy, cell['color'])
+                        else:
+                            west_empty = (gx - 1, gy, gz) not in self.vox or self.vox[(gx - 1, gy, gz)].get('is_roof')
+                            south_empty = (gx, gy + 1, gz) not in self.vox or self.vox[(gx, gy + 1, gz)].get('is_roof')
+                            if west_empty:
+                                put(sx, sy, cell['west'])
+                            elif south_empty:
+                                put(sx, sy, cell['south'])
+
+    def draw_skylight_on_roof(put, hline, vline, rect, x0, y0, x1, y1):
+        rect(x0, y0, x1, y1, 'l')
+        hline(x0, x1, y0, 'w')
+        vline(x0, y0, y1, 'w')
+        vline(x1 + 1, y0 + 1, y1 + 1, 'k')
+        hline(x0 + 1, x1 + 1, y1 + 1, 'k')
+        if x1 - x0 >= 3 and y1 - y0 >= 2:
+            rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, 'b')
+            hline(x0 + 1, x1 - 1, y0 + 1, 'B')
+            vline(x1 - 1, y0 + 1, y1 - 1, 'B')
+            put(x0 + 1, y0 + 2, 'w')
+            if y1 - y0 >= 6:
+                put(x0 + 1, y0 + 5, 'w')
+
+    def draw_grand_faceted_dome(g, put, hline, vline, rect, cx=31, cy=14):
+        """
+        23px-diameter (radius=11, r^2 <= 123) Grand Circular Faceted/Ribbed Dome Pavilion:
+        - Smooth convex circle silhouette with crisp flat ground shadow (G on lawn, d on stone)
+        - Crisp flat top-left-to-bottom-right spherical bands (w -> l -> m -> d, zero dithering)
+        - 8 pixel-clean radial octant structural ribs dividing the dome into 8 smooth facets
+        - Blue-glass apex oculus (b/B/w)
+        - Projecting framed South Entrance Portico stepping directly onto the Expo Plaza
+        """
+        r2_max = 123  # exact convex radius-11 pixel circle (steps 3,3,2,1,1,1,2,3,3)
+
+        # 1. Crisp cast ground shadow to right and bottom-right (strictly inside 2..45)
+        for dy in range(-11, 12):
+            for dx in range(-11, 12):
+                if dx * dx + dy * dy <= r2_max:
+                    for sdx, sdy in ((1, 1), (2, 1), (1, 2), (2, 2), (3, 2)):
+                        sx, sy = cx + dx + sdx, cy + dy + sdy
+                        if 2 <= sx <= 45 and 2 <= sy <= 45:
+                            if g[sy][sx] == 'g':
+                                g[sy][sx] = 'G'
+                            elif g[sy][sx] in ('m', 'l'):
+                                g[sy][sx] = 'd'
+
+        # 2. Main Dome Shell: flat spherical crescent bands (w -> l -> m -> d) + 8 clean radial ribs
+        seam_of = {'w': 'l', 'l': 'm', 'm': 'd', 'd': 'k'}
+        for dy in range(-11, 12):
+            for dx in range(-11, 12):
+                r2 = dx * dx + dy * dy
+                if r2 > r2_max:
+                    continue
+                x, y = cx + dx, cy + dy
+
+                is_outer = ((abs(dx) + 1) ** 2 + dy * dy > r2_max) or (dx * dx + (abs(dy) + 1) ** 2 > r2_max)
+                diag = dx + dy
+                if is_outer and diag >= 6:
+                    put(x, y, 'k')
+                    continue
+
+                dist_hl = (dx + 4) ** 2 + (dy + 4) ** 2
+                if dist_hl <= 22:
+                    band = 'w'
+                elif dist_hl <= 88:
+                    band = 'l'
+                elif dist_hl <= 176:
+                    band = 'm'
+                else:
+                    band = 'd'
+
+                # 8 clean radial structural ribs from apex oculus (zero clumping!)
+                on_radial = (dx == 0 or dy == 0 or abs(dx) == abs(dy)) and (r2 > 13)
+                c = seam_of[band] if on_radial else band
+                put(x, y, c)
+
+        # 3. Blue-Glass Apex Oculus (r^2 <= 13: 7px outer ring, 5px inner glass lens)
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                r2 = dx * dx + dy * dy
+                if r2 > 13:
+                    continue
+                x, y = cx + dx, cy + dy
+                if r2 > 5:
+                    put(x, y, 'w' if (dx + dy <= 0) else 'l')
+                else:
+                    if dx == -2 or dy == -2:
+                        put(x, y, 'B')
+                    else:
+                        put(x, y, 'b')
+        put(cx - 1, cy - 1, 'w')
+        put(cx, cy - 1, 'w')
+        put(cx + 1, cy + 1, 'B')
+
+        # 4. Projecting South Entrance Portico (drawn OVER bottom rim so it reads as a crisp 3D canopy!)
+        #    Spans x = cx-4 .. cx+3 (27..34), y = 23..26, stepping onto plaza y = 27
+        px0, px1 = cx - 4, cx + 3
+        hline(px0, px1, 23, 'w')
+        vline(px0, 23, 26, 'w')
+        hline(px0 + 1, px1, 24, 'l')
+        for py in (25, 26):
+            for px in range(px0 + 1, px1 + 1):
+                if px in (px0 + 3, px1):
+                    put(px, py, 'l' if px == px0 + 3 else 'm')
+                else:
+                    put(px, py, 'k')
+        vline(px1 + 1, 24, 26, 'k')
+        hline(px0, px1, 27, 'l')
+
+    def draw_octagonal_plaza(put, hline, vline, rect):
+        """
+        Stepped Octagonal Expo Plaza (x=7..41, y=27..41, cut=3) in calm 'm' stone paving
+        with crisp 'l' decorative border ring, 4px West road (x=0..7, y=31..34),
+        8px South ceremonial boulevard (x=20..27, y=41..47), and stone links to Hall & Dome.
+        """
+        x0, x1, y0, y1, cut = 7, 41, 27, 41, 2
+
+        def in_oct(x, y):
+            if not (x0 <= x <= x1 and y0 <= y <= y1):
+                return False
+            if (x - x0) + (y - y0) < cut:
+                return False
+            if (x1 - x) + (y - y0) < cut:
+                return False
+            if (x - x0) + (y1 - y) < cut:
+                return False
+            if (x1 - x) + (y1 - y) < cut:
+                return False
+            return True
+
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if not in_oct(x, y):
+                    continue
+                edge = not (in_oct(x - 1, y) and in_oct(x + 1, y) and in_oct(x, y - 1) and in_oct(x, y + 1))
+                put(x, y, 'l' if edge else 'm')
+
+        # Forecourt stone threshold connecting West Hall entrance (x=5..12, y=26..27) to Plaza
+        rect(5, 26, 12, 27, 'm')
+        vline(5, 26, 27, 'l')
+        vline(12, 26, 27, 'l')
+
+        # 1. 4px West Road (x=0..7, y=31..34) — straight 'm'/'d' across outer 2px (x=0,1)
+        rect(0, 31, 7, 34, 'm')
+        put(3, 31, 'd')
+        put(5, 31, 'd')
+
+        # 2. 8px South Ceremonial Boulevard (x=20..27, y=41..47) — straight 'm'/'d' across outer 2px (y=46,47)
+        rect(20, 41, 27, 47, 'm')
+        for py in (43, 45):
+            put(21, py, 'd')
+            put(26, py, 'd')
+
+    def draw_central_fountain(put):
+        """
+        8px-diameter circular blue fountain pond centered at (23.5, 33.5),
+        coaxial with the 8px South Ceremonial Boulevard (x=20..27):
+        stone coping ring ('w'/'l'/'d'), 'B' shaded inner rim, 'b' water, 'w' central jet.
+        """
+        cx, cy = 23.5, 33.5
+        for y in range(29, 39):
+            for x in range(19, 29):
+                r2 = (x - cx) ** 2 + (y - cy) ** 2
+                if r2 <= 18.5:
+                    if r2 > 10.5:
+                        diag = (x - cx) + (y - cy)
+                        c = 'w' if diag < -2.0 else ('l' if diag <= 2.5 else 'd')
+                        put(x, y, c)
+                    else:
+                        if y == 31 or (x == 21 and y <= 33):
+                            put(x, y, 'B')
+                        else:
+                            put(x, y, 'b')
+        put(23, 33, 'w')
+        put(24, 33, 'w')
+        put(23, 34, 'w')
+        put(24, 34, 'B')
+
+    def draw_single_color_flag(put, vline, rect, pole_x, y_base, color):
+        """
+        Thin 'w' vertical pole (5px tall: y_base-4 .. y_base) + SOLID 1-COLOR 2x3 flag (2px wide x 3px tall).
+        Strictly ONE solid color per flag, zero multi-color patterns.
+        """
+        y_top = y_base - 4
+        vline(pole_x, y_top, y_base, 'w')
+        put(pole_x + 1, y_base, 'd')
+        rect(pole_x + 1, y_top, pole_x + 2, y_top + 2, color)
+
+    def draw_tree_cluster(put, cx, cy, kind='large'):
+        if kind == 'small':
+            for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+                put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx + 1, cy + 2, 'k')
+        else:
+            pts = [
+                (-1, -2), (0, -2), (1, -2),
+                (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+                (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (3, 0),
+                (-1, 1), (0, 1), (1, 1), (2, 1), (3, 1),
+                (0, 2), (1, 2), (2, 2),
+            ]
+            for dx, dy in pts:
+                put(cx + dx, cy + dy, 'G')
+            for dx, dy in [(-1, -1), (0, -1), (-1, 0), (0, -2)]:
+                put(cx + dx, cy + dy, 'g')
+            put(cx + 2, cy + 1, 'k')
+            put(cx + 1, cy + 2, 'k')
+
+    def scatter_dots(g, lit_dots):
+        for x, y, c in lit_dots:
+            if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == 'g':
+                g[y][x] = c
+
+    def build_b():
+        g, put, hline, vline, rect = make_canvas()
+
+        # 1. Stepped Octagonal Paved Expo Plaza + 4px West Road + 8px South Boulevard
+        draw_octagonal_plaza(put, hline, vline, rect)
+
+        # 2. 1:1 Oblique West Terracotta Exhibition Hall (gx=3..13, gy=13..25, H=4)
+        #    + Clean Covered Concourse Bridge (gx=14..22, gy=18..21, H=3) linking into the Grand Dome
+        sc = ObliqueScene(max_z=8)
+        sc.add_box(3, 13, 13, 25, H=4, roof='d', west='t', south='s', eave_south='d',
+                   win_west='k', win_south=None, win_zs=(1, 2), win_step_y=3, parapet_s='l')
+
+        # Sculpt clean entrance bays on the West Hall's 's' front wall (gx = 3..13, gy = 25)
+        for gz in range(0, 3):
+            for gx in range(3, 14):
+                if gx == 3:
+                    c = 't'
+                elif gx in (4, 7, 10, 13):
+                    c = 's'
+                else:
+                    # Three 2px entrance bays: gx = 5..6, 8..9, 11..12 with uniform 'l' lintel at gz=2
+                    c = 'l' if gz == 2 else 'k'
+                sc.paint_south(gx, 25, gz, c)
+
+        # Covered Concourse ('l'/'d') bridging 4-5px daylight gap between West Hall (gx=13) and Grand Dome (cx=31)
+        sc.add_box(14, 18, 22, 21, H=3, roof='d', west='l', south='l', eave_south='d',
+                   win_west=None, win_south=None, parapet_s='l')
+        for gx in (16, 17, 19, 20):
+            sc.paint_south(gx, 21, 1, 'k')
+
+        sc.render(g, put)
+
+        # Long Blue-Glass Skylight along the West Exhibition Hall flat roof (roof sx=7..17, sy=9..21)
+        draw_skylight_on_roof(put, hline, vline, rect, 10, 11, 14, 19)
+
+        # 3. Grand Circular Faceted/Ribbed Dome Pavilion (cx=31, cy=14, radius=11 -> 23px diameter)
+        draw_grand_faceted_dome(g, put, hline, vline, rect, cx=31, cy=14)
+
+        # 4. Circular Blue Fountain Pond in center of Plaza (cx=23.5, cy=33.5, 8px diameter)
+        draw_central_fountain(put)
+
+        # 5. 6 Disjoint Single-Color 2x3 Flags sweeping along Left (x=10,13,16) & Right (x=31,34,37) plaza arcs!
+        #    Disjoint Y-intervals ([27..31], [32..36], [37..41]) give every flag complete separation at 1x & 8x!
+        left_flags = [(10, 31, 'r'), (13, 36, 'y'), (16, 41, 'b')]
+        right_flags = [(31, 41, 'r'), (34, 36, 'y'), (37, 31, 'b')]
+        for px, py, col in left_flags + right_flags:
+            draw_single_color_flag(put, vline, rect, px, py, col)
+
+        # 6. Lush Micropolis Tree Clusters in all lawn corners (strictly inside 2..45)
+        draw_tree_cluster(put, 6, 5, 'large')
+        draw_tree_cluster(put, 14, 4, 'small')
+        draw_tree_cluster(put, 43, 4, 'small')
+        draw_tree_cluster(put, 43, 24, 'small')
+        draw_tree_cluster(put, 4, 27, 'small')
+        draw_tree_cluster(put, 5, 40, 'large')
+        draw_tree_cluster(put, 14, 43, 'small')
+        draw_tree_cluster(put, 42, 41, 'large')
+        draw_tree_cluster(put, 33, 43, 'small')
+
+        scatter_dots(
+            g,
+            [(19, 4, 't'), (3, 10, 'G'), (44, 10, 't'), (44, 32, 'G'),
+             (3, 36, 't'), (10, 44, 'G'), (38, 44, 't')],
+        )
+        return g
+    return build_b()
+
+def _make_c():
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+    class ObliqueScene:
+        """Exact Z-buffered 1:1 oblique 3D voxel scene: sx = gx + gz, sy = gy - gz."""
+
+        def __init__(self, max_z=12):
+            self.max_z = max_z
+            self.vox = {}
+
+        def add_box(self, x0, y0, x1, y1, H,
+                    roof='d', west='l', south='l', eave_south='d',
+                    win_west='m', win_south='k', win_zs=(1, 2),
+                    win_step_x=2, win_step_y=2, z0=0, parapet_s='l'):
+            for gz in range(z0, z0 + H):
+                rel_z = gz - z0
+                for gy in range(y0, y1 + 1):
+                    for gx in range(x0, x1 + 1):
+                        w_col = west
+                        if (win_west and rel_z in win_zs
+                                and (y0 + 1 <= gy <= y1 - 2)
+                                and ((gy - y0 - 1) % win_step_y == 0)):
+                            w_col = win_west
+                        s_col = south
+                        if eave_south and gz == z0 + H - 1:
+                            s_col = eave_south
+                        elif (win_south and rel_z in win_zs
+                              and (x0 + 1 <= gx <= x1 - 1)
+                              and ((gx - x0 - 1) % win_step_x == 0)):
+                            s_col = win_south
+                        self.vox[(gx, gy, gz)] = {
+                            'roof': roof,
+                            'west': w_col,
+                            'south': s_col,
+                        }
+            rz = z0 + H
+            for gy in range(y0, y1 + 1):
+                for gx in range(x0, x1 + 1):
+                    existing = self.vox.get((gx, gy, rz))
+                    if existing and not existing.get('is_roof'):
+                        continue
+                    c = roof
+                    if gx == x0:
+                        c = 'w'
+                    elif gy == y1:
+                        c = parapet_s
+                    elif gy == y0:
+                        c = 'l'
+                    elif gx == x1:
+                        c = 'm'
+                    self.vox[(gx, gy, rz)] = {
+                        'is_roof': True,
+                        'color': c,
+                    }
+
+        def paint_south(self, gx, gy_front, gz, c):
+            cell = self.vox.get((gx, gy_front, gz))
+            if cell and not cell.get('is_roof'):
+                cell['south'] = c
+
+        def render(self, g, put, cast_shadows=True):
+            if cast_shadows:
+                max_h = {}
+                for (gx, gy, gz), cell in self.vox.items():
+                    if cell.get('is_roof') and gz > max_h.get((gx, gy), 0):
+                        max_h[(gx, gy)] = gz
+                for (gx, gy), H in max_h.items():
+                    for dy in range(1, 3):
+                        for dx in range(1, 3):
+                            sx, sy = gx + dx, gy + dy
+                            if 2 <= sx <= 45 and 2 <= sy <= 45:
+                                if g[sy][sx] == 'g':
+                                    g[sy][sx] = 'G'
+                                elif g[sy][sx] in ('m', 'l'):
+                                    g[sy][sx] = 'd'
+                    for gz in range(0, H + 1):
+                        for dx in (1, 2):
+                            sx, sy = gx + gz + dx, gy - gz
+                            if 2 <= sx <= 45 and 2 <= sy <= 45:
+                                if g[sy][sx] == 'g':
+                                    g[sy][sx] = 'G'
+                                elif g[sy][sx] in ('m', 'l'):
+                                    g[sy][sx] = 'd'
+
+            for gz in range(0, self.max_z + 1):
+                for gy in range(0, SIZE):
+                    for gx in range(0, SIZE):
+                        cell = self.vox.get((gx, gy, gz))
+                        if not cell:
+                            continue
+                        sx = gx + gz
+                        sy = gy - gz
+                        if not (0 <= sx < SIZE and 0 <= sy < SIZE):
+                            continue
+                        if cell.get('is_roof'):
+                            if (gx, gy, gz + 1) not in self.vox:
+                                put(sx, sy, cell['color'])
+                        else:
+                            west_empty = (gx - 1, gy, gz) not in self.vox or self.vox[(gx - 1, gy, gz)].get('is_roof')
+                            south_empty = (gx, gy + 1, gz) not in self.vox or self.vox[(gx, gy + 1, gz)].get('is_roof')
+                            if west_empty:
+                                put(sx, sy, cell['west'])
+                            elif south_empty:
+                                put(sx, sy, cell['south'])
+
+    def shade_pixel(g, x, y):
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            if g[y][x] == 'g':
+                g[y][x] = 'G'
+            elif g[y][x] in ('m', 'l'):
+                g[y][x] = 'd'
+
+    def draw_tree_cluster(put, cx, cy, kind='large'):
+        if kind == 'small':
+            for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+                if 2 <= cx + dx <= 45 and 2 <= cy + dy <= 45:
+                    put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx + 1, cy + 2, 'k')
+        else:
+            pts = [
+                (-1, -2), (0, -2), (1, -2),
+                (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+                (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (3, 0),
+                (-1, 1), (0, 1), (1, 1), (2, 1), (3, 1),
+                (0, 2), (1, 2), (2, 2),
+            ]
+            for dx, dy in pts:
+                if 2 <= cx + dx <= 45 and 2 <= cy + dy <= 45:
+                    put(cx + dx, cy + dy, 'G')
+            for dx, dy in [(-1, -1), (0, -1), (-1, 0), (0, -2)]:
+                if 2 <= cx + dx <= 45 and 2 <= cy + dy <= 45:
+                    put(cx + dx, cy + dy, 'g')
+            put(cx + 2, cy + 1, 'k')
+            put(cx + 1, cy + 2, 'k')
+
+    def draw_monumental_dome(g, put, hline, cx=24, cy=13):
+        """
+        Monumental Centered Circular Dome Pavilion (~23-24px diameter, x=13..35, y=3..26):
+        - Crisp flat 45-degree bands (w -> l -> m -> d, zero dithering)
+        - 8 clean continuous structural rib lines from the apex collar to the rim
+        - Golden/white finial dot at apex
+        - Clean horizontal-lintel stepped stone podium & colonnade entrance with dark 'k' portals (zero jagged teeth!)
+        """
+        rx = 11.3
+        ry = 9.8
+
+        def in_dome(dx, dy):
+            return (dx / rx) ** 2 + (dy / ry) ** 2 <= 1.0
+
+        y_bot = {}
+        for dx in range(-11, 12):
+            ys = [cy + dy for dy in range(-10, 11) if in_dome(dx, dy)]
+            if ys:
+                y_bot[cx + dx] = max(ys)
+
+        # 1. Cast crisp bottom-right shadow from dome & podium onto lawn/plaza
+        for dy in range(-10, 11):
+            for dx in range(-11, 12):
+                if in_dome(dx, dy):
+                    for sdx, sdy in [(2, 1), (3, 2), (2, 2), (1, 3)]:
+                        shade_pixel(g, cx + dx + sdx, cy + dy + sdy)
+        for x in range(14, 37):
+            shade_pixel(g, x + 1, 26)
+            shade_pixel(g, x + 1, 27)
+
+        # 2. Smooth curved stone drum base & horizontal front colonnade portico (eliminates jagged teeth!)
+        # Smooth curved drum skirt extending down to horizontal terrace line y = 24
+        for x, yb in y_bot.items():
+            dx = x - cx
+            y_target = 24 if abs(dx) <= 8 else (23 if abs(dx) <= 10 else yb + 2)
+            for y in range(yb + 1, max(yb + 2, y_target) + 1):
+                if dx <= -7:
+                    c = 'w'
+                elif dx <= 3:
+                    c = 'l'
+                elif dx <= 8:
+                    c = 'm'
+                elif dx <= 10:
+                    c = 'd'
+                else:
+                    c = 'k'
+                put(x, y, c)
+
+        # Horizontal stepped stone podium & axial entrance portico (x = 15..33, y = 23..26)
+        # Row y = 23: crisp horizontal stone cornice lintel spanning the front entrance bay
+        for x in range(17, 32):
+            c = 'w' if x <= 21 else ('l' if x <= 28 else 'm')
+            put(x, 23, c)
+
+        # Rows y = 24..25: flat-baseline colonnade piers & three crisp 2px-tall dark 'k' entrance portals!
+        # Piers at 17..18, 21..22, 26..27, 30..31; Portals at 19..20, 23..25 (3px axial door!), 28..29
+        for y in (24, 25):
+            for x in range(16, 33):
+                if x in (19, 20, 23, 24, 25, 28, 29):
+                    c = 'k'
+                elif x in (16, 17, 21):
+                    c = 'w'
+                elif x in (18, 22, 26, 27):
+                    c = 'l'
+                elif x in (30, 31):
+                    c = 'm'
+                else:
+                    c = 'd'
+                put(x, y, c)
+
+        # Row y = 26: wide stepped stone podium stair tread (x = 15..33)
+        for x in range(15, 34):
+            c = 'w' if x <= 16 else ('l' if x <= 27 else ('m' if x <= 31 else 'd'))
+            put(x, 26, c)
+
+        # 3. Monumental Circular Dome Hemisphere (y = 3..22, x = 13..35, 23px wide)
+        for dy in range(-10, 11):
+            for dx in range(-11, 12):
+                if not in_dome(dx, dy):
+                    continue
+                x, y = cx + dx, cy + dy
+                on_se_rim = (dx + dy >= 3) and (not in_dome(dx + 1, dy) or not in_dome(dx, dy + 1))
+                on_nw_rim = (dx + dy <= -5) and (not in_dome(dx - 1, dy) or not in_dome(dx, dy - 1))
+
+                diag = dx + dy
+                if diag <= -8:
+                    band = 'w'
+                elif diag <= -2:
+                    band = 'l'
+                elif diag <= 6:
+                    band = 'm'
+                else:
+                    band = 'd'
+
+                # 8 clean continuous structural rib lines from apex collar (r >= 3) to outer rim
+                r_cheb = max(abs(dx), abs(dy))
+                is_rib = (r_cheb >= 3) and (dx == 0 or dy == 0 or abs(dx) == abs(dy))
+
+                if on_se_rim and diag >= 8:
+                    c = 'k'
+                elif on_se_rim and diag >= 3:
+                    c = 'd'
+                elif on_nw_rim:
+                    c = 'w'
+                elif is_rib:
+                    # Continuous 1-step sculptural rib contrast across all 4 bands (zero broken ribs!)
+                    if band == 'w':
+                        c = 'l'
+                    elif band == 'l':
+                        c = 'w'
+                    elif band == 'm':
+                        c = 'l'
+                    else:
+                        c = 'm'
+                else:
+                    c = band
+                put(x, y, c)
+
+        # 4. Central Lantern Collar (r <= 2) + Golden/White Finial Dot at Apex
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                if dx * dx + dy * dy <= 5:
+                    diag = dx + dy
+                    c = 'w' if diag <= -1 else ('l' if diag <= 1 else 'd')
+                    put(cx + dx, cy + dy, c)
+        put(cx - 1, cy - 1, 'w')
+        put(cx, cy - 1, 'y')
+        put(cx - 1, cy, 'y')
+        put(cx, cy, 'o')
+        put(cx + 1, cy + 1, 'd')
+
+    def draw_reflecting_pond(put, cx=24, cy=34):
+        """
+        Round blue central reflecting pond (~9px water diameter, cx=24, cy=34):
+        - w/l/m circular stone curb (outer radius ~5, 11px diameter)
+        - b water with B shaded top-left inner rim (9px water diameter: x=20..28, y=30..38)
+        - w central fountain jet
+        """
+        for dy in range(-5, 6):
+            for dx in range(-5, 6):
+                d2 = dx * dx + dy * dy
+                x, y = cx + dx, cy + dy
+                if d2 <= 18:
+                    in_tl_rim = ((dx - 1) ** 2 + (dy - 1) ** 2 > 18) and (dx + dy <= 1)
+                    put(x, y, 'B' if in_tl_rim else 'b')
+                elif d2 <= 28:
+                    diag = dx + dy
+                    c = 'w' if diag <= -3 else ('l' if diag <= 3 else 'm')
+                    put(x, y, c)
+                elif d2 <= 34 and dx >= 1 and dy >= 1:
+                    put(x, y, 'd')
+
+        # Crisp central fountain water jet
+        put(cx, cy - 1, 'w')
+        put(cx, cy, 'w')
+        put(cx - 1, cy, 'l')
+        put(cx + 1, cy, 'B')
+
+    def draw_flag_pole(g, put, x, y_base, flag_color):
+        """
+        5px tall thin 'w' flagpole (y_base-4 .. y_base) flying a SOLID 1-COLOR 2x3 flag (2 rows x 3 cols).
+        """
+        y_top = y_base - 4
+        # Crisp pole shadow along right side at base so the white pole pops cleanly against l/m paving
+        shade_pixel(g, x + 1, y_base - 1)
+        shade_pixel(g, x + 1, y_base)
+        shade_pixel(g, x + 2, y_base + 1)
+        for y in range(y_top, y_base + 1):
+            put(x, y, 'w')
+        # Solid 1-color 2x3 flag (strictly ONE color per flag!)
+        for dy in range(0, 2):
+            for dx in range(1, 4):
+                put(x + dx, y_top + dy, flag_color)
+
+    def build_c():
+        g, put, hline, vline, rect = make_canvas()
+
+        # ==========================================================================
+        # 1. GRAND AXIAL ESPLANADE PLAZA (x=5..42, y=27..42) & 8px SOUTH BOULEVARD
+        # ==========================================================================
+        rect(5, 24, 42, 32, 'm')
+        for y in range(33, 43):
+            indent = y - 32
+            hline(5 + indent, 42 - indent, y, 'm')
+
+        # 8px-wide South Boulevard (x=20..27, y=42..47) symmetrically bordered in 'd' road curb
+        rect(20, 42, 27, 47, 'm')
+        vline(20, 43, 47, 'd')
+        vline(27, 43, 47, 'd')
+
+        # Sweeping 'l' light-stone ceremonial walkways curving around the central pond into South Boulevard
+        for y in range(27, 43):
+            for x in range(6, 42):
+                if g[y][x] != 'm':
+                    continue
+                d2 = (x - 24) ** 2 + (y - 34) ** 2
+                if 36 <= d2 <= 56:
+                    put(x, y, 'l')
+                elif y == 28 and 10 <= x <= 37:
+                    put(x, y, 'l')
+                elif 40 <= y <= 42 and x in (21, 26):
+                    put(x, y, 'l')
+
+        # ==========================================================================
+        # 2. ASYMMETRIC FLANKING SIDE PAVILIONS (1:1 Oblique Voxel Renderer)
+        # ==========================================================================
+        sc = ObliqueScene(max_z=8)
+
+        # Low connecting gallery hyphens joining side halls cleanly into the Central Dome Rotunda
+        sc.add_box(12, 19, 15, 23, H=3, roof='d', west='w', south='l', eave_south='d',
+                   win_west=None, win_south='k', win_zs=(1,))
+        sc.add_box(31, 19, 33, 23, H=2, roof='d', west='l', south='l', eave_south='d',
+                   win_west=None, win_south='k', win_zs=(0,))
+
+        # Mid-Left (gx=4..11, gy=16..24, H=4): Asymmetric Rectangular Side Exhibition Hall
+        sc.add_box(4, 16, 11, 24, H=4, roof='d', west='w', south='l', eave_south='d',
+                   win_west='m', win_south=None, win_zs=(1, 2), win_step_y=3, parapet_s='l')
+        # Clean rhythmic exhibition windows & 2px entrance on Left Hall south face (gy=24)
+        for gx in (5, 10):
+            sc.paint_south(gx, 24, 1, 'k')
+            sc.paint_south(gx, 24, 2, 'B')
+        for gz in (0, 1):
+            sc.paint_south(7, 24, gz, 'k')
+            sc.paint_south(8, 24, gz, 'k')
+        sc.paint_south(7, 24, 2, 'w')
+        sc.paint_south(8, 24, 2, 'w')
+
+        # Mid-Right (gx=34..40, gy=17..24, H=3): Smaller Low Reception Pavilion / Terrace
+        sc.add_box(34, 17, 40, 24, H=3, roof='l', west='w', south='l', eave_south='d',
+                   win_west='m', win_south='k', win_zs=(1,), win_step_x=2, win_step_y=3, parapet_s='w')
+
+        sc.render(g, put, cast_shadows=True)
+
+        # Left Exhibition Hall Blue-Glass Skylight set cleanly inside dark 'd' roof deck (sx=8..15, sy=12..20)
+        rect(10, 14, 12, 18, 'b')
+        hline(10, 12, 14, 'B')
+        vline(12, 14, 18, 'B')
+        vline(9, 14, 18, 'l')
+        hline(9, 12, 13, 'l')
+        put(10, 15, 'w')
+        put(10, 17, 'w')
+
+        # Right Reception Pavilion Rooftop Canopy / Viewing Terrace (inside l roof sx=37..43, sy=14..21)
+        rect(38, 15, 41, 17, 'r')
+        hline(38, 41, 15, 'o')
+        hline(38, 41, 18, 'm')
+        vline(42, 16, 18, 'm')
+
+        # ==========================================================================
+        # 3. MONUMENTAL CENTERED CIRCULAR DOME PAVILION (cx=24, cy=13, ~23-24px)
+        # ==========================================================================
+        draw_monumental_dome(g, put, hline, cx=24, cy=13)
+
+        # ==========================================================================
+        # 4. ROUND CENTRAL REFLECTING POND (cx=24, cy=34, ~9px diameter)
+        # ==========================================================================
+        draw_reflecting_pond(put, cx=24, cy=34)
+
+        # ==========================================================================
+        # 5. MANICURED 'G' HEDGES & LUSH TREES IN OUTER CORNERS (strictly within 2..45)
+        # ==========================================================================
+        for y in range(34, 43):
+            indent = y - 32
+            lx = 4 + indent
+            rx_h = 43 - indent
+            put(lx, y, 'G')
+            put(lx - 1, y, 'G')
+            put(rx_h, y, 'G')
+            put(rx_h + 1, y, 'G')
+        rect(14, 43, 18, 44, 'G')
+        rect(29, 43, 33, 44, 'G')
+
+        # Outer corner shade trees (bottom-left, bottom-right, top-left, top-right)
+        draw_tree_cluster(put, 6, 40, 'large')
+        draw_tree_cluster(put, 40, 40, 'large')
+        draw_tree_cluster(put, 11, 43, 'small')
+        draw_tree_cluster(put, 35, 43, 'small')
+        draw_tree_cluster(put, 6, 7, 'large')
+        draw_tree_cluster(put, 40, 7, 'large')
+        draw_tree_cluster(put, 11, 4, 'small')
+        draw_tree_cluster(put, 35, 4, 'small')
+
+        # Subtle warm terracotta ('t') & lawn ('G') ground texture dots (strictly inside 2..45)
+        for x, y, c in [
+            (3, 12, 't'), (44, 12, 't'), (3, 33, 't'), (44, 33, 't'),
+            (4, 44, 't'), (17, 45, 't'), (30, 45, 't'), (43, 44, 't'),
+            (3, 4, 'G'), (44, 4, 'G'), (3, 27, 'G'), (44, 27, 'G'),
+        ]:
+            if g[y][x] == 'g':
+                put(x, y, c)
+
+        # ==========================================================================
+        # 6. TWO CEREMONIAL AVENUES OF 3 FLAGS EACH (SOLID 1-COLOR 2x3 FLAGS!)
+        # ==========================================================================
+        draw_flag_pole(g, put, 8,  33, 'r')
+        draw_flag_pole(g, put, 12, 37, 'y')
+        draw_flag_pole(g, put, 16, 41, 'b')
+
+        draw_flag_pole(g, put, 31, 41, 'o')
+        draw_flag_pole(g, put, 35, 37, 'r')
+        draw_flag_pole(g, put, 39, 33, 'y')
+
+        return g
+    return build_c()
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I expo-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', _make_a), ('b', _make_b), ('c', _make_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'expo-{letter}.png'))
+        with open(os.path.join(src_dir, f'expo-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()

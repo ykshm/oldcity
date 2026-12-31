@@ -1,0 +1,735 @@
+# Programmatic pixel-art generator for monument proposals a, b, and c (48x48, 14-colour palette).
+# usage: python3 -I art/gifts/incoming/monument/source/monument-draw.txt art/gifts/incoming/monument
+
+import math
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+def _make_a():
+    TREE_7X7 = [
+        '..GGG..',
+        '.GggGG.',
+        'GggGGGG',
+        'GgGGgGG',
+        '.GGGGGk',
+        '..Gsskk',
+        '...GG..',
+    ]
+
+    def in_octagon(x, y, x0=9, x1=38, y0=12, y1=39, clip=8):
+        if not (x0 <= x <= x1 and y0 <= y <= y1):
+            return False
+        if (x - x0) + (y - y0) < clip:
+            return False
+        if (x1 - x) + (y - y0) < clip:
+            return False
+        if (x - x0) + (y1 - y) < clip:
+            return False
+        if (x1 - x) + (y1 - y) < clip:
+            return False
+        return True
+
+    def build_a():
+        """Returns a 48x48 list of 48-char strings of palette colour letters."""
+        grid = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, ch):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                grid[y][x] = ch
+
+        # 1. Sparse organic lawn speckles (G and occasional t strictly inside 2..45)
+        g_dots = [
+            (3, 15), (6, 20), (4, 23), (13, 12), (15, 6), (18, 4), (19, 9),
+            (28, 5), (32, 7), (34, 12), (42, 16), (44, 21), (40, 23),
+            (5, 31), (11, 42), (15, 44), (18, 42), (29, 43), (33, 42),
+            (36, 44), (12, 3), (35, 4), (2, 13), (45, 14),
+            (2, 32), (14, 39), (31, 41), (8, 43),
+        ]
+        for x, y in g_dots:
+            put(x, y, 'G')
+
+        t_dots = [
+            (14, 9), (33, 9), (7, 18), (40, 18), (13, 43), (30, 44),
+        ]
+        for x, y in t_dots:
+            put(x, y, 't')
+
+        # 2. Four straight 4px-wide 'm' walkways exiting all 4 sides cleanly
+        # North: x=22..25, y=0..12
+        for y in range(0, 13):
+            for x in range(22, 26):
+                put(x, y, 'm')
+        # South: x=22..25, y=39..47
+        for y in range(39, 48):
+            for x in range(22, 26):
+                put(x, y, 'm')
+        # West: x=0..9, y=25..28
+        for y in range(25, 29):
+            for x in range(0, 10):
+                put(x, y, 'm')
+        # East: x=38..47, y=25..28
+        for y in range(25, 29):
+            for x in range(38, 48):
+                put(x, y, 'm')
+
+        # 3. ~30px diameter Octagonal 'm' Paved Plaza (x=9..38, y=12..39, 45-deg clipped corners)
+        for y in range(12, 40):
+            for x in range(9, 39):
+                if in_octagon(x, y):
+                    put(x, y, 'm')
+
+        # Crisp 'l' inner octagonal stone inlay ring (2px inset from outer octagon)
+        for x in range(18, 30):
+            put(x, 14, 'l')
+            put(x, 37, 'l')
+        for y in range(21, 31):
+            put(11, y, 'l')
+            put(36, y, 'l')
+        for k in range(1, 7):
+            put(11 + k, 21 - k, 'l')  # NW diagonal
+            put(36 - k, 21 - k, 'l')  # NE diagonal
+            put(11 + k, 30 + k, 'l')  # SW diagonal
+            put(36 - k, 30 + k, 'l')  # SE diagonal
+
+        # Short 3px/2px 's' wooden park benches along plaza perimeter
+        for bx in (18, 19, 20, 27, 28, 29):
+            put(bx, 13, 's')
+            put(bx, 38, 's')
+        for by in (21, 22, 30, 31):
+            put(10, by, 's')
+            put(37, by, 's')
+
+        # Subtle 2px planter accents (G leaf + t terracotta pot) flanking the 4 outer plaza corners
+        planters = [
+            (15, 11, 16, 11),
+            (32, 11, 31, 11),
+            (15, 40, 16, 40),
+            (32, 40, 31, 40),
+        ]
+        for gx, gy, tx, ty in planters:
+            put(gx, gy, 'G')
+            put(tx, ty, 't')
+
+        # 4. Signature Long Diagonal Shadow from plinth base stretching solidly at ~45 deg to (45, 45)
+        # Paint 'd' where shadow falls on 'm'/'l'/'s' plaza/paths, 'G' where it falls on lawn.
+        shadow_spans = [
+            (34, 30, 31),
+            (35, 30, 33),
+            (36, 19, 34),  # 19..28 1px plinth underside drop-shadow + 29..34 obelisk shadow beam
+            (37, 31, 35),
+            (38, 33, 36),
+            (39, 34, 37),
+            (40, 36, 38),
+            (41, 38, 40),
+            (42, 39, 41),
+            (43, 41, 43),
+            (44, 43, 44),
+            (45, 44, 45),
+        ]
+        for y, xl, xr in shadow_spans:
+            for x in range(xl, xr + 1):
+                cur = grid[y][x]
+                if cur in ('m', 'l', 's', 'd'):
+                    put(x, y, 'd')
+                else:
+                    put(x, y, 'G')
+
+        # 5. Four Corner Trees in NW, NE, SW, SE (strictly inside 3..44, balanced vertically)
+        tree_origins = [
+            (3, 5),    # NW: x=3..9, y=5..11
+            (38, 5),   # NE: x=38..44, y=5..11
+            (3, 34),   # SW: x=3..9, y=34..40
+            (38, 34),  # SE: x=38..44, y=34..40
+        ]
+        for tx, ty in tree_origins:
+            for dy, row in enumerate(TREE_7X7):
+                for dx, ch in enumerate(row):
+                    if ch != '.':
+                        put(tx + dx, ty + dy, ch)
+
+        # 6. Tower (y=4..35, 32px total height, centered symmetrically at cx=23.5)
+        # 3-tier Stepped Square Stone Plinth (y=29..35):
+        # Bright white/light-gray stone ('w' sunlit left/top ledges, 'l' front stone, 'm'/'d' right shaded steps)
+        plinth_rows = {
+            # Upper tier: x=20..27, y=29..30 (8px)
+            29: (20, 'wwwlllmd'),
+            30: (20, 'wwllllmd'),
+            # Mid tier: x=19..28, y=31..32 (10px)
+            31: (19, 'wwwlllllmd'),
+            32: (19, 'wwlllllmmd'),
+            # Bottom tier: x=18..29, y=33..35 (12px)
+            33: (18, 'wwwwllllllmd'),
+            34: (18, 'wwllllllmmmd'),
+            35: (18, 'wwllllllmmdd'),
+        }
+        for y, (x_start, pattern) in plinth_rows.items():
+            for i, ch in enumerate(pattern):
+                put(x_start + i, y, ch)
+
+        # Tapering Tall Stone Obelisk Shaft (y=4..28):
+        # y=25..28: 8px wide (x=20..27)
+        for y in range(25, 29):
+            for i, ch in enumerate('wwwwllld'):
+                put(20 + i, y, ch)
+        # y=16..24: 6px wide (x=21..26)
+        for y in range(16, 25):
+            for i, ch in enumerate('wwwlld'):
+                put(21 + i, y, ch)
+        # y=7..15: 4px wide (x=22..25)
+        for y in range(7, 16):
+            for i, ch in enumerate('wwld'):
+                put(22 + i, y, ch)
+        # y=6: 2px pointed stone pyramidion neck (x=23..24)
+        put(23, 6, 'w')
+        put(24, 6, 'l')
+        # y=4..5: 2px faceted bright golden tip (x=23..24)
+        put(23, 5, 'y')
+        put(24, 5, 'o')
+        put(23, 4, 'y')
+        put(24, 4, 'y')
+
+        return [''.join(row) for row in grid]
+    return build_a()
+
+def _make_b():
+    def build_b():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        # Center of ~32px circular plaza, concentric reflecting-pool moat, and central island
+        cx, cy = 23.5, 27.8
+        R2_PLAZA = 242.0    # R ~ 15.55 -> ~31-32px diameter circular paved plaza (x=8..39, y=13..43)
+        R2_MOAT_OUT = 136.0 # R ~ 11.66 -> outer rim of circular blue reflecting pool moat
+        R2_ISLAND = 81.5    # R ~ 9.03  -> central monument stone island (fits 14px bottom plinth tier cleanly)
+
+        # 1. Circular m Paved Plaza + Concentric Blue Reflecting Pool Moat + Central Island
+        for y in range(2, SIZE - 2):
+            for x in range(2, SIZE - 2):
+                dx = x - cx
+                dy = y - cy
+                r2 = dx * dx + dy * dy
+                if r2 <= R2_ISLAND:
+                    # Central stone island with sunlit NW curb highlight
+                    if r2 > 63.0 and (dx + dy) < -2.5:
+                        put(x, y, 'l')
+                    else:
+                        put(x, y, 'm')
+                elif r2 <= R2_MOAT_OUT:
+                    # Concentric circular blue reflecting pool moat:
+                    # B shaded inner rim around the island + subtle NW outer curb shadow
+                    if r2 <= 99.0 or (r2 > 120.0 and (dx + dy) < -4.0):
+                        put(x, y, 'B')
+                    else:
+                        put(x, y, 'b')
+                elif r2 <= R2_PLAZA:
+                    put(x, y, 'm')
+
+        # 2. Four straight 4px-wide m walkways exiting N, S, W, E
+        rect(22, 0, 25, 13, 'm')   # North exit (x=22..25, y=0..12+)
+        rect(22, 41, 25, 47, 'm')  # South exit (x=22..25, y=41..47)
+        rect(0, 26, 9, 29, 'm')    # West exit  (x=0..9,   y=26..29)
+        rect(38, 26, 47, 29, 'm')  # East exit  (x=38..47, y=26..29)
+
+        # 3. Four stone walkway bridges (l/m) spanning the circular moat on N, S, W, E
+        # North bridge (y=16..19, x=22..25) — occulted by the tall obelisk shaft
+        for y in range(16, 20):
+            put(22, y, 'l')
+            put(23, y, 'm')
+            put(24, y, 'm')
+            put(25, y, 'l')
+        # South bridge (y=37..39, x=22..25) with sunlit l parapets and B water shadow on right
+        for y in range(37, 40):
+            put(22, y, 'l')
+            put(23, y, 'm')
+            put(24, y, 'm')
+            put(25, y, 'l')
+            if g[y][26] == 'b':
+                put(26, y, 'B')
+        # West bridge (x=12..14, y=26..29) with symmetric 3px l parapets and B water shadow below
+        for x in range(12, 15):
+            put(x, 26, 'l')
+            put(x, 27, 'm')
+            put(x, 28, 'm')
+            put(x, 29, 'l')
+            if g[30][x] == 'b':
+                put(x, 30, 'B')
+        # East bridge (x=33..35, y=26..29) with symmetric 3px l parapets and B water shadow below
+        for x in range(33, 36):
+            put(x, 26, 'l')
+            put(x, 27, 'm')
+            put(x, 28, 'm')
+            put(x, 29, 'l')
+            if g[30][x] == 'b':
+                put(x, 30, 'B')
+
+        # 4. Four s park benches on the outer stone ring (symmetrical, outside shadow path)
+        for bx, by in [(16, 15), (29, 15), (16, 41), (29, 41)]:
+            hline(bx, bx + 2, by, 's')
+
+        # 5. Signature Long Tapering 45-degree Diagonal Shadow from plinth (27, 32) to (45, 45)
+        # Material-aware recoloring: d on m/l stone, B on b/B water, G on g lawn.
+        for y in range(29, 46):
+            for x in range(27, 46):
+                u = (x + y) - 59.0  # u=0 at (27,32) -> u=31 at (45,45)
+                if 0.0 <= u <= 31.0:
+                    t = u / 31.0
+                    v = x - y
+                    vmin = -5.4 * (1.0 - t) - 0.35
+                    vmax = 1.6 * (1.0 - t) + 0.35
+                    if vmin <= v <= vmax:
+                        cur = g[y][x]
+                        if cur in ('m', 'l'):
+                            put(x, y, 'd')
+                        elif cur in ('b', 'B'):
+                            put(x, y, 'B')
+                        elif cur == 'g':
+                            put(x, y, 'G')
+        if g[45][45] == 'g':
+            put(45, 45, 'G')
+
+        # 6. Outward-Stepping 3-Tier Warm Terracotta/Granite & White-Stone Pedestal (y=29..35)
+        # Oblique 3D side returns wrapping back around the shaft base
+        put(19, 28, 'w'); put(28, 28, 'm')
+        vline(18, 29, 30, 't'); vline(29, 29, 30, 's')
+        vline(17, 31, 32, 't'); vline(30, 31, 32, 's')
+
+        # Tier 3 (y=29..30, x=19..28, 10px wide): Upper White-Stone Cap
+        hline(19, 24, 29, 'w')
+        hline(25, 28, 29, 'l')
+        hline(19, 20, 30, 'w')
+        hline(21, 25, 30, 'l')
+        hline(26, 28, 30, 'm')
+
+        # Tier 2 (y=31..32, x=18..29, 12px wide): Middle Warm Terracotta/Granite Step
+        hline(18, 25, 31, 't')
+        hline(26, 29, 31, 's')
+        hline(18, 19, 32, 't')
+        hline(20, 29, 32, 's')
+
+        # Tier 1 (y=33..34, x=17..30, 14px wide + y=35 front landing step x=19..28): Lower Terracotta Base
+        hline(17, 25, 33, 't')
+        hline(26, 30, 33, 's')
+        hline(17, 18, 34, 't')
+        hline(19, 30, 34, 's')
+        # Front central step apron at y=35 connecting cleanly to the South Bridge
+        hline(19, 23, 35, 't')
+        hline(24, 28, 35, 's')
+
+        # 7. Tapering Stone Obelisk (y=4..28, total monument height y=4..35 = 32px)
+        # Tapers from 8px at base (x=20..27) up to sharp pyramidion with glowing y/o golden tip (y=4..5).
+        # Symmetrical w left facet and l right facet so right edge stays crisp over m plaza & b/B moat.
+        # Pointed 2-row golden pyramidion apex (y=4..5)
+        put(23, 4, 'y'); put(24, 4, 'o')
+        put(22, 5, 'y'); put(23, 5, 'y'); put(24, 5, 'o'); put(25, 5, 'o')
+
+        # Upper shaft (y=6..12, 4px wide: x=22..25)
+        hline(22, 23, 6, 'l'); hline(24, 25, 6, 'm')  # crisp collar under golden cap
+        for y in range(7, 13):
+            hline(22, 23, y, 'w')
+            hline(24, 25, y, 'l')
+
+        # Mid shaft (y=13..20, 6px wide: x=21..26)
+        for y in range(13, 21):
+            hline(21, 23, y, 'w')
+            hline(24, 26, y, 'l')
+
+        # Lower shaft (y=21..28, 8px wide: x=20..27)
+        for y in range(21, 28):
+            hline(20, 23, y, 'w')
+            hline(24, 27, y, 'l')
+        # Classical moulded shaft base at y=28
+        put(20, 28, 'w')
+        hline(21, 23, 28, 'l')
+        hline(24, 27, 28, 'm')
+
+        # 8. Four Lush Corner Tree Clusters (NW, NE, SW, SE, strictly inside 3..44)
+        def draw_tree_large(tx, ty):
+            for dy in range(-2, 3):
+                for dx in range(-2, 3):
+                    if abs(dx) == 2 and abs(dy) == 2:
+                        continue
+                    put(tx + dx, ty + dy, 'G')
+            for dx, dy in [(-1, -2), (0, -2), (-2, -1), (-1, -1), (0, -1), (-1, 0)]:
+                put(tx + dx, ty + dy, 'g')
+            put(tx + 2, ty + 1, 'd')
+            put(tx + 1, ty + 2, 'd')
+            if g[ty + 2][tx + 2] == 'g':
+                put(tx + 2, ty + 2, 'G')
+
+        def draw_tree_med(tx, ty):
+            for dy in range(-1, 2):
+                for dx in range(-1, 2):
+                    put(tx + dx, ty + dy, 'G')
+            put(tx - 1, ty - 1, 'g')
+            put(tx, ty - 1, 'g')
+            put(tx + 1, ty + 1, 'd')
+
+        # NW corner cluster
+        draw_tree_large(7, 7)
+        draw_tree_med(12, 5)
+        draw_tree_med(5, 13)
+
+        # NE corner cluster
+        draw_tree_large(40, 7)
+        draw_tree_med(35, 5)
+        draw_tree_med(42, 13)
+
+        # SW corner cluster
+        draw_tree_large(6, 40)
+        draw_tree_med(5, 34)
+        draw_tree_med(11, 43)
+
+        # SE corner cluster (clear of the (27,32)->(45,45) diagonal shadow ray!)
+        draw_tree_large(42, 34)
+        draw_tree_med(33, 43)
+
+        # 9. Sparse irregular lawn texture dots (G and occasional t, strictly inside 2..45)
+        lawn_dots = [
+            (3, 3, 'G'), (17, 4, 'G'), (15, 9, 't'), (31, 4, 'G'), (33, 9, 't'), (44, 3, 'G'),
+            (3, 19, 'G'), (6, 22, 't'), (44, 19, 'G'), (41, 22, 't'),
+            (4, 31, 'G'), (14, 39, 't'), (17, 44, 'G'), (29, 45, 'G'), (36, 44, 't'), (44, 40, 'G'),
+        ]
+        for lx, ly, lc in lawn_dots:
+            if g[ly][lx] == 'g':
+                put(lx, ly, lc)
+
+        return g
+    return build_b()
+
+def _make_c():
+    def build_c():
+        """Returns a 48x48 list of rows (each a list of 48 colour letters) for monument-c."""
+        grid = [['g' for _ in range(SIZE)] for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                grid[y][x] = c
+
+        # 1. Sparse organic lawn texture (G tufts and a few t earth flecks; outer 2px strictly g/G)
+        g_tufts = [
+            (3, 13), (6, 16), (12, 4), (15, 6), (4, 19),
+            (33, 4), (36, 7), (44, 13), (41, 16), (43, 19),
+            (4, 33), (11, 43), (15, 44), (3, 44),
+            (43, 33), (34, 44), (44, 44), (32, 43),
+            (1, 9), (46, 14), (0, 35), (47, 33), (12, 0), (35, 1), (13, 47), (34, 46),
+        ]
+        for x, y in g_tufts:
+            put(x, y, 'G')
+
+        t_flecks = [
+            (10, 8), (37, 8), (5, 34), (42, 34), (13, 43), (34, 5),
+        ]
+        for x, y in t_flecks:
+            put(x, y, 't')
+
+        cx, cy = 23.5, 26.5
+
+        # 2. Clean 4-Way Flat Micropolis Avenues exiting all 4 borders
+        # North & South 6px avenues: x = 21..26
+        for y in range(0, SIZE):
+            for x in range(21, 27):
+                put(x, y, 'm')
+
+        # West & East 4px avenues: y = 25..28
+        for x in range(0, SIZE):
+            for y in range(25, 29):
+                put(x, y, 'm')
+
+        # 3. ~30px Circular Paved Plaza centered at (23.5, 26.5), R = 14.55 (x = 9..38, y = 12..41)
+        for y in range(SIZE):
+            for x in range(SIZE):
+                dx = x - cx
+                dy = y - cy
+                r = math.hypot(dx, dy)
+                if r <= 14.58:
+                    put(x, y, 'm')
+                    # Outer dark slate compass ring (1px inside the m stone curb)
+                    if 12.65 <= r <= 13.65:
+                        put(x, y, 'd')
+                    # Subtle inner bright/dark medallion ring around the monument plinth
+                    elif 6.2 <= r <= 7.25:
+                        put(x, y, 'l' if (dx + dy < 0) else 'd')
+
+        # 4. Bold 8-Point l & d Sunburst / Compass-Rose Geometric Paving Pattern
+        # Intercardinal (45-degree diagonal) rays: NW, NE, SW, SE reaching the outer compass ring
+        for y in range(13, 41):
+            for x in range(10, 38):
+                dx = x - cx
+                dy = y - cy
+                ax = abs(dx)
+                ay = abs(dy)
+                r = math.hypot(dx, dy)
+                if 5.5 <= r <= 12.8:
+                    if abs(ax - ay) <= 1.1:
+                        if r > 10.5 and abs(ax - ay) > 0.2:
+                            continue
+                        if dx < 0 and dy < 0:      # NW ray
+                            put(x, y, 'l' if ay >= ax else 'd')
+                        elif dx > 0 and dy < 0:    # NE ray
+                            put(x, y, 'l' if ay >= ax else 'd')
+                        elif dx < 0 and dy > 0:    # SW ray
+                            put(x, y, 'l' if ax >= ay else 'd')
+                        elif dx > 0 and dy > 0:    # SE ray
+                            put(x, y, 'l' if ay <= ax else 'd')
+
+        # Cardinal Rays: West, East, North, South piercing cleanly to the outer ring
+        # West ray (x = 10..17, y = 25..28)
+        for x in range(10, 18):
+            if x >= 14:
+                put(x, 25, 'l'); put(x, 26, 'l')
+                put(x, 27, 'd'); put(x, 28, 'd')
+            else:
+                put(x, 26, 'l'); put(x, 27, 'd')
+
+        # East ray (x = 30..37, y = 25..28)
+        for x in range(30, 38):
+            if x <= 33:
+                put(x, 25, 'l'); put(x, 26, 'l')
+                put(x, 27, 'd'); put(x, 28, 'd')
+            else:
+                put(x, 26, 'l'); put(x, 27, 'd')
+
+        # North ray (y = 13..20)
+        for y in range(13, 21):
+            if y >= 17:
+                put(21, y, 'l'); put(22, y, 'l'); put(23, y, 'l')
+                put(24, y, 'd'); put(25, y, 'd'); put(26, y, 'd')
+            else:
+                put(22, y, 'l'); put(23, y, 'l')
+                put(24, y, 'd'); put(25, y, 'd')
+
+        # South ray (y = 36..40)
+        for y in range(36, 41):
+            if y <= 37:
+                put(22, y, 'l'); put(23, y, 'l')
+                put(24, y, 'd'); put(25, y, 'd')
+            else:
+                put(23, y, 'l'); put(24, y, 'd')
+
+        # Cardinal gate stone thresholds where the 4 avenues enter the circular plaza
+        for x in range(22, 26):
+            put(x, 12, 'l' if x <= 23 else 'd')
+            put(x, 41, 'l' if x <= 23 else 'd')
+        for y in range(26, 28):
+            put(9, y, 'l' if y == 26 else 'd')
+            put(38, y, 'l' if y == 26 else 'd')
+
+        # 5. Formal Parterre Hedges (smoothly joined curved + L-shaped G borders + r & y flowers)
+        for y in range(5, 45):
+            for x in range(5, 43):
+                dx = x - cx
+                dy = y - cy
+                r = math.hypot(dx, dy)
+                in_tl = (x <= 18 and y <= 22)
+                in_tr = (x >= 29 and y <= 22)
+                in_bl = (x <= 18 and y >= 31)
+                in_br = (x >= 29 and y >= 31)
+                if not (in_tl or in_tr or in_bl or in_br):
+                    continue
+                if 16.55 <= r <= 18.2:
+                    put(x, y, 'G')
+
+        # Smooth L-returns parallel to N/S and W/E avenues
+        for y in range(5, 11):
+            for x in (17, 18, 29, 30):
+                if math.hypot(x - cx, y - cy) >= 16.55:
+                    put(x, y, 'G')
+        for y in range(42, 45):
+            for x in (17, 18, 29, 30):
+                if math.hypot(x - cx, y - cy) >= 16.55:
+                    put(x, y, 'G')
+        for x in range(5, 10):
+            for y in (21, 22, 31, 32):
+                if math.hypot(x - cx, y - cy) >= 16.55:
+                    put(x, y, 'G')
+        for x in range(38, 43):
+            for y in (21, 22, 31, 32):
+                if math.hypot(x - cx, y - cy) >= 16.55:
+                    put(x, y, 'G')
+
+        # Crisp colourful r & y flower dots nestled along the outer manicured parterre beds
+        flowers = [
+            # Top-Left parterre
+            (16, 6, 'r'), (16, 9, 'y'), (14, 11, 'r'), (11, 14, 'y'), (9, 17, 'r'), (6, 20, 'y'),
+            # Top-Right parterre
+            (31, 6, 'y'), (31, 9, 'r'), (33, 11, 'y'), (36, 14, 'r'), (38, 17, 'y'), (41, 20, 'r'),
+            # Bottom-Left parterre
+            (6, 33, 'y'), (9, 36, 'r'), (11, 39, 'y'), (14, 42, 'r'), (16, 44, 'y'),
+            # Bottom-Right parterre
+            (41, 33, 'r'), (38, 36, 'y'), (36, 39, 'r'), (33, 42, 'y'), (31, 44, 'r'),
+        ]
+        for fx, fy, fc in flowers:
+            put(fx, fy, fc)
+
+        # 6. 4 Lush Micropolis Corner Trees (6x6 fuller G/g/k canopy + s trunk) inside 3..44
+        def draw_tree(tx, ty):
+            shape = [
+                " GGGG ",
+                "GgggGG",
+                "GggGGG",
+                "GGGGkG",
+                "GGGkkG",
+                " GGkk ",
+            ]
+            for dy_t, row in enumerate(shape):
+                for dx_t, ch in enumerate(row):
+                    if ch != ' ':
+                        put(tx + dx_t, ty + dy_t, ch)
+            put(tx + 2, ty + 6, 's')
+            put(tx + 3, ty + 6, 'G')
+
+        draw_tree(3, 3)    # Top-Left (x=3..8, y=3..9)
+        draw_tree(39, 3)   # Top-Right (x=39..44, y=3..9)
+        draw_tree(3, 35)   # Bottom-Left (x=3..8, y=35..41)
+        draw_tree(39, 35)  # Bottom-Right (x=39..44, y=35..41 — clean grass lane above shadow!)
+
+        # 7. Crisp 1px drop-shadow cast by the upper spire onto the North avenue right behind it
+        for y in range(6, 14):
+            put(26, y, 'd')
+
+        # 8. Signature Long Tapering 45-Degree Diagonal Shadow from Base (x=27, y=31) toward (42, 45)
+        # Upper edge tapers from (29, 29) -> (42, 45); lower edge tapers from (26, 35) -> (41, 45)
+        for y in range(29, 46):
+            for x in range(26, 45):
+                if x + y < 57:
+                    continue
+                t = (y - 29.0) / 16.0  # 0.0 at y=29 to 1.0 at y=45
+                x_right = 29.2 + (42.2 - 29.2) * t
+                # Bottom-left edge starts at x=26 for y<=35, then tapers cleanly to x=41.2 at y=45
+                if y <= 35:
+                    x_left = 25.5
+                else:
+                    t_low = (y - 35.0) / 10.0
+                    x_left = 28.2 + (41.2 - 28.2) * t_low
+                if x_left <= x <= x_right:
+                    cur = grid[y][x]
+                    if cur in ('m', 'l', 'd'):
+                        put(x, y, 'd')
+                    else:
+                        put(x, y, 'G')
+
+        # 9. 3-Tier Dark-and-Light Granite Stepped Base (y = 26..35, front steps at y = 29..35, x = 18..29)
+        put(18, 27, 'l'); put(18, 28, 'l')
+        put(29, 27, 'd'); put(29, 28, 'd')
+        put(19, 26, 'l'); put(19, 27, 'w'); put(19, 28, 'w')
+        put(28, 26, 'd'); put(28, 27, 'm'); put(28, 28, 'm')
+
+        # y = 29: Tier 3 top lit granite step (x = 20..27) + side shoulders
+        put(18, 29, 'l'); put(19, 29, 'w')
+        for x in range(20, 24):
+            put(x, 29, 'w')
+        for x in range(24, 28):
+            put(x, 29, 'l')
+        put(28, 29, 'd'); put(29, 29, 'd')
+
+        # y = 30: Tier 3 dark granite vertical riser (x = 20..27)
+        put(18, 30, 'l'); put(19, 30, 'l')
+        put(20, 30, 'm')
+        for x in range(21, 27):
+            put(x, 30, 'd')
+        put(27, 30, 'k'); put(28, 30, 'd'); put(29, 30, 'd')
+
+        # y = 31: Tier 2 lit granite step tread (x = 19..28)
+        put(18, 31, 'l')
+        for x in range(19, 24):
+            put(x, 31, 'w')
+        for x in range(24, 29):
+            put(x, 31, 'l')
+        put(29, 31, 'd')
+
+        # y = 32: Tier 2 dark granite vertical riser (x = 19..28)
+        put(18, 32, 'l')
+        put(19, 32, 'm')
+        for x in range(20, 28):
+            put(x, 32, 'd')
+        put(28, 32, 'k'); put(29, 32, 'd')
+
+        # y = 33: Tier 1 wide lit granite step tread (x = 18..29)
+        for x in range(18, 24):
+            put(x, 33, 'w')
+        for x in range(24, 29):
+            put(x, 33, 'l')
+        put(29, 33, 'm')
+
+        # y = 34: Tier 1 dark granite vertical riser (x = 18..29)
+        put(18, 34, 'm')
+        for x in range(19, 28):
+            put(x, 34, 'd')
+        put(28, 34, 'k'); put(29, 34, 'k')
+
+        # y = 35: Tier 1 deep base plinth / shadow underhang (x = 18..29)
+        for x in range(18, 24):
+            put(x, 35, 'd')
+        for x in range(24, 30):
+            put(x, 35, 'k')
+
+        # 10. 32px Tapering Banded Stone Obelisk Spire (y = 4..28, centered at cx = 23.5)
+        # Pure Golden Pyramidion Cap at y = 4..6:
+        put(23, 4, 'y'); put(24, 4, 'o')
+        put(22, 5, 'y'); put(23, 5, 'y'); put(24, 5, 'o'); put(25, 5, 'o')
+        put(22, 6, 'y'); put(23, 6, 'y'); put(24, 6, 'o'); put(25, 6, 's')
+
+        # Upper obelisk shaft: y = 7..13 (width 4px: x = 22..25)
+        for y in range(7, 14):
+            if y in (7, 12):  # Necking molding & 6px masonry collar band
+                put(22, y, 'l'); put(23, y, 'l'); put(24, y, 'm'); put(25, y, 'd')
+            else:
+                put(22, y, 'w'); put(23, y, 'w'); put(24, y, 'l'); put(25, y, 'm')
+
+        # Middle obelisk shaft: y = 14..21 (width 6px: x = 21..26)
+        for y in range(14, 22):
+            if y == 18:  # 6px masonry collar band
+                put(21, y, 'l'); put(22, y, 'l'); put(23, y, 'l')
+                put(24, y, 'm'); put(25, y, 'd'); put(26, y, 'd')
+            else:
+                put(21, y, 'w'); put(22, y, 'w'); put(23, y, 'w')
+                put(24, y, 'l'); put(25, y, 'm'); put(26, y, 'm')
+
+        # Lower obelisk shaft: y = 22..28 (width 8px: x = 20..27)
+        for y in range(22, 29):
+            if y in (24, 28):  # 6px masonry collar band & base torus molding
+                put(20, y, 'l'); put(21, y, 'l'); put(22, y, 'l'); put(23, y, 'l')
+                put(24, y, 'm'); put(25, y, 'd'); put(26, y, 'd'); put(27, y, 'd')
+            else:
+                put(20, y, 'w'); put(21, y, 'w'); put(22, y, 'w'); put(23, y, 'w')
+                put(24, y, 'l'); put(25, y, 'm'); put(26, y, 'm'); put(27, y, 'm')
+
+        return [''.join(row) for row in grid]
+    return build_c()
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I monument-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', _make_a), ('b', _make_b), ('c', _make_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'monument-{letter}.png'))
+        with open(os.path.join(src_dir, f'monument-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()
