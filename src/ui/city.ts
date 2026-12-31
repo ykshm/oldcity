@@ -100,8 +100,8 @@ export interface LandfillStatus {
   freeLand: number;
 }
 
-export type Disaster = 'monster' | 'fire' | 'flood' | 'crash' | 'meltdown' | 'tornado';
-export const DISASTERS: Disaster[] = ['monster', 'fire', 'flood', 'crash', 'meltdown', 'tornado'];
+export type Disaster = 'monster' | 'fire' | 'flood' | 'crash' | 'meltdown' | 'tornado' | 'earthquake';
+export const DISASTERS: Disaster[] = ['monster', 'fire', 'flood', 'crash', 'meltdown', 'tornado', 'earthquake'];
 
 export const LEVELS: number[] = [Simulation.LEVEL_EASY, Simulation.LEVEL_MED, Simulation.LEVEL_HARD];
 export const SPEEDS: number[] = [Simulation.SPEED_SLOW, Simulation.SPEED_MED, Simulation.SPEED_FAST];
@@ -440,6 +440,7 @@ export class City {
       case 'crash': disasterManager.makeCrash(); break;
       case 'meltdown': disasterManager.makeMeltdown(); break;
       case 'tornado': spriteManager.makeTornado(); break;
+      case 'earthquake': disasterManager.makeEarthquake(); break;
     }
 
     const {data = {}} = (this.lastAnnouncement || {}) as Announcement;

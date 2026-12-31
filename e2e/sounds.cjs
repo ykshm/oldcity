@@ -355,10 +355,9 @@ async function checkEvents(browser, url) {
   check('a meltdown: is heard', await start('city.startDisaster("meltdown")') === 'explosion-high 100,explosion-low 100,siren 100',
         heard);
   check('another siren too soon: silent', await start('city.startDisaster("tornado")') === '', heard);
-  // Sirens are ten seconds apart. Earthquakes don't happen in this version, but could be reported
+  // Sirens are ten seconds apart
   await pause(10200);
-  check('an earthquake: is heard', await start('city.simulation.disasterManager._emitEvent("Earthquake", {x: 60, y: 50})') ===
-        'explosion-low 100,siren 100', heard);
+  check('an earthquake: is heard', await start('city.startDisaster("earthquake")') === 'explosion-low 100,siren 100', heard);
   await pause(10200);
   check('a fire: is heard', await start(`for (let y = 0; y < 40; y++) for (let x = 0; x < 120; x++) city.map.setTile(x, y, 37, 0x3000);
         city.simulation.spriteManager.spriteList = []; city.startDisaster("fire")`) === 'siren 100', heard);

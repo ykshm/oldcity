@@ -6,7 +6,7 @@
  */
 
 import { isPresent, PresentId } from '../giftTable';
-import { WELCOME } from '../messages';
+import { EARTHQUAKE, WELCOME } from '../messages';
 import { AutoSave } from './autoSave';
 import { Camera } from './camera';
 import { City, SavedCity } from './city';
@@ -26,6 +26,7 @@ import { guardMap } from './pageGuards';
 import { OutlineUse, Placement } from './placement';
 import { preferences } from './preferences';
 import { findRevealingPosition } from './reveal';
+import { isMotionWelcome, Shake } from './shake';
 import { sounds } from './sounds';
 import { CANCEL_CUE, CLEAR_FIRST_CUE, Cue, getSpeedCue, getToolCue, INSPECT_CUE, NO_MONEY_CUE } from './soundTable';
 import { strings } from './strings';
@@ -83,6 +84,7 @@ export class Game {
   // Where the camera was for the card with information. It goes when the map is moved
   private inspectedFrom = {x: 0, y: 0, tileSize: 0};
 
+  private shake = new Shake(isMotionWelcome);
   private lastFrame = 0;
   private isAwake = false;
   private isCovered = false;
@@ -178,6 +180,9 @@ export class Game {
     city.onAnnouncement = (announcement) => {
       if (this.notices.announce(announcement, city.date, performance.now())) {
         this.hud.showAnnouncement(this.notices.current);
+      }
+      if (announcement.subject === EARTHQUAKE) {
+        this.shake.begin(performance.now());
       }
       if (announcement.subject in strings.milestones) {
         this.sheets.openCongratulations(announcement.subject);
@@ -664,6 +669,7 @@ export class Game {
     const isMoving = this.gestures.isActive();
     this.gestures.step(elapsed);
     const haveSpritesMoved = this.city.moveSprites(elapsed);
+    const isShaking = this.shake.advance(now);
     const havePicturesChanged = this.view.animator.advance(now, this.city.isPaused);
 
     this.refreshMarks(now);
@@ -677,7 +683,8 @@ export class Game {
       this.hasUnsavedChanges = true;
     }
 
-    if (isMoving || haveSpritesMoved || havePicturesChanged || this.marks.isMoving(now) || this.needsRender) {
+    if (isMoving || isShaking || haveSpritesMoved || havePicturesChanged || this.marks.isMoving(now) ||
+        this.needsRender) {
       this.render();
     }
 
@@ -699,7 +706,7 @@ export class Game {
 
   private render() {
     this.needsRender = false;
-    this.view.render(this.city.getSpritesToPaint());
+    this.view.render(this.city.getSpritesToPaint(), this.shake.getOffset(performance.now()));
     this.labels.position();
   }
 

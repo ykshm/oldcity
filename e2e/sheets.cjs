@@ -360,7 +360,7 @@ async function checkSheets(browser, url) {
   check('disasters: one has to be chosen first', !await page.locator('#sheetFooter button').isEnabled());
   await closeSheet(page);
   await page.evaluate(() => { window.oldCity.city.map.setTile(110, 50, 2, 0); });
-  for (const name of ['monster', 'fire', 'flood', 'crash', 'tornado', 'meltdown']) {
+  for (const name of ['monster', 'fire', 'flood', 'crash', 'tornado', 'meltdown', 'earthquake']) {
     // The disasters before it may have destroyed the power plant
     await page.evaluate(() => { window.oldCity.city.map.putZone(100, 60, 816, 4); });
     await openFromMenu(page, 'disasters');

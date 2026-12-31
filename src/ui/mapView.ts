@@ -5,7 +5,7 @@
  *
  */
 
-import { Camera, TILE_PIXELS } from './camera';
+import { Camera, Point, TILE_PIXELS } from './camera';
 import { TileAnimator } from './tileAnimator';
 
 /*
@@ -112,14 +112,15 @@ export class MapView {
     this.canvas.width = 0;
   }
 
-  render(sprites: Sprite[]) {
+  // The offset, in CSS pixels, moves the picture without moving the camera
+  render(sprites: Sprite[], offset: Point = {x: 0, y: 0}) {
     const {camera, canvas, context, map} = this;
 
     // From here on, everything is in device pixels. The origin is rounded to a whole number, so that each pixel of the
     // map keeps its shape while the map moves
     const scale = camera.tileSize * this.pixelRatio / TILE_PIXELS;
-    const originX = Math.round(camera.x * this.pixelRatio);
-    const originY = Math.round(camera.y * this.pixelRatio);
+    const originX = Math.round((camera.x + offset.x) * this.pixelRatio);
+    const originY = Math.round((camera.y + offset.y) * this.pixelRatio);
     const tileSize = scale * TILE_PIXELS;
 
     const left = Math.max(0, Math.floor(originX / tileSize));

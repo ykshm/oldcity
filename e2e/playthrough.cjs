@@ -206,8 +206,8 @@ run(async (browser, url) => {
   await showTown();
   await picture(page, 'play-1914');
 
-  // One disaster a year. The last takes a nuclear power plant
-  const disasters = ['fire', 'flood', 'tornado', 'crash', 'monster', 'meltdown'];
+  // One disaster a year. The meltdown takes a nuclear power plant
+  const disasters = ['fire', 'flood', 'tornado', 'crash', 'monster', 'meltdown', 'earthquake'];
   for (let i = 0; i < disasters.length; i++) {
     if (disasters[i] === 'meltdown') {
       if ((await status(page)).funds < 6000)

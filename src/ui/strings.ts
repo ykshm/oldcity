@@ -302,7 +302,8 @@ export const strings = {
   } as {[cityClass: string]: string},
 
   disasters: {
-    names: {monster: '怪獣', fire: '火災', flood: '洪水', crash: '飛行機の墜落', meltdown: '炉心溶融', tornado: '竜巻'},
+    names: {monster: '怪獣', fire: '火災', flood: '洪水', crash: '飛行機の墜落', meltdown: '炉心溶融', tornado: '竜巻',
+            earthquake: '地震'},
     notes: {
       monster: '公害のひどい場所へ向かって街を壊します',
       fire: '街や森のどこかから燃え広がります',
@@ -310,6 +311,7 @@ export const strings = {
       crash: '飛行機が落ちて火災が起きます',
       meltdown: '原子力発電所が燃え、周りが汚染されます',
       tornado: '動き回って街を壊します',
+      earthquake: 'あちこちの建物が壊れ、火災も起きます',
     },
     noPlant: '原子力発電所がありません',
     start: '起こす',
