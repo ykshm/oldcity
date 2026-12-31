@@ -277,6 +277,7 @@ const EXPECTED_MAPS: {[seed: number]: string} = {
     12: "b2f88f3e",
 };
 
+// The last line of the years with random disasters was recorded again on 2026-12-31: woods no longer catch random fires
 const EXPECTED_SCENARIO: string[] = [
     "new map: 1900/1, funds 20000, pop 0, score 500, traffic 0, tiles 7c473cd0, state ac1d2b80",
     "zones built: 1900/1, funds 216702, pop 0, score 500, traffic 0, tiles da124024, state 07eadfe2",
@@ -297,7 +298,7 @@ const EXPECTED_SCENARIO: string[] = [
     "meltdown: 1915/1, funds 199556, pop 24440, score 177, traffic 464, tiles e17a08ee, state 617d5052",
     "random disasters 1: 1920/1, funds 200336, pop 10400, score 9, traffic 316, tiles f667b1af, state f6bf5f0e",
     "random disasters 2: 1925/1, funds 199573, pop 3020, score 1, traffic 156, tiles 44a54740, state 2feaba94",
-    "random disasters 3: 1930/1, funds 198401, pop 1060, score 2, traffic 0, tiles 1fa175ea, state c6399ede",
+    "random disasters 3: 1930/1, funds 198404, pop 1020, score 3, traffic 0, tiles 20d1737a, state e29a1aa0",
     'built: {"coal":1,"nuclear":3,"road":342,"residential":98,"commercial":36,"industrial":56,"rail":144,' +
     '"wire":98,"police":1,"fire":1,"stadium":1,"port":1,"airport":1,"park":20,"bulldozer":2}',
     'messages: Blackouts reported; Fire station needed; Fire station needs funding; Fire!;' +

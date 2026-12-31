@@ -149,29 +149,27 @@ DisasterManager.prototype.makeEarthquake = function() {
 };
 
 
-DisasterManager.prototype.setFire = function(times, zonesOnly) {
-  times = times || 1;
-  zonesOnly = zonesOnly || false;
+// The values after the last zone belong to smoke, bridges etc., and to the buildings that this version adds
+var isBeforeLastZone = function(tileValue) {
+  return tileValue < TileValues.LASTZONE || isGiftTile(tileValue);
+};
 
-  for (var i = 0; i < times; i++) {
-    var x = Random.getRandom(this._map.width - 1);
-    var y = Random.getRandom(this._map.height - 1);
 
-    if (!this._map.testBounds(x, y))
-      continue;
+DisasterManager.prototype._startFire = function(x, y) {
+  this._map.setTo(x, y, TileUtils.randomFire());
+  this._emitEvent(Messages.FIRE_REPORTED, {showable: true, x: x, y: y});
+};
 
-    var tile = this._map.getTile(x, y);
 
-    if (!tile.isZone()) {
-      tile = tile.getValue();
-      var lowerLimit = zonesOnly ? TileValues.LHTHR : TileValues.TREEBASE;
-      if (tile > lowerLimit && tile < TileValues.LASTZONE || isGiftTile(tile)) {
-        this._map.setTo(x, y, TileUtils.randomFire());
-        this._emitEvent(Messages.FIRE_REPORTED, {showable: true, x: x, y: y});
-        return;
-      }
-    }
-  }
+// Random fire. There is one attempt only, and only buildings burn, so nothing happens if it falls on woods or roads
+DisasterManager.prototype.setFire = function() {
+  var x = Random.getRandom(this._map.width - 1);
+  var y = Random.getRandom(this._map.height - 1);
+  var tile = this._map.getTile(x, y);
+  var tileValue = tile.getValue();
+
+  if (!tile.isZone() && tileValue > TileValues.LHTHR && isBeforeLastZone(tileValue))
+    this._startFire(x, y);
 };
 
 
@@ -191,9 +189,19 @@ DisasterManager.prototype.makeCrash = function() {
 };
 
 
-// User initiated fire
+// User initiated fire. Woods, roads etc. burn as well
 DisasterManager.prototype.makeFire = function() {
-  this.setFire(40, false);
+  for (var i = 0; i < 40; i++) {
+    var x = Random.getRandom(this._map.width - 1);
+    var y = Random.getRandom(this._map.height - 1);
+    var tile = this._map.getTile(x, y);
+    var tileValue = tile.getValue();
+
+    if (!tile.isZone() && tileValue > TileValues.TREEBASE && isBeforeLastZone(tileValue)) {
+      this._startFire(x, y);
+      return;
+    }
+  }
 };
 
 
