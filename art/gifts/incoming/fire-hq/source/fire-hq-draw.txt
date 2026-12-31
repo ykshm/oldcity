@@ -432,30 +432,41 @@ def build_b():
     rect(5, 36, 36, 42, 'm')
     rect(17, 41, 24, 47, 'm')
 
-    # 1. Left-Rear Upright 20px Red-and-Concrete Drill Tower with Siren Mast (ry0 = 6 -> siren tip at y=3 >= 2!)
+    # 1. Left-Rear Upright 20px Red-and-Concrete Drill Tower with Siren Mast (ry0 = 5 -> siren tip at y=2!)
     draw_upright_tower_1990s(g, put, hline, vline, rect,
-                             fx0=9, fy_top=10, fw=7, fh=16, side_w=3,
+                             fx0=8, fy_top=9, fw=7, fh=15, side_w=3,
                              wall_w='r', wall_s='m', roof_col='d', quoin_col='r', siren=True)
 
-    # 2. Front Wide 4-Bay Modern Red Apparatus Hall (gx = 5..29, gy = 26..36, H = 6) + East Raised Command Wing (H = 8)
+    # 2. Front Wide 4-Bay Modern Red Apparatus Hall (gx = 5..29, gy = 23..36, H = 6 -> roof sx = 11..35, sy = 17..30)
+    #    + East Raised Command Wing (gx = 29..37, gy = 24..35, H = 8)
     sc = ObliqueScene(max_z=12)
     open_bays = []
-    sc.add_box(5, 26, 29, 36, H=6, roof='d', west='r', south='r',
+    sc.add_box(5, 23, 29, 36, H=6, roof='d', west='r', south='r',
                win_west='s', win_south=None, win_zs=(2, 4),
                parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r', inner_k=True)
     carve_four_garage_bays(sc, open_bays, gx_start=5, gy_front=36, open_bay_idx=2)
 
-    sc.add_box(29, 25, 37, 35, H=8, roof='m', west='r', south='r',
+    sc.add_box(27, 24, 37, 35, H=8, roof='m', west='r', south='r',
                win_west='s', win_south='k', win_zs=(2, 5),
                parapet_w='r', parapet_n='r', parapet_e='s', parapet_s='r', inner_k=True)
 
     sc.render(g, put)
     paint_open_bay_fire_trucks(put, open_bays)
 
-    # Twin blue-glass skylights on dark 'd' Apparatus Hall roof + cleanly centered compact 'FD' on Command Wing 'm' roof!
-    rect(14, 23, 19, 27, 'l'); rect(15, 24, 18, 26, 'b'); hline(15, 18, 24, 'B'); put(15, 26, 'w')
-    rect(23, 23, 28, 27, 'l'); rect(24, 24, 27, 26, 'b'); hline(24, 27, 24, 'B'); put(24, 26, 'w')
-    draw_roof_fd(put, x0=35, y0=20, big=False)
+    # Blue-glass skylight on left of dark 'd' roof + PD-HQ-style Ø11px Helipad Circle & 'H' on right of dark 'd' roof!
+    rect(13, 21, 18, 26, 'l'); rect(14, 22, 17, 25, 'b'); hline(14, 17, 22, 'B'); put(14, 25, 'w')
+    hx, hy, hr = 25, 24, 5
+    for dy in range(-hr, hr + 1):
+        for dx in range(-hr, hr + 1):
+            d2 = dx * dx + dy * dy
+            if d2 <= hr * hr + 1:
+                put(hx + dx, hy + dy, 'y' if d2 >= (hr - 1) * (hr - 1) + 1 else 'd')
+    vline(hx - 2, hy - 2, hy + 2, 'w')
+    vline(hx + 2, hy - 2, hy + 2, 'w')
+    hline(hx - 1, hx + 1, hy, 'w')
+
+    # Compact yellow 'FD' cleanly centered inside the raised East Command Wing 'm' roof (sx=36..43)
+    draw_roof_fd(put, x0=37, y0=19, big=False)
 
     # A second full Red-and-White Aerial Ladder Truck parked on the front apron
     draw_fire_engine_side(put, rect, 8, 38)
