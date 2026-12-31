@@ -49,7 +49,7 @@
 
 ## 今の状態
 
-`images/tiles.png` には、市長公邸だけ採用した絵(`art/gifts/accepted/mayor-house.png`、2026-12-31)が入っている。残りの8種類は仮の絵(`art/gifts/placeholder/`)のまま。本物の絵を入れるときは、下の手順で同じ番号に上書きする。
+`images/tiles.png` には、市長公邸と図書館は採用した絵(`art/gifts/accepted/mayor-house.png`、`library.png`、2026-12-31)が入っている。残りの7種類は仮の絵(`art/gifts/placeholder/`)のまま。本物の絵を入れるときは、下の手順で同じ番号に上書きする。
 
 ## 採用の手順
 
