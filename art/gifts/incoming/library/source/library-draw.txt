@@ -1,5 +1,7 @@
 # Programmatic pixel-art generator for library proposals a, b, and c (48x48, 14-colour palette).
-# Uses strict 1:1 (45-degree down-left) oblique cabinet projection and 1990s Micropolis pixel conventions.
+# Uses an exact Z-buffered 1:1 (45-degree oblique: sx = gx + gz, sy = gy - gz) 3D voxel renderer
+# so all multi-wing junctions, portals, skylights, and stairs have zero perspective warp,
+# across three boldly distinct 1990s Micropolis library architectures.
 # usage: python3 -I art/gifts/incoming/library/source/library-draw.txt art/gifts/incoming/library
 
 import os
@@ -32,62 +34,140 @@ def make_canvas():
     return g, put, hline, vline, rect
 
 
-def render_flat_block(g, put, hline, vline, rect, rx0, ry0, rx1, ry1, H,
-                      roof_col='d', parapet_lit='w', parapet_top='l', parapet_east='m',
-                      left_wall='w', left_win='m', front_wall='l', cast_shadow=True, left_wall_y0=None):
-    if cast_shadow:
-        for dy in range(1, 4):
-            for sx in range(rx0 - H + dy, min(45, rx1 + 3)):
-                sy = ry1 + H + dy
-                if 2 <= sx <= 45 and 2 <= sy <= 45:
-                    if g[sy][sx] == 'g':
-                        g[sy][sx] = 'G'
-                    elif g[sy][sx] == 'm':
-                        g[sy][sx] = 'd'
-        for k in range(0, H + 1):
-            sy = ry1 + k
-            for sx in range(rx1 - k + 1, min(45, rx1 + 3)):
-                if 2 <= sx <= 45 and 2 <= sy <= 45:
-                    if g[sy][sx] == 'g':
-                        g[sy][sx] = 'G'
-                    elif g[sy][sx] == 'm':
-                        g[sy][sx] = 'd'
-        for sy in range(ry0 + 2, ry1 + 1):
-            for sx in range(rx1 + 1, min(45, rx1 + 3)):
-                if 2 <= sx <= 45 and 2 <= sy <= 45:
-                    if g[sy][sx] == 'g':
-                        g[sy][sx] = 'G'
-                    elif g[sy][sx] == 'm':
-                        g[sy][sx] = 'd'
+class ObliqueScene:
+    """
+    Exact Z-buffered 1:1 oblique 3D voxel scene.
+    Ground plane is (gx, gy) in 0..47 x 0..47 at gz = 0.
+    A solid block covering ground [x0..x1] x [y0..y1] of height H occupies wall layers gz = 0..H-1
+    and roof surface layer gz = H, projecting to screen (sx, sy) = (gx + gz, gy - gz).
+    """
 
-    wy0 = ry0 if left_wall_y0 is None else left_wall_y0
-    win_ks = (2, 4) if H >= 5 else (2,)
-    for k in range(1, H + 1):
-        x = rx0 - k
-        for y_base in range(wy0, ry1 + 1):
-            dy = y_base - wy0
-            y = y_base + k
-            c = left_wall
-            if left_win and k in win_ks and 2 <= dy <= (ry1 - wy0 - 2) and (dy - 2) % 3 == 0:
-                c = left_win
-            put(x, y, c)
+    def __init__(self, max_z=16):
+        self.max_z = max_z
+        self.vox = {}
 
-    for k in range(1, H + 1):
-        y = ry1 + k
-        c = 'd' if k == 1 else front_wall
-        hline(rx0 - k + 1, rx1 - k, y, c)
+    def add_box(self, x0, y0, x1, y1, H,
+                roof='d', west='w', south='l', eave_south='d',
+                win_west='m', win_south='k', win_zs=(1, 3),
+                win_step_x=3, win_step_y=3, z0=0, parapet_s=None):
+        for gz in range(z0, z0 + H):
+            rel_z = gz - z0
+            for gy in range(y0, y1 + 1):
+                for gx in range(x0, x1 + 1):
+                    w_col = west
+                    if (win_west and rel_z in win_zs
+                            and (y0 + 2 <= gy <= y1 - 2)
+                            and ((gy - y0 - 2) % win_step_y == 0)):
+                        w_col = win_west
+                    s_col = south
+                    if eave_south and gz == z0 + H - 1:
+                        s_col = eave_south
+                    elif (win_south and rel_z in win_zs
+                          and (x0 + 2 <= gx <= x1 - 2)
+                          and ((gx - x0 - 2) % win_step_x == 0)):
+                        s_col = win_south
+                    self.vox[(gx, gy, gz)] = {
+                        'roof': roof,
+                        'west': w_col,
+                        'south': s_col,
+                    }
+        rz = z0 + H
+        p_south = parapet_s if parapet_s is not None else 'l'
+        for gy in range(y0, y1 + 1):
+            for gx in range(x0, x1 + 1):
+                existing = self.vox.get((gx, gy, rz))
+                if existing and not existing.get('is_roof'):
+                    # Never overwrite a taller block's solid wall voxel with a lower roof cap!
+                    continue
+                c = roof
+                on_w = (gx == x0)
+                on_e = (gx == x1)
+                on_n = (gy == y0)
+                on_s = (gy == y1)
+                if on_w:
+                    c = 'w' if west in ('w', 't') else 'l'
+                elif on_s:
+                    c = p_south
+                elif on_n:
+                    c = 'l'
+                elif on_e:
+                    c = 'm'
+                elif (gy == y0 + 1 or gx == x1 - 1) and (x1 - x0 >= 4 and y1 - y0 >= 4):
+                    c = 'k'
+                self.vox[(gx, gy, rz)] = {
+                    'is_roof': True,
+                    'color': c,
+                }
 
-    rect(rx0, ry0, rx1, ry1, roof_col)
-    hline(rx0, rx1, ry0, parapet_top)
-    vline(rx0, wy0, ry1, parapet_lit)
-    vline(rx1, ry0, ry1, parapet_east)
-    hline(rx0 + 1, rx1, ry1, 'l')
-    if rx1 - rx0 >= 4 and ry1 - ry0 >= 4:
-        hline(rx0 + 1, rx1 - 1, ry0 + 1, 'k')
-        vline(rx1 - 1, ry0 + 1, ry1 - 1, 'k')
+    def paint_roof(self, gx, gy, rz, c):
+        if (gx, gy, rz) in self.vox and self.vox[(gx, gy, rz)].get('is_roof'):
+            self.vox[(gx, gy, rz)]['color'] = c
+
+    def paint_south(self, gx, gy_front, gz, c):
+        cell = self.vox.get((gx, gy_front, gz))
+        if cell and not cell.get('is_roof'):
+            cell['south'] = c
+
+    def render(self, g, put, cast_shadows=True):
+        if cast_shadows:
+            max_h = {}
+            for (gx, gy, gz), cell in self.vox.items():
+                if cell.get('is_roof'):
+                    if gz > max_h.get((gx, gy), 0):
+                        max_h[(gx, gy)] = gz
+            for (gx, gy), H in max_h.items():
+                for dy in range(1, 3):
+                    for dx in range(1, 3):
+                        sx, sy = gx + dx, gy + dy
+                        if 2 <= sx <= 45 and 2 <= sy <= 45:
+                            if g[sy][sx] == 'g':
+                                g[sy][sx] = 'G'
+                            elif g[sy][sx] in ('m', 'l'):
+                                g[sy][sx] = 'd'
+                for gz in range(0, H + 1):
+                    for dx in (1, 2):
+                        sx, sy = gx + gz + dx, gy - gz
+                        if 2 <= sx <= 45 and 2 <= sy <= 45:
+                            if g[sy][sx] == 'g':
+                                g[sy][sx] = 'G'
+                            elif g[sy][sx] in ('m', 'l'):
+                                g[sy][sx] = 'd'
+
+        for gz in range(0, self.max_z + 1):
+            for gy in range(0, SIZE):
+                for gx in range(0, SIZE):
+                    cell = self.vox.get((gx, gy, gz))
+                    if not cell:
+                        continue
+                    sx = gx + gz
+                    sy = gy - gz
+                    if not (0 <= sx < SIZE and 0 <= sy < SIZE):
+                        continue
+                    if cell.get('is_roof'):
+                        if (gx, gy, gz + 1) not in self.vox:
+                            put(sx, sy, cell['color'])
+                    else:
+                        west_empty = (gx - 1, gy, gz) not in self.vox or self.vox[(gx - 1, gy, gz)].get('is_roof')
+                        south_empty = (gx, gy + 1, gz) not in self.vox or self.vox[(gx, gy + 1, gz)].get('is_roof')
+                        if west_empty:
+                            put(sx, sy, cell['west'])
+                        elif south_empty:
+                            put(sx, sy, cell['south'])
 
 
-def draw_skylight(put, hline, vline, rect, x0, y0, x1, y1):
+def draw_ground_steps(put, hline, gx0, gx1, gy_start, num_steps=3):
+    """45-degree oblique stone steps (dx=-1, dy=+1) matching 1989 Micropolis PD & Hospital stairs."""
+    for i in range(num_steps):
+        sy = gy_start + i
+        sx0 = gx0 - i
+        sx1 = gx1 - i
+        c = 'l' if (i % 2 == 0) else 'm'
+        hline(sx0, sx1, sy, c)
+        put(sx0 - 1, sy, 'w')
+        put(sx1 + 1, sy, 'd')
+
+
+def draw_skylight_on_roof(put, hline, vline, rect, x0, y0, x1, y1):
     rect(x0, y0, x1, y1, 'l')
     hline(x0, x1, y0, 'w')
     vline(x0, y0, y1, 'w')
@@ -100,64 +180,82 @@ def draw_skylight(put, hline, vline, rect, x0, y0, x1, y1):
         put(x0 + 2, y0 + 1, 'w')
 
 
-def draw_open_book_emblem(put, hline, vline, rect, cx, cy):
-    rect(cx - 5, cy + 1, cx + 6, cy + 6, 'k')
-    rect(cx - 5, cy + 1, cx - 1, cy + 5, 'w')
+def draw_round_dome(put, cx, cy, radius=5):
+    """
+    1989 Micropolis circular rooftop dome (like tile 531 in town-sample-8x.png):
+    round silhouette shaded in 45-degree bands (w -> l -> m -> d -> k) + roof drop shadow + blue glass oculus.
+    """
+    r2_max = radius * radius + 1
+    for dy in range(-radius, radius + 2):
+        for dx in range(-radius, radius + 3):
+            if (dx - 2) ** 2 + (dy - 1) ** 2 <= r2_max:
+                put(cx + dx, cy + dy, 'k')
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            if dx * dx + dy * dy <= r2_max:
+                diag = dx + dy
+                if diag <= -radius + 1:
+                    c = 'w'
+                elif diag <= -2:
+                    c = 'l'
+                elif diag <= 1:
+                    c = 'm'
+                elif diag <= radius - 1:
+                    c = 'd'
+                else:
+                    c = 'k'
+                put(cx + dx, cy + dy, c)
+    put(cx - 1, cy - 1, 'w')
+    put(cx, cy - 1, 'b')
+    put(cx - 1, cy, 'l')
+    put(cx, cy, 'B')
+
+
+def draw_glass_pyramid(put, cx, cy, half_w=6, half_h=4):
+    """
+    True 4-facet 3D Blue-Glass Pyramid Skylight (West=bright 'w'/'b', North=sky 'b', South=mid 'b'/'B', East=deep 'B' + 'k' shadow),
+    separated ONLY by 45-deg diagonal hip ridges.
+    """
+    for dy in range(-half_h + 1, half_h + 2):
+        for dx in range(-half_w + 2, half_w + 3):
+            if max(abs(dx) * half_h, abs(dy) * half_w) <= half_w * half_h:
+                put(cx + dx, cy + dy, 'k')
+
+    for dy in range(-half_h, half_h + 1):
+        for dx in range(-half_w, half_h + 3):
+            if abs(dx) > half_w:
+                continue
+            u = abs(dx) * half_h
+            v = abs(dy) * half_w
+            if max(u, v) > half_w * half_h:
+                continue
+            x, y = cx + dx, cy + dy
+            if abs(dx) == half_w or abs(dy) == half_h:
+                c = 'w' if (dx < 0 or dy < 0) else 'l'
+            elif abs(u - v) <= min(half_w, half_h) // 2:
+                c = 'w' if (dx <= 0 and dy <= 0) else 'l'
+            else:
+                if u > v:
+                    c = 'w' if (dx < 0 and dy <= 0 and dx >= -half_w + 2) else ('b' if dx < 0 else 'B')
+                else:
+                    c = 'b' if dy < 0 else ('b' if dx < 0 else 'B')
+            put(x, y, c)
+    put(cx, cy, 'w')
+
+
+def draw_open_book_roof(put, hline, vline, rect, cx, cy):
+    """Crisp 13x7 open-book rooftop emblem (w/l pages, m page lines, d spine, k drop shadow, zero text)."""
+    rect(cx - 6, cy + 1, cx + 6, cy + 6, 'k')
+    rect(cx - 6, cy + 1, cx - 1, cy + 5, 'w')
     rect(cx + 1, cy + 1, cx + 5, cy + 5, 'w')
-    hline(cx - 4, cx - 1, cy, 'w')
+    hline(cx - 5, cx - 1, cy, 'w')
     hline(cx + 1, cx + 4, cy, 'w')
-    hline(cx - 5, cx - 2, cy + 5, 'l')
+    hline(cx - 6, cx - 2, cy + 5, 'l')
     hline(cx + 2, cx + 5, cy + 5, 'l')
     vline(cx, cy + 1, cy + 5, 'd')
-    put(cx, cy + 6, 'k')
-    hline(cx - 4, cx - 2, cy + 2, 'm')
-    hline(cx - 4, cx - 2, cy + 4, 'm')
-    hline(cx + 2, cx + 4, cy + 2, 'm')
-    hline(cx + 2, cx + 4, cy + 4, 'm')
-
-
-def draw_pediment_span(put, hline, x0, x1, y_base):
-    """
-    Classical triangular pediment ('三角の破風') spanning exactly [x0..x1] at y_base,
-    supporting both odd and even widths so its peak aligns to the exact pixel center of the colonnade!
-    """
-    hline(x0, x1, y_base, 'w')
-    cur_x0, cur_x1 = x0 + 1, x1 - 1
-    y = y_base - 1
-    row_idx = 0
-    while cur_x0 <= cur_x1:
-        hline(cur_x0, cur_x1, y, 'l')
-        put(cur_x0, y, 'w')
-        if cur_x0 + 1 <= cur_x1:
-            put(cur_x0 + 1, y, 'w')
-        if row_idx == 0 and cur_x1 - cur_x0 >= 5:
-            hline(cur_x0 + 2, cur_x1 - 2, y, 'd')
-        # Taper by 2px on each side per row for a dignified classical low-pitched gable
-        if cur_x1 - cur_x0 <= 3 and cur_x1 - cur_x0 >= 2:
-            cur_x0 += 1
-            cur_x1 -= 1
-        else:
-            cur_x0 += 2
-            cur_x1 -= 2
-        y -= 1
-        row_idx += 1
-
-
-def draw_colonnade(vline, rect, col_xs, y_top, y_bot, door_x0, door_x1):
-    x0, x1 = col_xs[0], col_xs[-1]
-    rect(x0, y_top, x1, y_bot, 'd')
-    rect(door_x0, y_top + 1, door_x1, y_bot, 'k')
-    for cx in col_xs:
-        vline(cx, y_top, y_bot, 'w')
-
-
-def draw_wide_steps(put, hline, x0, x1, y_top, num_steps=4):
-    for i in range(num_steps):
-        y = y_top + i
-        c = 'l' if (i % 2 == 0) else 'm'
-        hline(x0, x1, y, c)
-        put(x0 - 1, y, 'w')
-        put(x1 + 1, y, 'd')
+    for py in (cy + 2, cy + 4):
+        hline(cx - 5, cx - 2, py, 'm')
+        hline(cx + 2, cx + 4, py, 'm')
 
 
 def draw_tree_cluster(put, cx, cy, kind='large'):
@@ -192,181 +290,228 @@ def scatter_dots(g, lit_dots, shade_dots=()):
 
 
 # ==============================================================================
-# PROPOSAL A: 王道ネオクラシカル大図書館（正面8本柱＋中央三角破風＋天窓2つと開いた本の印＋4段大階段）
+# PROPOSAL A: 王道クラシカル・ロトンダ中央図書館（十字翼＋高層ドラム円形大ドーム＋3連アーチ門廊と斜め大階段）
 # ==============================================================================
 def build_a():
     g, put, hline, vline, rect = make_canvas()
 
-    rect(13, 30, 34, 34, 'm')
-    rect(21, 33, 26, 47, 'm')
+    # Exact coaxial ground layout centered on gx = 22.5!
+    rect(11, 28, 33, 35, 'm')     # ceremonial stone forecourt terrace
+    rect(13, 28, 31, 30, 'd')     # shadowed dark apron directly at foot of stairs
+    rect(8, 33, 36, 34, 'm')      # transverse garden promenade
+    rect(20, 35, 25, 47, 'm')     # 6px ceremonial avenue exiting south border
 
-    H = 6
-    render_flat_block(g, put, hline, vline, rect, 10, 7, 43, 19, H,
-                      roof_col='d', parapet_lit='w', parapet_top='l', parapet_east='m',
-                      left_wall='w', left_win='m', front_wall='l')
+    sc = ObliqueScene(max_z=12)
+    # 1. Lower East & West Book-Stack Wings: gx = 7..38, gy = 14..24, H = 5
+    sc.add_box(7, 14, 38, 24, H=5, roof='d', west='w', south='l', eave_south='d',
+               win_west='m', win_south='k', win_zs=(1, 3))
+    # 2. Taller Central Reading-Room Square Drum: gx = 16..29, gy = 12..24, H = 7 (rises 2px above wings!)
+    sc.add_box(16, 12, 29, 24, H=7, roof='d', west='w', south='l', eave_south='d',
+               win_west='m', win_south='k', win_zs=(2, 5))
+    # 3. Projecting Classical Triple-Arch Portico: gx = 15..29 (width 15), gy = 25..27, H = 5
+    sc.add_box(15, 25, 29, 27, H=5, roof='d', west='w', south='l', eave_south='d',
+               win_west=None, win_south=None, parapet_s='w')
+    # Sculpt 3 monumental stone-pilaster portals (2px solid w/l piers separating three 3px portals, with spandrel arch tops!)
+    # Piers at gx = (15,16), (19,20), (24,25), (28,29); Portals at gx = 17..18, 21..23 (grand center door!), 26..27!
+    for gz in range(0, 4):
+        for gx in range(15, 30):
+            if gx in (15, 19, 24, 28):
+                c = 'w'
+            elif gx in (16, 20, 25, 29):
+                c = 'l'
+            else:
+                # Inside the 3 portals: solid stone lintel at gz=3, dark 'k' opening at gz=0..2 (with 'd' arch corners at gz=2)
+                if gz == 3:
+                    c = 'l'
+                elif gz == 2 and gx in (17, 21, 23, 26):
+                    c = 'd'
+                else:
+                    c = 'k'
+            sc.paint_south(gx, 27, gz, c)
 
-    draw_skylight(put, hline, vline, rect, 13, 11, 18, 15)
-    draw_skylight(put, hline, vline, rect, 35, 11, 40, 15)
-    draw_open_book_emblem(put, hline, vline, rect, 26, 10)
+    sc.render(g, put)
 
-    # 8 evenly-spaced white columns (x = 13, 16, 19, 22, 25, 28, 31, 34 -> exact center 23.5!)
-    col_xs = [13, 16, 19, 22, 25, 28, 31, 34]
-    hline(12, 35, 20, 'w')
-    draw_pediment_span(put, hline, 17, 30, 20)
-    draw_colonnade(vline, rect, col_xs, 21, 25, 23, 24)
-    for wx in (8, 10, 36):
-        if g[22][wx] == 'l':
-            vline(wx, 22, 23, 'k')
+    # Skylights on the lower West & East wing roofs
+    draw_skylight_on_roof(put, hline, vline, rect, 14, 11, 19, 16)
+    draw_skylight_on_roof(put, hline, vline, rect, 37, 11, 41, 16)
 
-    draw_wide_steps(put, hline, 13, 34, 26, num_steps=4)
-    # Crisp stone lamp bollards / planters flanking the forecourt terrace
-    rect(14, 31, 15, 32, 'w'); put(16, 32, 'd')
-    rect(32, 31, 33, 32, 'w'); put(34, 32, 'd')
-    for py in (36, 40, 44):
-        put(22, py, 'd'); put(25, py, 'd')
+    # Round Classical Rotunda Dome centered on the elevated H=7 drum roof
+    draw_round_dome(put, 29, 11, radius=5)
 
-    draw_tree_cluster(put, 8, 38, 'large')
-    draw_tree_cluster(put, 38, 38, 'large')
+    # 45-degree oblique monumental steps descending from portico base (x = 15..29, y = 28..30)
+    draw_ground_steps(put, hline, 15, 29, gy_start=28, num_steps=3)
+
+    # Stone lion/lamp pedestals flanking the stair base & avenue bollards
+    rect(11, 30, 12, 31, 'w'); put(13, 31, 'd')
+    rect(28, 30, 29, 31, 'w'); put(30, 31, 'd')
+    for py in (37, 41, 45):
+        put(21, py, 'd'); put(24, py, 'd')
+
+    # Lush Micropolis shade trees & warm terracotta accents
+    draw_tree_cluster(put, 7, 39, 'large')
+    draw_tree_cluster(put, 38, 39, 'large')
     draw_tree_cluster(put, 15, 41, 'small')
-    draw_tree_cluster(put, 31, 41, 'small')
+    draw_tree_cluster(put, 30, 41, 'small')
+    put(14, 33, 't'); put(31, 33, 't')
 
     scatter_dots(
         g,
-        [(4, 4, 't'), (14, 4, 'G'), (28, 4, 't'), (41, 4, 'G'),
-         (3, 13, 'G'), (2, 21, 't'), (44, 24, 'G'),
-         (4, 31, 't'), (43, 31, 't'), (5, 44, 'G'), (17, 45, 't'), (30, 45, 'G'), (42, 44, 't')],
-        [(40, 23), (38, 26)],
+        [(4, 4, 't'), (14, 4, 'G'), (39, 4, 't'), (4, 15, 'G'),
+         (44, 23, 't'), (4, 29, 't'), (43, 30, 'G'),
+         (5, 45, 'G'), (16, 45, 't'), (29, 45, 'G'), (42, 45, 't')],
+        [(40, 22), (35, 26)],
     )
     return g
 
 
 # ==============================================================================
-# PROPOSAL B: 両翼張り出し（H/U字）市立図書館（大型ガラスアトリウム天窓＋中央6本柱と破風＋中庭大階段）
+# PROPOSAL B: 読書中庭と水鏡の池を囲む L字型・市立図書館（屋上「開いた本」エンブレム＋西・南2方向アプローチ）
 # ==============================================================================
 def build_b():
     g, put, hline, vline, rect = make_canvas()
 
-    rect(15, 29, 32, 34, 'm')
-    rect(21, 33, 26, 47, 'm')
-    rect(11, 36, 20, 37, 'm')
-    rect(27, 36, 36, 37, 'm')
+    # West entrance walk (width 4: y = 26..29, x = 0..8) + South courtyard entrance walk (width 6: x = 23..28, y = 38..47)
+    rect(0, 26, 8, 29, 'm')
+    rect(17, 23, 40, 39, 'l')     # bright limestone reading cloister courtyard
+    hline(17, 40, 39, 'm'); vline(40, 23, 39, 'm')
+    rect(23, 38, 28, 47, 'm')
 
-    H = 5
-    # Main horizontal reading hall: rx = 9..44 (width 36), ry = 7..18, H = 5
-    render_flat_block(g, put, hline, vline, rect, 9, 7, 44, 18, H,
-                      roof_col='m', parapet_lit='w', parapet_top='w', parapet_east='l',
-                      left_wall='w', left_win='m', front_wall='l')
+    sc = ObliqueScene(max_z=10)
+    # Unified L-shaped Municipal Library (H = 6):
+    # 1. North Main Hall: gx = 6..37, gy = 12..22, H = 6 — rhythmic PD/Hospital-style horizontal window tiers (no hazard stripes!)
+    sc.add_box(6, 12, 37, 22, H=6, roof='d', west='w', south='l', eave_south='d',
+               win_west='m', win_south='k', win_zs=(1, 3), win_step_x=3)
+    # Sculpt a crisp white-stone framed double-door courtyard entrance portal on North Hall (gx = 25..31, gy = 22)!
+    for gz in range(0, 4):
+        for gx in range(25, 32):
+            if gx in (25, 31):
+                c = 'w'
+            elif gz == 3:
+                c = 'w'
+            elif gx == 28:
+                c = 'm'
+            else:
+                c = 'k'
+            sc.paint_south(gx, 22, gz, c)
 
-    # Flanking projecting reading-room wings (projecting only 3px forward ry = 18..21, rx = 9..16 and rx = 38..44!)
-    # Notice: right wing rx0 = 38 with H = 5 extrudes left wall to x = 33..37, completely clear of 6th column at x = 31!
-    # And left_wall_y0 = 19 ensures its inner left wall ONLY appears where it protrudes in front of ry1 = 18!
-    render_flat_block(g, put, hline, vline, rect, 38, 18, 44, 21, H,
-                      roof_col='m', parapet_lit='w', parapet_top='m', parapet_east='l',
-                      left_wall='w', left_win=None, front_wall='l', left_wall_y0=19)
-    render_flat_block(g, put, hline, vline, rect, 9, 18, 16, 21, H,
-                      roof_col='m', parapet_lit='w', parapet_top='m', parapet_east='l',
-                      left_wall='w', left_win=None, front_wall='l', left_wall_y0=18)
-    # Weld wing roofs seamlessly into main roof
-    rect(10, 17, 16, 20, 'm')
-    rect(38, 17, 42, 20, 'm')
-    vline(43, 8, 20, 'k')
+    # 2. Long Sweeping West Reading-Gallery Wing: gx = 6..16, gy = 21..37, H = 6
+    sc.add_box(6, 21, 16, 37, H=6, roof='d', west='w', south='l', eave_south='d',
+               win_west='m', win_south='k', win_zs=(1, 3))
+    for gy in range(20, 23):
+        for gx in range(7, 16):
+            sc.paint_roof(gx, gy, 6, 'd')
 
-    # Large luminous central gridded glass atrium skylight on the main roof (x = 20..33, y = 10..15)
-    rect(20, 10, 33, 15, 'w')
-    vline(34, 11, 16, 'k'); hline(21, 34, 16, 'k')
-    rect(21, 11, 32, 14, 'b')
-    hline(21, 32, 11, 'B')
-    vline(24, 11, 14, 'w')
-    vline(29, 11, 14, 'w')
-    put(22, 13, 'w'); put(23, 12, 'w')
-    put(26, 13, 'w'); put(27, 12, 'w')
-    put(30, 13, 'w'); put(31, 12, 'w')
+    sc.render(g, put)
 
-    # Reading-room tall windows on left & right projecting wings (y = 23..25)
-    for wx in (7, 10, 35, 38):
-        if g[24][wx] == 'l':
-            vline(wx, 23, 25, 'k')
+    # Long Blue-Glass Skylight down the West Wing roof + Iconic "Open Book" Emblem on the North Hall roof!
+    draw_skylight_on_roof(put, hline, vline, rect, 14, 18, 19, 28)
+    draw_open_book_roof(put, hline, vline, rect, 31, 8)
 
-    # Central 6-column portico (x = 16, 19, 22, 25, 28, 31 — exact center 23.5, cleanly clear of right wing x=33!)
-    col_xs = [16, 19, 22, 25, 28, 31]
-    draw_pediment_span(put, hline, 16, 31, 18)
-    hline(16, 31, 19, 'd')
-    draw_colonnade(vline, rect, col_xs, 20, 23, 23, 24)
+    # Centered courtyard steps descending strictly in front of the North Hall portal (gx = 24..32, clear of West Wing roof!)
+    draw_ground_steps(put, hline, 24, 32, gy_start=23, num_steps=2)
 
-    # Wide 4-tier stone staircase nestled cleanly between the wings (y = 24..27, x = 16..31) + shadow step at y=28
-    draw_wide_steps(put, hline, 16, 31, 24, num_steps=4)
-    hline(15, 32, 28, 'd')
+    # Tranquil Blue Reflecting Pool & Water-Jet inside the SE Reading Courtyard (x = 28..37, y = 28..35)
+    rect(28, 28, 37, 35, 'm')
+    rect(29, 29, 36, 34, 'b')
+    hline(29, 36, 29, 'B'); vline(36, 29, 34, 'B')
+    put(32, 31, 'w'); put(33, 32, 'l')
 
-    draw_tree_cluster(put, 7, 36, 'large')
-    draw_tree_cluster(put, 39, 36, 'large')
-    rect(13, 40, 18, 41, 'G'); put(14, 40, 'y'); put(17, 41, 'r')
-    rect(29, 40, 34, 41, 'G'); put(30, 41, 'r'); put(33, 40, 'y')
-    for py in (35, 39, 43):
-        put(23, py, 'd')
+    # Reading benches ('s') in courtyard + manicured hedge wall enclosing the SE cloister + lush lawn trees
+    hline(21, 23, 28, 's'); hline(21, 23, 32, 's')
+    rect(30, 40, 42, 41, 'G')
+    rect(41, 24, 42, 41, 'G')
+    draw_tree_cluster(put, 13, 42, 'large')
+    draw_tree_cluster(put, 4, 34, 'small')
+    draw_tree_cluster(put, 35, 43, 'small')
 
     scatter_dots(
         g,
-        [(4, 4, 'G'), (16, 4, 't'), (31, 4, 'G'), (42, 4, 't'),
-         (3, 15, 't'), (44, 24, 'G'), (4, 29, 'G'), (43, 30, 't'),
-         (5, 44, 't'), (15, 45, 'G'), (32, 45, 't'), (42, 44, 'G')],
-        [(40, 25), (37, 27)],
+        [(4, 4, 't'), (22, 3, 'G'), (41, 3, 't'), (3, 13, 'G'),
+         (4, 22, 't'), (44, 21, 'G'), (44, 34, 't'),
+         (5, 45, 'G'), (19, 45, 't'), (31, 45, 'G'), (43, 44, 't')],
+        [(18, 32), (18, 36)],
     )
     return g
 
 
 # ==============================================================================
-# PROPOSAL C: 二段屋根（クレラストーリー）と全幅8本大列柱廊・大階段の記念図書館
+# PROPOSAL C: 赤茶レンガ書庫塔と段状ガラスピラミッド・アトリウムの大学／近代図書館（2本並木道＋前庭ブック彫刻）
 # ==============================================================================
 def build_c():
     g, put, hline, vline, rect = make_canvas()
 
-    rect(10, 29, 37, 33, 'm')
-    rect(20, 32, 27, 47, 'm')
+    # Collegiate U-loop twin walkways exiting south border (2 paths: x = 11..14 and x = 30..33, width 4px each)
+    rect(9, 30, 35, 34, 'm')
+    rect(11, 29, 33, 31, 'd')     # dark shadowed terrace apron under atrium steps
+    rect(11, 34, 14, 47, 'm')     # West collegiate walk
+    rect(30, 34, 33, 47, 'm')     # East collegiate walk
 
-    # Lower wide gallery hall: rx = 9..44 (width 36!), ry = 8..19, H = 5
-    render_flat_block(g, put, hline, vline, rect, 9, 8, 44, 19, 5,
-                      roof_col='m', parapet_lit='w', parapet_top='l', parapet_east='m',
-                      left_wall='w', left_win='m', front_wall='l')
+    sc = ObliqueScene(max_z=12)
+    # 1. Mid-Height East Terracotta-Brick Reading Hall: gx = 16..37, gy = 13..24, H = 6
+    sc.add_box(16, 13, 37, 24, H=6, roof='d', west='t', south='s', eave_south='d',
+               win_west='k', win_south='k', win_zs=(1, 3), parapet_s='l')
+    # 2. Projecting Lower White-Limestone & Blue-Glass Entrance Atrium: gx = 18..33, gy = 25..28, H = 4
+    sc.add_box(18, 25, 33, 28, H=4, roof='d', west='w', south='l', eave_south='d',
+               win_west='b', win_south=None, parapet_s='w')
+    # Sculpt clean modern blue-glass curtain-wall bays & central dark entrance (2px 'w'/'l' stone mullions, no hazard stripes!)
+    for gz in range(0, 3):
+        for gx in range(18, 34):
+            if gx in (18, 23, 28, 33):
+                c = 'w' if gx in (18, 23) else 'l'
+            elif 24 <= gx <= 27:
+                # Grand 4px central entrance portal with white canopy bar at gz=2
+                c = 'w' if gz == 2 else 'k'
+            else:
+                # Wide glazed reading-lounge windows ('b' upper highlight, 'B' lower deep glass)
+                c = 'b' if gz == 2 else 'B'
+            sc.paint_south(gx, 28, gz, c)
 
-    # Symmetrical 5x5 skylights on the left & right lower roof terraces!
-    draw_skylight(put, hline, vline, rect, 12, 11, 16, 15)
-    draw_skylight(put, hline, vline, rect, 37, 11, 41, 15)
+    # 3. Tall 9px West Terracotta-Brick Book-Stack Tower: gx = 6..15, gy = 13..27, H = 9
+    sc.add_box(6, 13, 15, 27, H=9, roof='d', west='t', south='s', eave_south='d',
+               win_west='k', win_south='k', win_zs=(2, 4, 6), parapet_s='l')
 
-    # Raised central clerestory reading hall tier set back at ry = 5..13 (rx = 19..35, H = 2 -> front at y = 15, cleanly separated above pediment peak y = 16!)
-    render_flat_block(g, put, hline, vline, rect, 19, 5, 35, 13, 2,
-                      roof_col='d', parapet_lit='w', parapet_top='w', parapet_east='l',
-                      left_wall='w', left_win=None, front_wall='l', cast_shadow=False)
-    vline(36, 6, 14, 'k')
+    sc.render(g, put)
 
-    # Open-book emblem centered on the dark 'd' raised clerestory roof!
-    draw_open_book_emblem(put, hline, vline, rect, 27, 7)
+    # White limestone corner quoins on the tall West Brick Book-Tower
+    for gz in (1, 3, 5, 7):
+        put(6 + gz, 27 - gz, 'w')
 
-    # Monumental 8-column full-width gallery (x = 10, 14, 18, 22, 26, 30, 34, 38 -> center 24.0!)
-    col_xs = [10, 14, 18, 22, 26, 30, 34, 38]
-    hline(9, 39, 19, 'w')
-    # Central triangular pediment spanning [17..31] (center 24.0, peak at y = 16..17, zero overlap with clerestory!)
-    draw_pediment_span(put, hline, 17, 31, 19)
-    draw_colonnade(vline, rect, col_xs, 20, 24, 23, 25)
+    # Large 4-Facet 3D Blue-Glass Pyramid Skylight gleaming on the East Hall roof (cx = 33, cy = 13)!
+    draw_glass_pyramid(put, 33, 13, half_w=6, half_h=4)
+    # Blue glass ribbon skylight along the projecting lower Atrium roof (x = 24..35, y = 21..23)
+    rect(24, 21, 35, 23, 'b')
+    hline(24, 35, 21, 'B'); put(25, 22, 'w'); put(30, 22, 'w')
+    # Crisp copper/stone stair-penthouse hatch on the West Book-Tower roof (x = 18..21, y = 9..13)
+    rect(18, 9, 21, 13, 'm')
+    hline(18, 21, 9, 'w'); vline(18, 9, 13, 'l')
+    vline(22, 10, 14, 'k'); hline(19, 22, 14, 'k')
 
-    # Sweeping 28px-wide 4-step grand staircase (x = 10..37, y = 25..28)
-    draw_wide_steps(put, hline, 10, 37, 25, num_steps=4)
-    rect(11, 29, 12, 30, 'w'); put(13, 30, 'd')
-    rect(35, 29, 36, 30, 'w'); put(37, 30, 'd')
+    # 45-degree oblique stone steps descending from the glazed Atrium onto the plaza (y = 29..30)
+    draw_ground_steps(put, hline, 18, 33, gy_start=29, num_steps=2)
 
-    for py in (35, 39, 43):
-        put(21, py, 'd'); put(26, py, 'd')
+    # Central Collegiate Green Quad featuring a Sculpted White "Open Book" Monument on a dark granite plinth!
+    rect(18, 38, 26, 42, 'm')
+    hline(21, 23, 35, 'm'); hline(21, 23, 36, 'm'); hline(21, 23, 37, 'm')
+    rect(19, 38, 25, 41, 'd')
+    rect(19, 37, 21, 40, 'w')
+    vline(22, 37, 40, 'm')
+    rect(23, 37, 25, 40, 'l')
+    hline(19, 21, 36, 'w'); hline(23, 25, 36, 'l')
 
-    draw_tree_cluster(put, 8, 37, 'large')
-    draw_tree_cluster(put, 38, 37, 'large')
-    draw_tree_cluster(put, 14, 42, 'small')
-    draw_tree_cluster(put, 32, 42, 'small')
+    # Lush collegiate trees & colorful flowerbeds flanking the twin walks
+    draw_tree_cluster(put, 5, 38, 'large')
+    draw_tree_cluster(put, 39, 38, 'large')
+    rect(16, 43, 18, 44, 'G'); put(17, 43, 'y')
+    rect(26, 43, 28, 44, 'G'); put(27, 43, 'r')
+    for py in (37, 41, 45):
+        put(12, py, 'd'); put(31, py, 'd')
 
     scatter_dots(
         g,
-        [(4, 4, 't'), (13, 4, 'G'), (29, 3, 't'), (41, 4, 'G'),
-         (3, 14, 'G'), (2, 22, 't'), (44, 25, 't'),
-         (4, 31, 'G'), (43, 31, 'G'), (5, 44, 't'), (16, 45, 'G'), (31, 45, 't'), (42, 44, 'G')],
-        [(41, 22), (40, 26)],
+        [(4, 4, 't'), (28, 3, 'G'), (41, 4, 't'), (3, 15, 'G'),
+         (3, 29, 't'), (44, 24, 'G'), (43, 31, 't'),
+         (5, 45, 'G'), (22, 45, 't'), (38, 45, 'G'), (43, 44, 't')],
+        [(40, 22), (37, 26)],
     )
     return g
 
