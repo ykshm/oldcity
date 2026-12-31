@@ -189,7 +189,7 @@ DisasterManager.prototype.makeCrash = function() {
 };
 
 
-// User initiated fire. Woods, roads etc. burn as well
+// User initiated fire. Woods, roads etc. burn as well, but not rubble, or what is burning already
 DisasterManager.prototype.makeFire = function() {
   for (var i = 0; i < 40; i++) {
     var x = Random.getRandom(this._map.width - 1);
@@ -197,7 +197,7 @@ DisasterManager.prototype.makeFire = function() {
     var tile = this._map.getTile(x, y);
     var tileValue = tile.getValue();
 
-    if (!tile.isZone() && tileValue > TileValues.TREEBASE && isBeforeLastZone(tileValue)) {
+    if (!tile.isZone() && tile.isCombustible() && tileValue > TileValues.TREEBASE && isBeforeLastZone(tileValue)) {
       this._startFire(x, y);
       return;
     }
