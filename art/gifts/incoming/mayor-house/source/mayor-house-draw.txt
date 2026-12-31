@@ -1,0 +1,413 @@
+# Programmatic pixel-art generator for mayor-house proposals a, b, and c (48x48, 14-colour palette).
+# Uses strict 1:1 (45-degree down-left) oblique cabinet projection and 1990s Micropolis pixel conventions.
+# usage: python3 -I art/gifts/incoming/mayor-house/source/mayor-house-draw.txt art/gifts/incoming/mayor-house
+
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+
+def make_canvas():
+    g = [['g'] * SIZE for _ in range(SIZE)]
+
+    def put(x, y, c):
+        if 0 <= x < SIZE and 0 <= y < SIZE:
+            g[y][x] = c
+
+    def hline(x0, x1, y, c):
+        for x in range(x0, x1 + 1):
+            put(x, y, c)
+
+    def vline(x, y0, y1, c):
+        for y in range(y0, y1 + 1):
+            put(x, y, c)
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            hline(x0, x1, y, c)
+
+    return g, put, hline, vline, rect
+
+
+def render_3d_mansion(g, footprint_fn, wall_h=5, max_roof_rise=3, roof_scale=2,
+                      left_wall='w', left_win='m', front_wall='l', chimneys=()):
+    pts = {(x, y) for y in range(-8, 56) for x in range(-8, 56) if footprint_fn(x, y)}
+
+    dist = {}
+    frontier = [p for p in pts if any((p[0] + dx, p[1] + dy) not in pts
+                                      for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx or dy))]
+    for p in frontier:
+        dist[p] = 1
+    cur = 1
+    while len(dist) < len(pts):
+        nxt = []
+        for p in pts:
+            if p not in dist and any(dist.get((p[0] + dx, p[1] + dy)) == cur
+                                     for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                dist[p] = cur + 1
+                nxt.append(p)
+        if not nxt:
+            break
+        cur += 1
+
+    def roof_top_z(x, y):
+        return wall_h + min(max_roof_rise, (dist[(x, y)] - 1) // roof_scale)
+
+    for (x, y) in pts:
+        for s in range(1, 4):
+            sx, sy = x + s, y + s
+            if 2 <= sx <= 45 and 2 <= sy <= 45 and (sx, sy) not in pts:
+                if g[sy][sx] == 'g':
+                    g[sy][sx] = 'G'
+                elif g[sy][sx] == 'm':
+                    g[sy][sx] = 'd'
+        if (x + 1, y) not in pts:
+            for z in range(1, wall_h + 1):
+                for s in (1, 2, 3):
+                    sx, sy = x + z + s, y - z + 2
+                    if 2 <= sx <= 44 and 2 <= sy <= 45:
+                        if g[sy][sx] == 'g':
+                            g[sy][sx] = 'G'
+                        elif g[sy][sx] == 'm':
+                            g[sy][sx] = 'd'
+
+    voxels = {}
+    win_floors = (1, 3) if wall_h >= 5 else (2,)
+
+    for (x, y) in pts:
+        is_west = (x - 1, y) not in pts
+        is_south = (x, y + 1) not in pts
+        is_east = (x + 1, y) not in pts
+        is_north = (x, y - 1) not in pts
+
+        for z in range(wall_h):
+            if is_west and not is_south:
+                c = left_wall
+                if z in win_floors and (y % 3 == 0) and (x, y - 1) in pts and (x, y + 1) in pts:
+                    c = left_win
+            elif is_west and is_south:
+                c = left_wall
+            elif is_south:
+                c = 'd' if z == wall_h - 1 else front_wall
+            elif is_east:
+                c = 'd'
+            else:
+                c = front_wall
+            voxels[(x, y, z)] = c
+
+        rz_top = roof_top_z(x, y)
+        dw = dist.get((x - 1, y), 0)
+        de = dist.get((x + 1, y), 0)
+        dn = dist.get((x, y - 1), 0)
+        ds = dist.get((x, y + 1), 0)
+        gx = de - dw
+        gy = ds - dn
+
+        for z in range(wall_h, rz_top + 1):
+            if z == wall_h and is_east:
+                c = 'k'
+            elif z == wall_h and is_south:
+                c = 'd'
+            elif z == wall_h and (is_north or is_west):
+                c = 'l' if is_north else 'w'
+            else:
+                if gx > 0 and gx >= abs(gy):
+                    c = 't'
+                elif gy > 0 and gy > abs(gx):
+                    c = 't'
+                elif gx < 0 and -gx >= abs(gy):
+                    c = 'd' if dist[(x, y)] <= 2 else 's'
+                elif gy < 0:
+                    c = 's'
+                else:
+                    c = 't' if (dn <= ds and dw <= de) else 'd'
+            voxels[(x, y, z)] = c
+
+    for cx, cy in chimneys:
+        bz = roof_top_z(cx, cy)
+        for dz in (1, 2):
+            voxels[(cx, cy, bz + dz)] = 'l'
+            voxels[(cx + 1, cy, bz + dz)] = 'd' if dz == 1 else 'k'
+            voxels[(cx, cy + 1, bz + dz)] = 't'
+            voxels[(cx + 1, cy + 1, bz + dz)] = 's' if dz == 1 else 'k'
+
+    max_z = max(z for (_, _, z) in voxels)
+    for z in range(0, max_z + 1):
+        for (x, y, vz), c in voxels.items():
+            if vz == z:
+                sx, sy = x + z, y - z
+                if 0 <= sx < SIZE and 0 <= sy < SIZE:
+                    g[sy][sx] = c
+
+
+def draw_2d_windows(g, xs, ys, wall_col='l', win_col='k'):
+    for y in ys:
+        for x in xs:
+            if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == wall_col:
+                g[y][x] = win_col
+
+
+def draw_2d_portal(put, hline, vline, rect, x0, x1, y_top, y_bot, style='grand'):
+    hline(x0, x1, y_top, 'w')
+    vline(x0, y_top, y_bot, 'w')
+    vline(x1, y_top, y_bot, 'l')
+    if x1 - x0 >= 3:
+        hline(x0 + 1, x1 - 1, y_top + 1, 'k')
+        if y_bot >= y_top + 2:
+            rect(x0 + 1, y_top + 2, x1 - 1, y_bot, 'd')
+        if style == 'grand' and x1 - x0 >= 5:
+            mid = (x0 + x1) // 2
+            vline(mid, y_top + 2, y_bot, 'k')
+    else:
+        rect(x0 + 1, y_top + 1, x1 - 1, y_bot, 'k')
+
+
+def draw_shrub(put, cx, cy, kind='large'):
+    if kind == 'small':
+        for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx, cy, 'g')
+        put(cx + 1, cy + 2, 'k')
+    else:
+        pts = [
+            (-1, -2), (0, -2), (1, -2),
+            (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+            (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (3, 0),
+            (-1, 1), (0, 1), (1, 1), (2, 1), (3, 1),
+            (0, 2), (1, 2), (2, 2),
+        ]
+        for dx, dy in pts:
+            put(cx + dx, cy + dy, 'G')
+        for dx, dy in [(-1, -1), (0, -1), (-1, 0), (0, -2)]:
+            put(cx + dx, cy + dy, 'g')
+        put(cx + 2, cy + 1, 'k')
+        put(cx + 1, cy + 2, 'k')
+
+
+def scatter_dots(g, lit_dots, shade_dots=()):
+    for x, y, c in lit_dots:
+        if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == 'g':
+            g[y][x] = c
+    for x, y in shade_dots:
+        if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == 'G':
+            g[y][x] = 's'
+
+
+def build_a():
+    g, put, hline, vline, rect = make_canvas()
+
+    rect(13, 19, 29, 32, 'm')
+    rect(9, 29, 35, 33, 'm')
+    rect(9, 31, 12, 47, 'm')
+    rect(32, 31, 35, 47, 'm')
+
+    def u_plan(x, y):
+        in_back = (6 <= x <= 36) and (10 <= y <= 18)
+        in_left = (6 <= x <= 14) and (18 <= y <= 26)
+        in_right = (28 <= x <= 36) and (18 <= y <= 26)
+        return in_back or in_left or in_right
+
+    render_3d_mansion(
+        g, u_plan, wall_h=5, max_roof_rise=3, roof_scale=2,
+        left_wall='w', left_win='m', front_wall='l',
+        chimneys=[(12, 13), (30, 13)],
+    )
+
+    draw_2d_windows(g, [19, 27], [16], wall_col='l', win_col='k')
+    draw_2d_portal(put, hline, vline, rect, 21, 25, 15, 18, style='grand')
+    draw_2d_windows(g, [10, 13, 16, 32, 35, 38], [23], wall_col='l', win_col='k')
+    draw_2d_windows(g, [9, 12, 15, 31, 34, 37], [25], wall_col='l', win_col='k')
+
+    for py in (35, 40, 44):
+        put(10, py, 'd')
+        put(33, py, 'd')
+    for gx in (7, 13, 30, 36):
+        rect(gx, 42, gx + 1, 43, 'l')
+        put(gx, 42, 'w')
+        hline(gx, gx + 1, 44, 'G')
+
+    rect(19, 28, 24, 29, 'k')
+    put(20, 28, 'b')
+    put(21, 28, 'w'); put(22, 28, 'w')
+    put(24, 29, 'r')
+
+    rect(18, 35, 26, 41, 'l')
+    put(18, 35, 'g'); put(26, 35, 'g'); put(18, 41, 'G'); put(26, 41, 'G')
+    hline(19, 26, 42, 'G'); vline(27, 36, 41, 'G')
+    rect(19, 36, 25, 40, 'b')
+    hline(19, 25, 36, 'B'); vline(25, 36, 40, 'B')
+    vline(22, 34, 38, 'w'); put(21, 36, 'w'); put(23, 37, 'w')
+
+    draw_shrub(put, 5, 32, 'large')
+    draw_shrub(put, 5, 39, 'large')
+    draw_shrub(put, 40, 32, 'large')
+    draw_shrub(put, 40, 39, 'large')
+    draw_shrub(put, 15, 38, 'small')
+    draw_shrub(put, 28, 38, 'small')
+
+    scatter_dots(
+        g,
+        [(4, 4, 'G'), (9, 3, 't'), (24, 3, 'G'), (43, 4, 't'), (3, 13, 'G'),
+         (4, 25, 't'), (44, 26, 'G'), (16, 44, 'G'), (28, 44, 't'), (4, 44, 'G'), (43, 44, 't')],
+        [(38, 27), (43, 18)],
+    )
+    return g
+
+
+def build_b():
+    g, put, hline, vline, rect = make_canvas()
+
+    rect(21, 21, 42, 36, 'G')
+    rect(20, 20, 41, 35, 'l')
+    hline(20, 41, 35, 'm'); vline(41, 20, 35, 'm')
+
+    rect(6, 29, 19, 40, 'm')
+    rect(9, 39, 14, 47, 'm')
+    rect(18, 32, 21, 34, 'm')
+
+    def l_plan(x, y):
+        in_north = (5 <= x <= 34) and (10 <= y <= 19)
+        in_west = (5 <= x <= 16) and (19 <= y <= 29)
+        return in_north or in_west
+
+    render_3d_mansion(
+        g, l_plan, wall_h=5, max_roof_rise=3, roof_scale=2,
+        left_wall='w', left_win='m', front_wall='l',
+        chimneys=[(11, 14), (27, 13)],
+    )
+
+    draw_2d_windows(g, [23, 27, 31, 35], [16], wall_col='l', win_col='k')
+    draw_2d_portal(put, hline, vline, rect, 25, 28, 17, 19, style='terrace')
+    draw_2d_windows(g, [22, 31, 34], [18], wall_col='l', win_col='k')
+
+    draw_2d_windows(g, [9, 12, 15, 18], [26], wall_col='l', win_col='k')
+    draw_2d_portal(put, hline, vline, rect, 10, 14, 27, 29, style='grand')
+    draw_2d_windows(g, [7, 16], [28], wall_col='l', win_col='k')
+
+    rect(27, 23, 38, 32, 'w')
+    rect(28, 24, 37, 31, 'b')
+    hline(28, 37, 24, 'B'); vline(37, 24, 31, 'B')
+    hline(27, 29, 28, 'w')
+    put(23, 25, 'o'); put(24, 25, 'w')
+    put(23, 30, 'o'); put(24, 30, 'w')
+
+    rect(15, 35, 16, 37, 'k')
+    put(15, 36, 'w'); put(16, 36, 'r')
+    put(11, 42, 'd'); put(12, 44, 'd')
+    for gx in (7, 15):
+        rect(gx, 42, gx + 1, 43, 'l')
+        put(gx, 42, 'w')
+
+    draw_shrub(put, 5, 36, 'large')
+    draw_shrub(put, 23, 40, 'large')
+    draw_shrub(put, 31, 41, 'large')
+    draw_shrub(put, 39, 40, 'large')
+    draw_shrub(put, 42, 13, 'small')
+    put(22, 39, 'r'); put(24, 41, 'y')
+    put(38, 39, 'y'); put(40, 41, 'r')
+
+    scatter_dots(
+        g,
+        [(4, 4, 'G'), (16, 3, 't'), (31, 3, 'G'), (43, 5, 't'), (3, 14, 'G'),
+         (3, 28, 't'), (44, 24, 'G'), (44, 35, 't'), (18, 44, 'G'), (35, 44, 't'), (43, 44, 'G')],
+        [(37, 17)],
+    )
+    return g
+
+
+def build_c():
+    g, put, hline, vline, rect = make_canvas()
+
+    rect(16, 23, 30, 29, 'm')
+    rect(22, 28, 25, 47, 'm')
+    for dy, hw in [(-4, 4), (-3, 6), (-2, 7), (-1, 7), (0, 7), (1, 7), (2, 7), (3, 6), (4, 4)]:
+        hline(24 - hw, 23 + hw, 37 + dy, 'm')
+    rect(12, 36, 16, 38, 'm')
+    rect(31, 36, 35, 38, 'm')
+
+    def cross_plan(x, y):
+        in_main = (6 <= x <= 37) and (11 <= y <= 21)
+        in_front = (17 <= x <= 27) and (19 <= y <= 24)
+        return in_main or in_front
+
+    render_3d_mansion(
+        g, cross_plan, wall_h=5, max_roof_rise=3, roof_scale=2,
+        left_wall='w', left_win='m', front_wall='l',
+        chimneys=[(11, 15), (32, 15)],
+    )
+
+    dome_rows = [
+        (8,  25, 27),
+        (9,  24, 28),
+        (10, 23, 29),
+        (11, 23, 29),
+        (12, 24, 28),
+    ]
+    for y, x0, x1 in dome_rows:
+        for x in range(x0, x1 + 1):
+            diag = (x - 23) + (y - 8)
+            if diag <= 2:
+                c = 'w'
+            elif diag <= 4:
+                c = 'l'
+            elif diag <= 6:
+                c = 'm'
+            elif diag <= 8:
+                c = 'd'
+            else:
+                c = 'k'
+            put(x, y, c)
+    put(24, 13, 'w'); put(25, 13, 'k'); put(26, 13, 'l'); put(27, 13, 'k'); put(28, 13, 'd'); put(29, 12, 'k')
+
+    draw_2d_windows(g, [10, 13, 16, 32, 35, 38], [18], wall_col='l', win_col='k')
+    draw_2d_windows(g, [9, 12, 15, 31, 34, 37], [20], wall_col='l', win_col='k')
+    draw_2d_windows(g, [21, 24, 27], [21], wall_col='l', win_col='k')
+    draw_2d_portal(put, hline, vline, rect, 21, 26, 22, 24, style='grand')
+
+    hline(22, 25, 34, 'l')
+    for y in range(35, 40):
+        hline(20, 27, y, 'l')
+        hline(21, 26, y, 'b')
+    hline(21, 26, 35, 'B'); vline(26, 35, 39, 'B')
+    hline(22, 25, 40, 'd')
+    put(26, 40, 'k'); put(27, 39, 'k')
+    vline(23, 33, 37, 'w'); put(24, 36, 'w')
+
+    draw_shrub(put, 7, 31, 'large')
+    draw_shrub(put, 7, 41, 'large')
+    draw_shrub(put, 39, 31, 'large')
+    draw_shrub(put, 39, 41, 'large')
+    for sx, sy, fc in [(14, 32, 'r'), (14, 40, 'y'), (32, 32, 'y'), (32, 40, 'r')]:
+        draw_shrub(put, sx, sy, 'small')
+        put(sx, sy + 1, fc)
+
+    scatter_dots(
+        g,
+        [(4, 4, 't'), (11, 3, 'G'), (27, 3, 't'), (42, 4, 'G'), (3, 12, 'G'),
+         (3, 25, 't'), (44, 26, 't'), (17, 30, 'G'), (30, 30, 't'),
+         (3, 37, 'G'), (44, 37, 'G'), (17, 44, 't'), (30, 44, 'G'), (4, 45, 't'), (43, 45, 'G')],
+        [(40, 21), (34, 23), (12, 23)],
+    )
+    return g
+
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I mayor-house-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', build_a), ('b', build_b), ('c', build_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'mayor-house-{letter}.png'))
+        with open(os.path.join(src_dir, f'mayor-house-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()
