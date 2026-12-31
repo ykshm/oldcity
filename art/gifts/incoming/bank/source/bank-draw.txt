@@ -1,0 +1,832 @@
+# Programmatic pixel-art generator for bank proposals a, b, and c (48x48, 14-colour palette).
+# usage: python3 -I art/gifts/incoming/bank/source/bank-draw.txt art/gifts/incoming/bank
+
+import math
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+def _make_a():
+    def make_canvas(size: int = 48):
+        grid = [['g'] * size for _ in range(size)]
+
+        def put(x: int, y: int, c: str) -> None:
+            if 0 <= x < size and 0 <= y < size:
+                grid[y][x] = c
+
+        def hline(x0: int, x1: int, y: int, c: str) -> None:
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x: int, y0: int, y1: int, c: str) -> None:
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0: int, y0: int, x1: int, y1: int, c: str) -> None:
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return grid, put, hline, vline, rect
+
+    def apply_shadow(grid: list[list[str]], x: int, y: int) -> None:
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            cur = grid[y][x]
+            if cur == 'g':
+                grid[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                grid[y][x] = 'd'
+            elif cur == 't':
+                grid[y][x] = 's'
+
+    def draw_vault_door_8x8(put, x0: int, y0: int) -> None:
+        """
+        8px-diameter circular steel bank vault door at [x0..x0+7] x [y0..y0+7],
+        with right-side heavy hinge lugs at x0+8. Zero currency symbols or text.
+        """
+        # 4-6-8-8-8-8-6-4 circular template:
+        # m outer steel ring with w upper-left highlight & d lower-right shading,
+        # k circular inner seam, l/m/d inner steel plate with central wheel hub & X-spokes.
+        rows = [
+            "..wwmm..",
+            ".wkkkkm.",
+            "wklddlkm",
+            "wkdwldkm",
+            "mkdlmdkm",
+            "mklddlkd",
+            ".mkkkkd.",
+            "..mmdd..",
+        ]
+        for dy, row in enumerate(rows):
+            for dx, ch in enumerate(row):
+                if ch != '.':
+                    put(x0 + dx, y0 + dy, ch)
+
+        # Heavy steel hinge lugs projecting on the right side of the circular vault frame
+        put(x0 + 8, y0 + 2, 'm')
+        put(x0 + 8, y0 + 3, 'k')
+        put(x0 + 8, y0 + 5, 'm')
+        put(x0 + 8, y0 + 6, 'k')
+
+    def draw_corner_shrub(grid: list[list[str]], put, cx: int, cy: int) -> None:
+        for dx, dy in [(0, -1), (1, -1), (-1, 0), (0, 0), (1, 0), (0, 1), (1, 1)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx, cy - 1, 'g')
+        put(cx - 1, cy, 'g')
+        put(cx + 1, cy + 1, 'k')
+        apply_shadow(grid, cx + 2, cy + 1)
+        apply_shadow(grid, cx + 1, cy + 2)
+
+    def build_a() -> list[str]:
+        grid, put, hline, vline, rect = make_canvas(48)
+
+        # 1. Flat granite entrance threshold apron (NO wide stairs) & straight 6px south walkway (x=21..26)
+        rect(19, 31, 28, 32, 'm')
+        rect(21, 31, 26, 47, 'm')
+
+        # Steep down-left oblique horizontal shift per row from roof south edge (y=19) to plinth (y=30)
+        # Total building horizontal span: x=9..40 (32px), roof depth: y=4..19 (16px), front facade: y=20..30 (11px)
+        shifts = [0, 1, 2, 3, 3, 4, 4, 4, 5, 5, 5, 5]  # y = 19..30
+
+        # 2. Crisp flat cast shadow to East & South-East ('G' on grass, 'd' on 'm' pavement)
+        for sy in range(6, 22):
+            for sx in range(41, 44):
+                apply_shadow(grid, sx, sy)
+        for idx, sh in enumerate(shifts):
+            sy = 19 + idx
+            rx = 40 - sh
+            for dx in range(1, 4):
+                apply_shadow(grid, rx + dx, sy + 1)
+                apply_shadow(grid, rx + dx, sy + 2)
+        for sy in (31, 32):
+            for sx in range(10 + (sy - 31), 37):
+                apply_shadow(grid, sx, sy)
+
+        # 3. Sunlit Left ('w') Granite Wall (x=9..13, true parallel 1:2 oblique top & bottom edges)
+        # Top edge descends (14,4)->(9,13); bottom SW edge descends parallel (14,19)->(9,27)
+        # so Pillar #1 (x=12) always sits inside the 'l' front granite facade and never merges with 'w'!
+        left_top_y = {13: 5, 12: 7, 11: 9, 10: 11, 9: 13}
+        left_bot_y = {13: 19, 12: 20, 11: 22, 10: 25, 9: 27}
+        for lx in range(9, 14):
+            vline(lx, left_top_y[lx], left_bot_y[lx], 'w')
+
+        # Two clean rows of narrow recessed security windows ('m'/'d') on sunlit left wall (x=10 and x=12)
+        for wy in (9, 13, 17):
+            put(12, wy, 'm')
+            put(12, wy + 1, 'd')
+        for wy in (13, 17, 21):
+            put(10, wy, 'm')
+            put(10, wy + 1, 'd')
+
+        # 4. Flat Recessed Roof (x=14..40, y=4..19: width 27px, depth 16px)
+        # 'd' interior framed by 'm' stone border on all 4 sides, 'w' 1px sunlit west lip, 'k' inner N/E shadow
+        rect(14, 4, 40, 19, 'd')
+        vline(14, 4, 19, 'w')       # 1px sunlit west outer stone lip
+        vline(15, 4, 19, 'm')       # west 'm' stone coping
+        hline(15, 40, 4, 'm')       # north 'm' stone coping
+        hline(15, 40, 19, 'm')      # south 'm' stone coping
+        vline(40, 4, 19, 'm')       # east 'm' stone coping
+        hline(16, 39, 5, 'k')       # 1px inner north roof shadow
+        vline(39, 5, 18, 'k')       # 1px inner east roof shadow
+
+        # Armored Granite Vault Clerestory & Mechanical Housing on the 'd' roof (x=22..33, y=9..14)
+        # Keeps granite fortress palette dominant with a narrow reinforced blue-glass skylight slit
+        rect(22, 9, 33, 14, 'm')
+        hline(22, 32, 9, 'l')
+        vline(22, 9, 13, 'l')
+        put(22, 9, 'w')
+        hline(23, 34, 15, 'k')      # rooftop housing drop shadow
+        vline(34, 10, 15, 'k')
+        rect(23, 10, 32, 13, 'd')   # dark recessed armored frame
+        rect(24, 11, 27, 12, 'b')   # west reinforced skylight pane
+        rect(29, 11, 31, 12, 'b')   # east reinforced skylight pane
+        put(24, 11, 'w')            # specular glass glint
+        put(29, 11, 'w')
+        put(27, 11, 'B')
+        put(31, 11, 'B')
+
+        # Small armored vault exhaust unit on NW roof (x=18..19, y=10..12)
+        rect(18, 10, 19, 12, 'm')
+        put(18, 10, 'l')
+        vline(20, 11, 13, 'k')
+        hline(19, 20, 13, 'k')
+
+        # 5. Tall Front ('l') Granite Facade (y=20..30, 11px tall — NO pediment, NO wide stairs)
+        for idx in range(1, len(shifts)):
+            sy = 19 + idx
+            sh = shifts[idx]
+            x_l = 14 - sh
+            x_r = 40 - sh
+            hline(x_l, x_r, sy, 'l')
+            put(x_r, sy, 'm')       # shaded east edge of front granite block
+
+        # Subtle rusticated stone quoin marks on outer left front corner pier (x=9..11)
+        put(11, 23, 'm')
+        put(10, 25, 'm')
+        put(9, 28, 'm')
+
+        # Flat projecting granite cornice & entablature beam (y=20..21)
+        hline(13, 38, 20, 'w')      # bright sunlit cornice crown molding
+        put(39, 20, 'm')
+        hline(12, 37, 21, 'm')      # crisp horizontal stone architrave separating cornice from pillar capitals
+        for fx in (13, 17, 21, 25, 29, 33, 36):
+            put(fx, 21, 'l')        # subtle sunlit dentil blocks along the architrave
+        put(12, 21, 'l')
+        put(38, 21, 'd')
+
+        # Continuous horizontal granite stylobate plinth base at y=30 (x=9..35)
+        hline(9, 34, 30, 'm')
+        hline(20, 27, 30, 'l')      # bright granite threshold directly below the vault door
+        put(35, 30, 'd')
+
+        # Recessed central vault chamber bay (x=19..28, y=22..29) in deep 'd' granite shade
+        rect(19, 22, 28, 29, 'd')
+        hline(19, 28, 22, 'k')      # crisp 1px top lintel shadow under entablature
+
+        # Narrow recessed side bays between outer & inner pillars (x=15 and x=32, y=22..29)
+        for bx in (15, 32):
+            vline(bx, 22, 29, 'm')
+            put(bx, 22, 'd')
+            put(bx, 24, 'k')        # upper narrow security slit
+            put(bx, 25, 'k')
+            put(bx, 27, 'k')        # lower narrow security slit
+            put(bx, 28, 'k')
+
+        # 4 Thick Truly Vertical 3px Stone Pillars (y=22..29): 'w' highlight, 'l' shaft, 'd' shadow groove
+        # Coaxially symmetric around cx = 23.5: [12..14], [16..18], [29..31], [33..35]
+        for px in (12, 16, 29, 33):
+            vline(px, 22, 29, 'w')
+            vline(px + 1, 22, 29, 'l')
+            vline(px + 2, 22, 29, 'd')
+            put(px + 1, 22, 'w')    # crisp flat Doric capital highlight
+            put(px + 1, 29, 'm')    # pillar base molding
+
+        # Unmistakable 8px-diameter Circular Bank Vault Door centered in [20..27] x [22..29]
+        draw_vault_door_8x8(put, 20, 22)
+
+        # 6. Symmetrical Manicured 'G' Flowerbeds Richly Dotted with 'y' Yellow Flowers
+        # Left bed (x=10..19, y=35..41) & Right bed (x=28..37, y=35..41) flanking the 6px walkway (x=21..26)
+        for fx0, fx1, inner_x in ((10, 19, 19), (28, 37, 28)):
+            rect(fx0, 35, fx1, 41, 'G')
+            hline(fx0, fx1, 35, 'm')         # neat low stone north edging
+            vline(inner_x, 35, 41, 'm')      # neat low stone walkway-side curb
+            apply_shadow(grid, fx1 + 1, 36)
+            apply_shadow(grid, fx1 + 1, 41)
+
+        left_flowers = [
+            (11, 36, 'y'), (15, 36, 'y'), (18, 36, 'o'),
+            (13, 37, 'y'), (17, 37, 'y'),
+            (11, 38, 'o'), (15, 38, 'y'),
+            (13, 39, 'y'), (18, 39, 'y'),
+            (11, 40, 'y'), (14, 40, 'y'), (16, 40, 'y'),
+        ]
+        right_flowers = [
+            (29, 36, 'o'), (32, 36, 'y'), (36, 36, 'y'),
+            (30, 37, 'y'), (34, 37, 'y'),
+            (32, 38, 'y'), (36, 38, 'o'),
+            (29, 39, 'y'), (34, 39, 'y'),
+            (31, 40, 'y'), (33, 40, 'y'), (36, 40, 'y'),
+        ]
+        for fx, fy, fc in left_flowers + right_flowers:
+            put(fx, fy, fc)
+
+        # Compact ornamental corner shrubs anchoring the lower lawn
+        draw_corner_shrub(grid, put, 5, 39)
+        draw_corner_shrub(grid, put, 41, 39)
+
+        # 7. Sparse irregular 1px lawn speckles ('G' and 't', ~2-4 per 100 lawn pixels, never regular)
+        lawn_speckles = [
+            (4, 4, 'G'), (10, 3, 't'), (25, 2, 'G'), (43, 4, 't'),
+            (4, 11, 'G'), (6, 20, 't'), (4, 28, 'G'), (44, 14, 'G'),
+            (44, 26, 't'), (6, 33, 'G'), (41, 33, 'G'),
+            (4, 44, 't'), (14, 44, 'G'), (33, 44, 'G'), (43, 44, 't'),
+        ]
+        for sx, sy, sc in lawn_speckles:
+            if 2 <= sx <= 45 and 2 <= sy <= 45 and grid[sy][sx] == 'g':
+                grid[sy][sx] = sc
+
+        return [''.join(row) for row in grid]
+    return build_a()
+
+
+def _make_b():
+    def make_canvas(w=48, h=48, fill='g'):
+        return [[fill for _ in range(w)] for _ in range(h)]
+
+    def put(grid, x, y, c):
+        if 0 <= x < 48 and 0 <= y < 48:
+            grid[y][x] = c
+
+    def fill_rect(grid, x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                put(grid, x, y, c)
+
+    def draw_tree(grid, x0, y0):
+        pattern = [
+            '.GgG.',
+            'GggGG',
+            'GgGGG',
+            '.GGGk',
+            '..Gk.',
+        ]
+        for dy, row in enumerate(pattern):
+            for dx, ch in enumerate(row):
+                if ch != '.':
+                    put(grid, x0 + dx, y0 + dy, ch)
+
+    def wing_shift(dy):
+        # Clean parallel down-left oblique shift: 0..4 over dy=1..10
+        table = [0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4]
+        return table[dy]
+
+    def build_b() -> list[str]:
+        grid = make_canvas(48, 48, 'g')
+
+        # 1. Sparse irregular lawn speckles (avoiding regular grids and path edges)
+        speckles_g = [
+            (4, 3), (19, 2), (31, 2), (43, 4),
+            (3, 11), (6, 17), (44, 14),
+            (4, 26), (43, 28), (3, 33), (44, 34),
+            (9, 36), (38, 35), (4, 44), (15, 45),
+            (33, 44), (43, 43), (1, 19), (46, 23),
+        ]
+        speckles_t = [
+            (7, 5), (41, 6), (4, 21), (44, 25), (12, 44), (36, 45),
+        ]
+        for sx, sy in speckles_g:
+            put(grid, sx, sy, 'G')
+        for sx, sy in speckles_t:
+            put(grid, sx, sy, 't')
+
+        # 2. Forecourt stone plaza (y=32..36, x=14..33) and 8px south avenue (y=37..47, x=20..27)
+        fill_rect(grid, 14, 32, 33, 36, 'm')
+        fill_rect(grid, 20, 37, 27, 47, 'm')
+
+        # Cast shadow on ground (SE of building)
+        # East lawn shadow next to right wing roof (x=40..42, y=10..22)
+        fill_rect(grid, 40, 10, 42, 22, 'G')
+        # Diagonal SE shadow next to right wing front wall (y=22..31)
+        for dy in range(1, 11):
+            y = 21 + dy
+            rx = 39 - wing_shift(dy)
+            for sx in range(rx + 1, rx + 4):
+                if sx <= 42:
+                    put(grid, sx, y, 'G')
+        # South ground shadow below front wall (y=32..33)
+        for x in range(9, 38):
+            put(grid, x, 32, 'd' if 14 <= x <= 33 else 'G')
+        for x in range(10, 37):
+            if not (14 <= x <= 33):
+                put(grid, x, 33, 'G')
+        # Plaza side shadow edge on east side
+        for y in range(33, 37):
+            put(grid, 34, y, 'G')
+
+        # Subtle stone bollards at plaza corners framing the 8px south avenue
+        put(grid, 14, 36, 'l')
+        put(grid, 15, 36, 'd')
+        put(grid, 33, 36, 'l')
+        put(grid, 32, 36, 'd')
+        put(grid, 19, 36, 'l')
+        put(grid, 28, 36, 'l')
+
+        # 3. Left and right stone-curbed flowerbeds with yellow (y) flower dots
+        for bx0, bx1 in ((10, 17), (30, 37)):
+            fill_rect(grid, bx0, 38, bx1, 42, 'l')
+            for x in range(bx0, bx1 + 1):
+                put(grid, x, 42, 's')
+            for y in range(38, 43):
+                put(grid, bx1, y, 's')
+            fill_rect(grid, bx0 + 1, 39, bx1 - 1, 41, 'G')
+            for x in range(bx0 + 1, bx1 + 2):
+                put(grid, x, 43, 'G')
+            for y in range(39, 44):
+                put(grid, bx1 + 1, y, 'G')
+
+        # Organic non-striped yellow blooms (y) + warm marigold accent (o)
+        for fx, fy in ((11, 39), (14, 39), (16, 40), (12, 41), (15, 41)):
+            put(grid, fx, fy, 'y')
+        put(grid, 13, 40, 'o')
+
+        for fx, fy in ((31, 39), (35, 39), (32, 40), (31, 41), (34, 41)):
+            put(grid, fx, fy, 'y')
+        put(grid, 36, 40, 'o')
+
+        # Two compact corner trees framing the forecourt
+        draw_tree(grid, 3, 37)
+        draw_tree(grid, 40, 37)
+
+        # 4. Tier 1 — Wide Stone Shoulder Wings (roof x=12..39, y=8..21; H=10 -> base y=31, x=8..35)
+        # Total building width x=8..39 = 32px; total roof depth y=4..21 = 18px.
+        # 4a. Pure sunlit white (w) left wall with clean rhythmic oblique window dots (m)
+        for ry in range(8, 22):
+            for dy in range(1, 11):
+                wx = 12 - wing_shift(dy)
+                wy = ry + dy
+                for x in range(wx, 12):
+                    put(grid, x, wy, 'w')
+
+        # Crisp oblique-aligned recessed stone slits on sunlit left wall
+        for wy in (14, 18, 22, 26):
+            put(grid, 10, wy, 'm')
+        for wy in (16, 20, 24, 28):
+            put(grid, 9, wy, 'm')
+
+        # 4b. Front stone wall of left and right shoulder wings (y=22..31, color l)
+        # Razor-sharp color boundary between sunlit left wall (w) and front wall (l)
+        for dy in range(1, 11):
+            y = 21 + dy
+            sh = wing_shift(dy)
+            x_left = 12 - sh
+            x_right = 39 - sh
+            for x in range(x_left, x_right + 1):
+                put(grid, x, y, 'l')
+            if dy == 1:
+                # Cornice overhang shadow directly under y=21 m roof border
+                for x in range(x_left, x_right + 1):
+                    put(grid, x, y, 'd')
+            elif dy == 10:
+                # Ground-level granite plinth course
+                for x in range(x_left, x_right + 1):
+                    put(grid, x, y, 'm')
+
+        # Clean Art-Deco slit windows centered inside the left and right shoulder wings
+        for y in (24, 25):
+            put(grid, 11, y, 'k')
+            put(grid, 36, y, 'k')
+        for y in (27, 28):
+            put(grid, 10, y, 'k')
+            put(grid, 35, y, 'k')
+
+        # 4c. Wing Flat Roof (x=12..39, y=8..21): d roof deck, m stone border, 1px k inner N/E shadow
+        # Both left wing (x=13..14) and right wing (x=36..37) clearly show their d flat roof decks!
+        fill_rect(grid, 12, 8, 39, 21, 'd')
+        for x in range(12, 40):
+            put(grid, x, 8, 'm')
+            put(grid, x, 21, 'm')
+        for y in range(8, 22):
+            put(grid, 12, y, 'm')
+            put(grid, 39, y, 'm')
+        for x in range(13, 39):
+            put(grid, x, 9, 'k')
+        for y in range(9, 21):
+            put(grid, 38, y, 'k')
+
+        # 5. Tier 2 — Elevated Central Art-Deco Setback Penthouse Crown
+        # Crown roof sits at x=17..34, y=4..16 (18px wide, +4px higher than wing roof, dx=-2, dy=+4 step)
+        crown_shift = [0, 1, 1, 2, 2]
+
+        # 5a. Crown sunlit left cheek wall (w, descending from x=17, y=4..16 to x=15, y=8..20)
+        for ry in range(4, 17):
+            for dy in range(1, 5):
+                wx = 17 - crown_shift[dy]
+                wy = ry + dy
+                for x in range(wx, 17):
+                    put(grid, x, wy, 'w')
+
+        # 5b. Crown 1px east shadow onto right wing roof (x=35, leaving x=36..37 clearly visible as d roof!)
+        for y in range(6, 20):
+            if y == 8:
+                put(grid, 35, y, 'd')
+            elif 9 <= y <= 20:
+                put(grid, 35, y, 'k')
+
+        # 5c. Crown front clerestory attic wall (y=17..20, stepping cleanly down to y=21 continuous m cornice)
+        for dy in range(1, 5):
+            y = 16 + dy
+            sh = crown_shift[dy]
+            x0 = 17 - sh
+            x1 = 34 - sh
+            for x in range(x0, x1 + 1):
+                put(grid, x, y, 'l')
+            if dy == 1:
+                for x in range(x0, x1 + 1):
+                    put(grid, x, y, 'd')
+            elif dy in (2, 3):
+                # 4 crisp Art-Deco vertical clerestory slots aligned above the central colonnade
+                for vx in (18, 21, 26, 29):
+                    put(grid, vx, y, 'k')
+
+        # Continuous m stone cornice at y=21 across x=12..39 with subtle pillar-cap highlights
+        for x in range(12, 40):
+            put(grid, x, 21, 'm')
+        for px in (14, 18, 28, 32):
+            put(grid, px, 21, 'l')
+            put(grid, px + 1, 21, 'l')
+
+        # 5d. Crown Flat Roof (x=17..34, y=4..16): d roof, m stone border, 1px k inner N/E shadow
+        fill_rect(grid, 17, 4, 34, 16, 'd')
+        for x in range(17, 35):
+            put(grid, x, 4, 'm')
+            put(grid, x, 16, 'm')
+        for y in range(4, 17):
+            put(grid, 17, y, 'm')
+            put(grid, 34, y, 'm')
+        for x in range(18, 34):
+            put(grid, x, 5, 'k')
+        for y in range(5, 16):
+            put(grid, 33, y, 'k')
+
+        # Single continuous Art-Deco glass skylight centered on crown roof (x=21..30, y=8..12)
+        fill_rect(grid, 21, 8, 30, 12, 'm')
+        for x in range(21, 30):
+            put(grid, x, 8, 'l')
+        for y in range(8, 12):
+            put(grid, 21, y, 'l')
+        fill_rect(grid, 22, 9, 29, 11, 'b')
+        for x in range(22, 30):
+            put(grid, x, 9, 'B')
+        for y in range(9, 12):
+            put(grid, 29, y, 'B')
+        # Classic 45-degree diagonal glass sheen across the single skylight pane
+        put(grid, 24, 9, 'b')
+        put(grid, 23, 10, 'w')
+        put(grid, 24, 10, 'w')
+        put(grid, 23, 11, 'l')
+
+        # 6. Main Central Colonnade (y=22..31, x=14..33): 4 Thick Full-Height Vertical Stone Pillars + 8px Vault Door
+        fill_rect(grid, 14, 22, 33, 31, 'd')
+        for y in range(23, 31):
+            put(grid, 34, y, 'm')
+
+        # Narrow Art-Deco vertical slit windows in outer recessed bays (x=16..17 and x=30..31)
+        for y in (23, 24, 25, 27, 28, 29):
+            put(grid, 16, y, 'k')
+            put(grid, 30, y, 'k')
+
+        # Four massive full-height vertical stone pillars (x=14..15, 18..19, 28..29, 32..33)
+        pillar_xs = (14, 18, 28, 32)
+        for px in pillar_xs:
+            for y in range(22, 32):
+                put(grid, px, y, 'w')
+                put(grid, px + 1, y, 'l')
+            # Crisp stone capital at y=22 and granite plinth base at y=31
+            put(grid, px + 1, 22, 'w')
+            put(grid, px, 31, 'l')
+            put(grid, px + 1, 31, 'm')
+
+        # 7. Central 8px-Diameter Circular Steel Vault Door (x=20..27, y=23..30) inside dark recessed portal (y=22..31)
+        fill_rect(grid, 20, 22, 27, 31, 'k')
+        for x in range(21, 27):
+            put(grid, x, 31, 'd')
+
+        # Pure round 8x8 circular steel ring (m with NW l bevel) + radial k locking spokes & w/l center hub
+        vault_8x8 = [
+            'kklmmmkk',
+            'klmklmmk',
+            'lmkkwkmm',
+            'mmlwkkkm',
+            'mkkkllmm',
+            'mmklkkmm',
+            'kmmlkmmk',
+            'kkmmmmkk',
+        ]
+        for dy, row in enumerate(vault_8x8):
+            for dx, ch in enumerate(row):
+                put(grid, 20 + dx, 23 + dy, ch)
+
+        return [''.join(row) for row in grid]
+    return build_b()
+
+
+def _make_c():
+    def make_canvas(size=48):
+        g = [['g'] * size for _ in range(size)]
+
+        def put(x, y, c):
+            if 0 <= x < size and 0 <= y < size:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+    def apply_shadow(g, x, y):
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            cur = g[y][x]
+            if cur == 'g':
+                g[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                g[y][x] = 'd'
+            elif cur == 't':
+                g[y][x] = 's'
+
+    def draw_small_shrub(put, cx, cy):
+        """Compact 1990s Micropolis ornamental park bush ('G'/'g'/'k')."""
+        for dx, dy in [(0, -1), (1, -1), (-1, 0), (0, 0), (1, 0), (0, 1), (1, 1)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx, cy - 1, 'g')
+        put(cx - 1, cy, 'g')
+        put(cx + 1, cy + 1, 'k')
+
+    def build_c() -> list[str]:
+        g, put, hline, vline, rect = make_canvas(48)
+
+        # ==========================================================================
+        # 1. FORECOURT PLAZA, 5px SOUTH WALKWAY & 4px WEST ARMORED-CAR SERVICE LANE
+        # ==========================================================================
+        # Chamfered / semicircular 'm' forecourt apron centered on cx = 26
+        apron_rows = [
+            (34, 13, 39),
+            (35, 13, 39),
+            (36, 13, 39),
+            (37, 14, 38),
+            (38, 15, 37),
+            (39, 18, 34),
+            (40, 22, 30),
+        ]
+        for py, x0, x1 in apron_rows:
+            hline(x0, x1, py, 'm')
+
+        # 5px-wide straight South walkway crossing y=46..47 cleanly (x=24..28)
+        rect(24, 40, 28, 47, 'm')
+
+        # 4px-wide West armored-car service lane crossing x=0..1 cleanly (y=35..38)
+        rect(0, 35, 14, 38, 'm')
+
+        # Light-stone 'l' ceremonial threshold mat in front of the vault entrance
+        hline(22, 30, 35, 'l')
+
+        # ==========================================================================
+        # 2. TOP-LEFT LIGHT CAST SHADOW ('G' on lawn, 'd' on 'm'/'l' pavement)
+        # ==========================================================================
+        # East shadow of the stronghold (x=41..43, leaving x=44..45 pure 'g' lawn)
+        for sy in range(6, 35):
+            x_max = min(43, 40 + (sy - 5))
+            for sx in range(41, x_max + 1):
+                apply_shadow(g, sx, sy)
+        # SE corner shadow taper
+        for sx, sy in [(41, 35), (42, 35), (41, 36)]:
+            apply_shadow(g, sx, sy)
+
+        # South ground shadow along building base (y=34..35)
+        for sx in range(8, 41):
+            apply_shadow(g, sx, 34)
+        for sx in range(36, 41):
+            apply_shadow(g, sx, 35)
+
+        # ==========================================================================
+        # 3. L-SHAPED 'G' FLOWERBEDS WITH 'y' BLOOMS & 't'/'s' PLANTER EDGING
+        # ==========================================================================
+        # Left L-shaped planter cradling SW forecourt & flanking South walkway (x=13..22, y=39..44)
+        hline(13, 17, 39, 't')
+        hline(18, 21, 40, 't')
+        vline(13, 39, 43, 't')
+        hline(13, 22, 44, 's')
+        vline(22, 41, 44, 's')
+        rect(14, 40, 17, 43, 'G')
+        rect(18, 41, 21, 43, 'G')
+        for fx, fy in [(15, 40), (16, 42), (14, 43), (19, 41), (20, 43), (18, 42)]:
+            put(fx, fy, 'y')
+
+        # Right L-shaped planter cradling SE forecourt & flanking South walkway (x=30..39, y=39..44)
+        hline(35, 39, 39, 't')
+        hline(31, 34, 40, 't')
+        vline(30, 41, 43, 't')
+        hline(30, 39, 44, 's')
+        vline(39, 40, 44, 's')
+        rect(35, 40, 38, 43, 'G')
+        rect(31, 41, 34, 43, 'G')
+        for fx, fy in [(37, 40), (36, 42), (38, 43), (33, 41), (32, 43), (34, 42)]:
+            put(fx, fy, 'y')
+
+        # ==========================================================================
+        # 4. CORNER-BASTION RESERVE BANK STRONGHOLD (x=7..40, y=5..33)
+        # ==========================================================================
+        # 4a. 5px Sunlit 'w' Left Wall (x=7..11, 45-deg oblique top edge from roof corner (12, 5))
+        for i, wx in enumerate((11, 10, 9, 8, 7), start=1):
+            y_top = 5 + i  # 6, 7, 8, 9, 10
+            vline(wx, y_top, 33, 'w')
+            put(wx, y_top, 'm')  # stone parapet coping descending at 45 deg
+
+        # Unbroken 45-deg 'l' ashlar stone course bands across sunlit 'w' left wall
+        for i, wx in enumerate((11, 10, 9, 8, 7)):
+            put(wx, 20 + i, 'l')  # upper cornice belt-course wrap
+            put(wx, 28 + i, 'l')  # lower ashlar belt-course wrap
+        hline(7, 11, 33, 'l')     # granite base plinth wrap
+
+        # Deeply set 'd'/'k' security windows at x=8 and x=10 (fully surrounded by pure 'w'!)
+        for wy in (12, 17, 25):
+            put(8, wy, 'd')
+            put(8, wy + 1, 'k')
+        for wy in (10, 15, 23):
+            put(10, wy, 'd')
+            put(10, wy + 1, 'k')
+
+        # 4b. Top-Down Rectangular Flat Roof ('d' deck, 'm' stone border, 'k' inner N/E shadow)
+        # Span: x=12..40 (29px), y=5..20 (16px; with oblique drop, ~18px visual depth)
+        rect(12, 5, 40, 20, 'd')
+        # Continuous 'm' stone parapet frame all around the roof perimeter
+        hline(12, 40, 5, 'm')
+        hline(12, 40, 20, 'm')
+        vline(12, 5, 20, 'm')
+        vline(40, 5, 20, 'm')
+
+        # 1px 'k' inner north & east parapet shadow
+        hline(13, 39, 6, 'k')
+        vline(39, 6, 19, 'k')
+
+        # Four Corner-Bastion Roof Turret Pads (3x3 'm' stone corner bastions with 'd' recessed center)
+        bastion_pads = [
+            (12, 5),   # NW corner bastion cap
+            (38, 5),   # NE corner bastion cap
+            (12, 18),  # SW corner bastion cap
+            (38, 18),  # SE corner bastion cap
+        ]
+        for bx, by in bastion_pads:
+            rect(bx, by, bx + 2, by + 2, 'm')
+            put(bx + 1, by + 1, 'd')
+        # Crisp 1px 'k' inner shadow hugging the corner bastion pads on the 'd' roof
+        put(15, 6, 'k'); put(15, 7, 'k'); put(13, 8, 'k'); put(14, 8, 'k')
+        put(37, 6, 'k'); put(37, 7, 'k'); put(37, 8, 'k'); put(38, 8, 'k')
+        put(15, 18, 'k'); put(15, 19, 'k')
+        put(37, 18, 'k'); put(37, 19, 'k')
+
+        # 4c. Low Square Armored Vault Skylight Cupola centered on the 'd' roof (x=22..30, y=9..15)
+        # 1px 'k' east & south shadow cast onto the 'd' roof
+        vline(31, 10, 16, 'k')
+        hline(23, 31, 16, 'k')
+        # Armored stone/steel monitor curb ('l' sunlit N/W rim, 'm' shaded S/E rim)
+        rect(22, 9, 30, 15, 'm')
+        hline(22, 29, 9, 'l')
+        vline(22, 9, 14, 'l')
+        # 4 armored blue-glass skylight panes ('b' sunlit glass with 'B' inner top-left shade)
+        for px0 in (23, 27):
+            for py0 in (10, 13):
+                rect(px0, py0, px0 + 2, py0 + 1, 'b')
+                hline(px0, px0 + 2, py0, 'B')
+                put(px0, py0 + 1, 'B')
+        # Heavy 'm' steel cross-mullion bars + 'l' center armor boss
+        vline(26, 10, 14, 'm')
+        hline(23, 29, 12, 'm')
+        put(26, 12, 'l')
+
+        # ==========================================================================
+        # 5. UPRIGHT FRONT ('l') FACADE: CORNER BASTIONS, 4 THICK COLUMNS & ROUND VAULT DOOR
+        #    Span: x=12..40 (29px, center cx=26), y=21..33 (13px tall — taller & narrower than library!)
+        # ==========================================================================
+        rect(12, 21, 40, 33, 'l')
+
+        # Heavy flat stone entablature / cornice (y=21..22) — zero triangular pediment!
+        hline(12, 39, 21, 'l')
+        put(12, 21, 'w')
+        put(40, 21, 'm')
+        hline(12, 40, 22, 'd')  # deep horizontal cornice shadow line
+
+        # Clean planar Corner Stone Bastion piers at x=12 and x=40 (matching horizontal ashlar courses, zero comb-teeth)
+        vline(12, 22, 32, 'l')
+        put(12, 26, 'm'); put(12, 30, 'm')
+        vline(40, 22, 32, 'm')
+        put(40, 26, 'd'); put(40, 30, 'd')
+
+        # Deep 'd' vertical shadow recesses separating bastions & columns (x=13, 17, 35, 39)
+        for rx in (13, 17, 35, 39):
+            vline(rx, 23, 32, 'd')
+        # Stacked 'k' narrow security windows inside the outer recessed bays (x=17 and x=35)
+        for wx in (17, 35):
+            put(wx, 25, 'k'); put(wx, 26, 'k')
+            put(wx, 28, 'm')  # ashlar stone transom
+            put(wx, 29, 'k'); put(wx, 30, 'k')
+
+        # 4 Bold Vertical Stone Columns (3px wide each: x=14..16, 18..20, 32..34, 36..38)
+        col_starts = (14, 18, 32, 36)
+        for cx0 in col_starts:
+            # Molded 'm' Doric capital at y=23 under the heavy cornice
+            put(cx0, 23, 'l')
+            put(cx0 + 1, 23, 'm')
+            put(cx0 + 2, 23, 'm')
+            # Straight vertical column shaft (y=24..31): 'w' sunlit left highlight, 'l' stone shaft
+            vline(cx0, 24, 31, 'w')
+            vline(cx0 + 1, 24, 31, 'l')
+            vline(cx0 + 2, 24, 31, 'l')
+            # Column base plinth at y=32
+            put(cx0, 32, 'w')
+            put(cx0 + 1, 32, 'l')
+            put(cx0 + 2, 32, 'm')
+
+        # Deeply recessed 11px-wide dark 'k' central vault alcove (x=21..31, y=23..32)
+        # Gives a full 1px pure 'k' black reveal around the entire 9px round vault door!
+        rect(21, 23, 31, 32, 'k')
+        put(21, 23, 'd'); put(31, 23, 'd')
+
+        # Crisp 9px Round Steel Vault Door centered at (cx=26, cy=28): x=22..30, y=24..32
+        # Exact 3-5-7-9-9-9-7-5-3 Bresenham circle (dx^2 + dy^2 <= 17) — ZERO '$' or text!
+        vcx, vcy = 26, 28
+        for dy in range(-4, 5):
+            for dx in range(-4, 5):
+                d2 = dx * dx + dy * dy
+                if d2 <= 17:
+                    px, py = vcx + dx, vcy + dy
+                    # Inner 5x5 machined steel disc (abs(dx)<=2 and abs(dy)<=2 and d2<=8) vs continuous 'm' outer ring
+                    is_inner = (abs(dx) <= 2 and abs(dy) <= 2 and d2 <= 8)
+                    if not is_inner:
+                        glint = (dx, dy) in ((-2, -3), (-3, -2))
+                        put(px, py, 'w' if glint else 'm')
+                    else:
+                        put(px, py, 'l')
+
+        # 'k' locking cross-spokes & gleaming central wheel hub (strictly geometric vault mechanism)
+        for step in (-3, -2, -1, 1, 2, 3):
+            put(vcx + step, vcy, 'k')
+            put(vcx, vcy + step, 'k')
+        put(vcx, vcy, 'w')  # central steel spindle hub
+        # Subtle dark-steel 'd' vault hinge mounts in the right alcove jamb (preserving pure circular 'm' ring!)
+        put(30, 25, 'd'); put(30, 31, 'd')
+
+        # Continuous flat granite ground plinth / threshold step at y=33 (zero wide library stairs!)
+        hline(12, 20, 33, 'l')
+        put(12, 33, 'w')
+        hline(21, 31, 33, 'm')  # heavy steel-gray vault threshold sill
+        hline(24, 28, 33, 'l')
+        hline(32, 39, 33, 'm')
+        put(40, 33, 'd')
+
+        # ==========================================================================
+        # 6. SMALL PARK SHRUBS & SPARSE IRREGULAR 1px LAWN SPECKLES ('G' & 't')
+        # ==========================================================================
+        draw_small_shrub(put, 4, 15)
+        draw_small_shrub(put, 43, 41)
+
+        lawn_dots = [
+            (4, 5, 'G'), (9, 4, 't'), (43, 4, 'G'),
+            (3, 25, 't'), (4, 31, 'G'),
+            (4, 42, 'G'), (9, 43, 't'), (44, 18, 't'), (44, 29, 'G'),
+        ]
+        for dx, dy, dc in lawn_dots:
+            if 2 <= dx <= 45 and 2 <= dy <= 45 and g[dy][dx] == 'g':
+                g[dy][dx] = dc
+
+        return [''.join(row) for row in g]
+    return build_c()
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I bank-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', _make_a), ('b', _make_b), ('c', _make_c)]:
+        rows = fn()
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in rows for c in row])
+        save(im, os.path.join(out_dir, f'bank-{letter}.png'))
+        with open(os.path.join(src_dir, f'bank-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()

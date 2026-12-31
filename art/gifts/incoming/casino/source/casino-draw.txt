@@ -1,0 +1,744 @@
+# Programmatic pixel-art generator for casino proposals a, b, and c (48x48, 14-colour palette).
+# usage: python3 -I art/gifts/incoming/casino/source/casino-draw.txt art/gifts/incoming/casino
+
+import math
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+def _make_a():
+    def build_a() -> list[str]:
+        size = 48
+        grid = [['g' for _ in range(size)] for _ in range(size)]
+
+        def put(x: int, y: int, c: str) -> None:
+            if 0 <= x < size and 0 <= y < size:
+                grid[y][x] = c
+
+        def fill_rect(x0: int, y0: int, x1: int, y1: int, c: str) -> None:
+            for yy in range(y0, y1 + 1):
+                for xx in range(x0, x1 + 1):
+                    put(xx, yy, c)
+
+        # 1. Sparse irregular lawn speckles (G on g, avoiding outer 2px border)
+        speckles = [
+            (4, 4), (11, 3), (8, 8), (3, 14), (6, 19), (4, 25),
+            (43, 24), (44, 28), (3, 30), (10, 44), (3, 44), (17, 45),
+            (30, 45), (44, 43), (44, 31), (14, 6), (7, 13), (12, 30),
+        ]
+        for sx, sy in speckles:
+            put(sx, sy, 'G')
+
+        # 2. Forecourt: semicircular porte-cochere loop (m) + 8px south avenue (x=20..27)
+        fill_rect(20, 40, 27, 47, 'm')
+
+        for yy in range(29, 42):
+            for xx in range(12, 36):
+                dx = (xx - 23.5) / 11.8
+                dy = (yy - 34.5) / 6.8
+                r2 = dx * dx + dy * dy
+                if yy <= 32 and 15 <= xx <= 32:
+                    put(xx, yy, 'm')
+                elif r2 <= 1.0:
+                    put(xx, yy, 'm')
+
+        # Manicured green central island inside the porte-cochere (y=33..37, x=17..30)
+        for yy in range(33, 38):
+            for xx in range(17, 31):
+                dx = (xx - 23.5) / 6.8
+                dy = (yy - 35.0) / 2.6
+                if dx * dx + dy * dy <= 1.0:
+                    put(xx, yy, 'g')
+
+        # Symmetric ornamental shrubs and warm garden lights on the central island
+        for xx in (19, 20, 23, 24, 27, 28):
+            put(xx, 35, 'G')
+        put(20, 35, 'y')
+        put(23, 35, 'o')
+        put(24, 35, 'o')
+        put(27, 35, 'y')
+
+        # 3. Cast shadow from building ground footprint [10..37] x [10..28] shifted (+3, +3)
+        for yy, x_start in ((26, 40), (27, 39), (28, 38)):
+            for xx in range(x_start, 41):
+                put(xx, yy, 'd' if grid[yy][xx] == 'm' else 'G')
+        for dy_s in range(1, 4):
+            yy = 28 + dy_s
+            for xx in range(10 + dy_s, 41):
+                put(xx, yy, 'd' if grid[yy][xx] == 'm' else 'G')
+
+        # Classic 2x3 car on the porte-cochere loop
+        put(33, 34, 'k')
+        put(34, 34, 'k')
+        put(33, 35, 'w')
+        put(34, 35, 'r')
+        put(33, 36, 'k')
+        put(34, 36, 'k')
+
+        # 4. Illuminated boulevard trees (clear of building shadow, G crowns with y lights)
+        tree_centers = [
+            (6, 34), (6, 40), (14, 43),
+            (41, 34), (41, 40), (33, 43),
+        ]
+        for cx, cy in tree_centers:
+            for dy_t in range(-2, 2):
+                for dx_t in range(-2, 3):
+                    if abs(dx_t) == 2 and dy_t in (-2, 1):
+                        continue
+                    put(cx + dx_t, cy + dy_t, 'G')
+            put(cx, cy + 2, 's')
+            put(cx - 1, cy - 1, 'y')
+            put(cx + 1, cy, 'y')
+            put(cx, cy - 2, 'y')
+
+        # 5. Angular 1990s Casino Building
+        # 3D cabinet projection: ground [gx0=10..gx1=37] x [gy0=10..gy1=28], height H=7
+        gx0, gx1 = 10, 37
+        gy0, gy1 = 10, 28
+        h_wall = 7
+
+        # 5a. Sunlit Left Wall: bright red (r) plane with sunlit light-blue (b) frieze & s windows
+        for gy in range(gy0, gy1 + 1):
+            for z in range(h_wall):
+                xx = gx0 + z
+                yy = gy - z
+                if z == 5 and gy0 + 1 <= gy <= gy1 - 1:
+                    col = 'b'
+                elif z in (2, 4) and gy in (13, 16, 19, 22, 25):
+                    col = 's'
+                else:
+                    col = 'r'
+                put(xx, yy, col)
+
+        # 5b. Shaded Front Wall: royal-blue (B) wings + bold red (r) central entrance pavilion
+        # Immediately switching to B at gx=10 creates a crisp 3D corner ridge against the r left wall
+        for gx in range(gx0, gx1 + 1):
+            for z in range(h_wall):
+                xx = gx + z
+                yy = gy1 - z
+                if z == 6:
+                    col = 'r'
+                elif gx in (19, 20, 27, 28):
+                    col = 'r'
+                elif 21 <= gx <= 26:
+                    # Grand golden-lit central foyer clearly separated below y=21 marquee
+                    if z == 5:
+                        col = 'B'
+                    elif z == 4:
+                        col = 'r'
+                    elif z == 3:
+                        col = 'o' if gx % 2 == 0 else 'y'
+                    elif z in (1, 2):
+                        if gx in (21, 24):
+                            col = 'k'
+                        elif gx in (22, 25):
+                            col = 'y'
+                        else:
+                            col = 'o'
+                    else:
+                        col = 'l'
+                else:
+                    col = 'B'
+                    if z in (2, 4) and gx in (12, 15, 17, 30, 32, 35):
+                        col = 'k'
+                put(xx, yy, col)
+
+        # 5c. Flat Top-Down Roof (z = 7: x = 17..44, y = 3..21)
+        rx0, rx1 = gx0 + h_wall, gx1 + h_wall  # 17..44
+        ry0, ry1 = gy0 - h_wall, gy1 - h_wall  # 3..21
+        fill_rect(rx0, ry0, rx1, ry1, 'r')
+        fill_rect(rx0 + 1, ry0 + 1, rx1 - 1, ry1 - 1, 'd')
+        for xx in range(rx0 + 1, rx1):
+            put(xx, ry0 + 1, 'k')
+        for yy in range(ry0 + 1, ry1):
+            put(rx1 - 1, yy, 'k')
+
+        # 6. Rooftop Die: exact 8x8 white (w) square at x=26..33, y=6..13 with symmetric black (k) pips
+        dx0, dy0 = 26, 6
+        # 1px mid-gray (m) 3D left/front cube bevel and 1px black (k) right drop shadow, leaving y=15 pure d roof
+        for yy in range(dy0 + 1, dy0 + 9):
+            put(dx0 - 1, yy, 'm')
+            put(dx0 + 8, yy, 'k')
+        for xx in range(dx0 - 1, dx0 + 8):
+            put(xx, dy0 + 8, 'm')
+        put(dx0 + 8, dy0 + 8, 'k')
+
+        fill_rect(dx0, dy0, dx0 + 7, dy0 + 7, 'w')
+        for px, py in ((dx0 + 2, dy0 + 2), (dx0 + 5, dy0 + 2),
+                       (dx0 + 2, dy0 + 5), (dx0 + 5, dy0 + 5)):
+            put(px, py, 'k')
+
+        # 7. Front Illuminated Marquee Signboard (x=19..38, y=16..21: 20px wide x 6px tall)
+        # Pure black (k) ground with alternating y and o electric bulbs on perimeter, ZERO text
+        sx0, sy0, sx1, sy1 = 19, 16, 38, 21
+        for yy in range(sy0 + 1, sy1 + 1):
+            put(sx0 - 1, yy, 'm')
+        for yy in range(sy0 + 1, ry1):
+            put(sx1 + 1, yy, 'k')
+        fill_rect(sx0, sy0, sx1, sy1, 'k')
+        for xx in range(sx0, sx1 + 1):
+            put(xx, sy0, 'y' if (xx + sy0) % 2 == 0 else 'o')
+            put(xx, sy1, 'y' if (xx + sy1) % 2 == 0 else 'o')
+        for yy in range(sy0, sy1 + 1):
+            put(sx0, yy, 'y' if (sx0 + yy) % 2 == 0 else 'o')
+            put(sx1, yy, 'y' if (sx1 + yy) % 2 == 0 else 'o')
+
+        return [''.join(row) for row in grid]
+    return build_a()
+
+
+def _make_b():
+    class ObliqueScene:
+        """Exact 1:1 Micropolis oblique voxel renderer with Z-buffer and ground shadows."""
+
+        def __init__(self, size: int = 48):
+            self.size = size
+            self.voxels: dict[tuple[int, int, int], tuple[str, str, str]] = {}
+
+        def set_voxel(
+            self,
+            wx: int,
+            wy: int,
+            wz: int,
+            top_c: str,
+            left_c: str,
+            front_c: str,
+        ) -> None:
+            self.voxels[(wx, wy, wz)] = (top_c, left_c, front_c)
+
+        def cast_shadows(self, grid: list[list[str]], max_drop: int = 4) -> None:
+            """Cast flat SE Micropolis shadows: G on lawn (g), d on paving (m)."""
+            shadow_pts: set[tuple[int, int]] = set()
+            for (wx, wy, wz) in self.voxels:
+                steps = min(max_drop, max(1, (wz + 3) // 2))
+                for k in range(1, steps + 1):
+                    gx, gy = wx + k, wy + k
+                    if 0 <= gx < self.size and 0 <= gy < self.size:
+                        shadow_pts.add((gx, gy))
+            for gx, gy in shadow_pts:
+                if gx in (0, 1, self.size - 2, self.size - 1) or gy in (0, 1, self.size - 2, self.size - 1):
+                    continue
+                cur = grid[gy][gx]
+                if cur == 'g':
+                    grid[gy][gx] = 'G'
+                elif cur == 'm':
+                    grid[gy][gx] = 'd'
+
+        def render(self, grid: list[list[str]]) -> None:
+            """Render exposed Top, Left, and Front voxel faces onto grid with exact Z-priority."""
+            zbuf = [[-1e9] * self.size for _ in range(self.size)]
+
+            def plot(sx: int, sy: int, z_key: float, col: str) -> None:
+                if 0 <= sx < self.size and 0 <= sy < self.size:
+                    if z_key > zbuf[sy][sx]:
+                        zbuf[sy][sx] = z_key
+                        grid[sy][sx] = col
+
+            for (wx, wy, wz), (top_c, left_c, front_c) in self.voxels.items():
+                if (wx - 1, wy, wz) not in self.voxels and left_c:
+                    plot(wx + wz, wy - wz, wz + 0.1, left_c)
+                if (wx, wy + 1, wz) not in self.voxels and front_c:
+                    plot(wx + wz, wy - wz, wz + 0.2, front_c)
+                if (wx, wy, wz + 1) not in self.voxels and top_c:
+                    plot(wx + wz + 1, wy - wz - 1, wz + 1.0, top_c)
+
+    def fill_rect(grid: list[list[str]], x0: int, y0: int, x1: int, y1: int, c: str) -> None:
+        size = len(grid)
+        for y in range(max(0, y0), min(size, y1 + 1)):
+            for x in range(max(0, x0), min(size, x1 + 1)):
+                grid[y][x] = c
+
+    def draw_lit_tree(grid: list[list[str]], cx: int, cy: int, variant: int = 0) -> None:
+        """Draw a lush 5x4 dark-green (G) boulevard tree with yellow (y) fairy lights inside G foliage."""
+        canopy = [
+                    (1, 0), (2, 0), (3, 0),
+            (0, 1), (1, 1), (2, 1), (3, 1), (4, 1),
+            (0, 2), (1, 2), (2, 2), (3, 2), (4, 2),
+                    (1, 3), (2, 3), (3, 3),
+        ]
+        for dx, dy in canopy:
+            px, py = cx + dx, cy + dy
+            if 2 <= px <= 44 and 2 <= py <= 45:
+                grid[py][px] = 'G'
+
+        # Fairy lights strictly surrounded by dark G pixels for high 1x contrast
+        lights = [(1, 1), (3, 2), (2, 3)] if variant % 2 == 0 else [(2, 1), (1, 2), (3, 2)]
+        for dx, dy in lights:
+            px, py = cx + dx, cy + dy
+            if 2 <= px <= 44 and 2 <= py <= 45:
+                grid[py][px] = 'y'
+
+    def build_b() -> list[str]:
+        size = 48
+        grid = [['g'] * size for _ in range(size)]
+
+        # 1. Irregular sparse lawn speckles (G on g, ~3% of lawn, non-grid)
+        speckles = [
+            (4, 4), (11, 3), (29, 3), (41, 4), (4, 10), (43, 8),
+            (3, 16), (44, 15), (4, 23), (43, 22), (4, 30), (43, 29),
+            (4, 41), (9, 44), (14, 44), (39, 44), (43, 40), (42, 35),
+            (5, 19), (42, 12), (35, 3), (20, 3), (6, 45), (43, 45),
+        ]
+        for sx, sy in speckles:
+            grid[sy][sx] = 'G'
+
+        # 2. Forecourt paving (m): asymmetric porte-cochere loop + 7px south avenue + 4px west drive
+        # Main south road: width 7px (x in 22..28), crossing y=46..47 straight through
+        fill_rect(grid, 22, 36, 28, 47, 'm')
+        # West side drive-through exit: width 4px (y in 33..36), crossing x=0..1 straight through
+        fill_rect(grid, 0, 33, 14, 36, 'm')
+        # Broad porte-cochere drop-off plaza tucked slightly inside right building edge so right G shadow shows
+        fill_rect(grid, 12, 29, 33, 36, 'm')
+        # Smooth stepped throat into south avenue
+        fill_rect(grid, 19, 37, 31, 38, 'm')
+        fill_rect(grid, 21, 39, 29, 39, 'm')
+        # Left courtyard apron below Tower Wing
+        fill_rect(grid, 9, 27, 15, 32, 'm')
+
+        # 3. Stepped Two-Volume Angular Resort Casino in 3D Oblique Voxels
+        scene = ObliqueScene(size)
+
+        # --- Volume 1: Left/Rear Hotel-Casino Tower Wing (H=10: wz=0..9) ---
+        # Ground footprint wx in [6..14] (9px), wy in [13..26] (14px), wz in [0..9]
+        # Screen left base at sx=6; roof at sx in [16..24], sy in [3..16] (leaves y=2 pure g!)
+        for wz in range(0, 10):
+            for wy in range(13, 27):
+                for wx in range(6, 15):
+                    # Large unified sunlit red (r) left wall face with crisp dark window dots
+                    left_c = 'r'
+                    if wz in (2, 4, 6, 8) and wy in (15, 18, 21, 24):
+                        left_c = 'k'
+
+                    # Shaded front face (wy == 26): solid deep royal blue (B) with red (r) cornice & belt
+                    if wz in (0, 5, 9) or wx in (6, 14):
+                        front_c = 'r'
+                    else:
+                        front_c = 'B'
+                        if wz in (2, 3, 7) and wx in (8, 10, 12):
+                            front_c = 'k'
+
+                    # Flat dark-gray roof (d) with selective inner k line on top/right edges
+                    top_c = 'd'
+                    if wz == 9:
+                        if wy == 13 or wx == 14:
+                            top_c = 'r'
+                        elif wy == 14 or wx == 13:
+                            top_c = 'k'
+
+                    scene.set_voxel(wx, wy, wz, top_c, left_c, front_c)
+
+        # Clean rooftop mechanical skylight/penthouse on Tower Wing (wz=10)
+        for wy in range(16, 20):
+            for wx in range(9, 12):
+                top_c = 'm' if (wx < 11 and wy > 16) else 'k'
+                scene.set_voxel(wx, wy, 10, top_c, 'l', 'd')
+
+        # --- Volume 2: Center-Right Main Gaming Hall Wing (H=6: wz=0..5) ---
+        # Ground footprint wx in [15..34] (20px), wy in [12..29] (18px), wz in [0..5]
+        # Roof at sx in [21..40], sy in [6..23]; unobstructed right roof sx in [25..40], sy in [6..23]!
+        for wz in range(0, 6):
+            for wy in range(12, 30):
+                for wx in range(15, 35):
+                    # Sunlit left return face where Volume 2 steps forward past Volume 1 (wy in 27..29)
+                    if wz in (0, 5):
+                        left_c = 'r'
+                    else:
+                        left_c = 'b'
+                        if wz in (2, 4) and wy == 28:
+                            left_c = 'B'
+
+                    # Broad front facade (wy == 29): deep royal blue (B) framed by red (r) cornice & corner piers
+                    if wz in (0, 5) or wx in (15, 34):
+                        front_c = 'r'
+                    elif 22 <= wx <= 28 and wz <= 3:
+                        # Grand glowing entrance lobby
+                        if 23 <= wx <= 27 and wz <= 2:
+                            front_c = 'k'
+                        else:
+                            front_c = 'y' if (wx + wz) % 2 == 0 else 'o'
+                    else:
+                        front_c = 'B'
+                        if wz in (2, 4) and wx in (18, 20, 30, 32):
+                            front_c = 'k'
+
+                    # Flat d roof with red outer parapet and selective inner k top/right line
+                    top_c = 'd'
+                    if wz == 5:
+                        if wy == 12 or wx == 34:
+                            top_c = 'r'
+                        elif wy == 13 or wx == 33:
+                            top_c = 'k'
+
+                    scene.set_voxel(wx, wy, wz, top_c, left_c, front_c)
+
+        # Projecting Porte-Cochere Entrance Canopy in front of Volume 2 (wy=30..31, wx=21..29, wz=3)
+        for wy in range(30, 32):
+            for wx in range(21, 30):
+                is_rim = (wy == 31 or wx in (21, 29))
+                front_c = 'y' if (wx + wy) % 2 == 0 else 'o'
+                top_c = 'r' if not is_rim else 'o'
+                scene.set_voxel(wx, wy, 3, top_c, 'r', front_c)
+        for wz in range(0, 3):
+            scene.set_voxel(21, 31, wz, 'l', 'l', 'm')
+            scene.set_voxel(29, 31, wz, 'l', 'l', 'm')
+
+        # 4. Cast SE building shadows (max_drop=4 gives crisp 4px G shadow wedge on right & bottom!)
+        scene.cast_shadows(grid, max_drop=4)
+        scene.render(grid)
+
+        # 5. Giant 3D Rooftop Die on Volume 2's d flat roof ("w の8×8画素の四角に k の点")
+        die_x0, die_y0 = 30, 8
+        for step in (2, 1):
+            bx0 = die_x0 - step
+            by0 = die_y0 + step
+            for dy in range(8):
+                grid[by0 + dy][bx0] = 'l'
+            for dx in range(8):
+                grid[die_y0 + 7 + step][die_x0 - step + dx] = 'm'
+        # Pips on the oblique 3D left (l) and front (m) die faces
+        grid[die_y0 + 3][die_x0 - 1] = 'k'
+        grid[die_y0 + 6][die_x0 - 2] = 'k'
+        grid[die_y0 + 8][die_x0 + 1] = 'k'
+        grid[die_y0 + 9][die_x0 + 3] = 'k'
+        grid[die_y0 + 8][die_x0 + 5] = 'k'
+        # 1px k shadow accent on right and bottom of die against d roof
+        for dy in range(1, 9):
+            grid[die_y0 + dy][die_x0 + 8] = 'k'
+        for dx in range(0, 8):
+            grid[die_y0 + 10][die_x0 - 1 + dx] = 'k'
+
+        # Exact 8x8 white (w) top square with symmetric high-contrast k pips
+        fill_rect(grid, die_x0, die_y0, die_x0 + 7, die_y0 + 7, 'w')
+        for px, py in [(2, 2), (5, 2), (2, 5), (5, 5)]:
+            grid[die_y0 + py][die_x0 + px] = 'k'
+
+        # 6. Large Crowned Illuminated Front Marquee Signboard ("正面の上に、大きな看板の板")
+        for sy in range(21, 26):
+            grid[sy][16] = 'm'
+        grid[20][21] = 'm'
+
+        # Pure jet-black (k) signboard background — ZERO letters and ZERO text-like marks inside!
+        fill_rect(grid, 17, 20, 36, 25, 'k')
+        fill_rect(grid, 22, 19, 31, 20, 'k')
+
+        perimeter: list[tuple[int, int]] = []
+        for sx in range(17, 22):
+            perimeter.append((sx, 20))
+        for sx in range(22, 32):
+            perimeter.append((sx, 19))
+        for sx in range(32, 37):
+            perimeter.append((sx, 20))
+        for sy in range(21, 26):
+            perimeter.append((36, sy))
+        for sx in range(35, 16, -1):
+            perimeter.append((sx, 25))
+        for sy in range(24, 20, -1):
+            perimeter.append((17, sy))
+
+        for idx, (px, py) in enumerate(perimeter):
+            grid[py][px] = 'y' if idx % 2 == 0 else 'o'
+
+        # 7. Illuminated Boulevard Trees ("y の点を付けた並木") framing porte-cochere & 7px south avenue
+        draw_lit_tree(grid, 4, 28, variant=0)
+        draw_lit_tree(grid, 7, 39, variant=1)
+        draw_lit_tree(grid, 15, 40, variant=0)
+        draw_lit_tree(grid, 30, 40, variant=1)
+        draw_lit_tree(grid, 36, 33, variant=0)
+        draw_lit_tree(grid, 37, 39, variant=1)
+
+        return [''.join(row) for row in grid]
+    return build_b()
+
+
+def _make_c():
+    GRID_SIZE = 48
+
+    def make_canvas():
+        g = [['g'] * GRID_SIZE for _ in range(GRID_SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < GRID_SIZE and 0 <= y < GRID_SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+    class ObliqueScene:
+        """Exact Z-buffered 1:1 oblique 3D voxel scene: (sx, sy) = (gx + gz, gy - gz)."""
+
+        def __init__(self, max_z=14):
+            self.max_z = max_z
+            self.vox = {}
+
+        def add_box(self, x0, y0, x1, y1, H,
+                    roof='d', west='r', south='B',
+                    win_west='k', win_south='k', win_zs=(2, 5),
+                    win_step_x=3, win_step_y=3, z0=0,
+                    parapet_w='r', parapet_n='r', parapet_e='B', parapet_s='r',
+                    belt_zs=(), belt_w='B', belt_s='r', inner_k=True):
+            for gz in range(z0, z0 + H):
+                rel_z = gz - z0
+                for gy in range(y0, y1 + 1):
+                    for gx in range(x0, x1 + 1):
+                        if rel_z in belt_zs:
+                            w_col = belt_w
+                            s_col = belt_s
+                        else:
+                            w_col = west
+                            if (win_west and rel_z in win_zs
+                                    and (y0 + 2 <= gy <= y1 - 2)
+                                    and ((gy - y0 - 2) % win_step_y == 0)):
+                                w_col = win_west
+                            s_col = south
+                            if (win_south and rel_z in win_zs
+                                    and (x0 + 2 <= gx <= x1 - 2)
+                                    and ((gx - x0 - 2) % win_step_x == 0)):
+                                s_col = win_south
+                        self.vox[(gx, gy, gz)] = {
+                            'west': w_col,
+                            'south': s_col,
+                        }
+            rz = z0 + H
+            for gy in range(y0, y1 + 1):
+                for gx in range(x0, x1 + 1):
+                    existing = self.vox.get((gx, gy, rz))
+                    if existing and not existing.get('is_roof'):
+                        continue
+                    c = roof
+                    if gx == x0:
+                        c = parapet_w
+                    elif gy == y1:
+                        c = parapet_s
+                    elif gy == y0:
+                        c = parapet_n
+                    elif gx == x1:
+                        c = parapet_e
+                    elif inner_k and (gy == y0 + 1 or gx == x1 - 1) and (x1 - x0 >= 4 and y1 - y0 >= 4):
+                        c = 'k'
+                    self.vox[(gx, gy, rz)] = {'is_roof': True, 'color': c}
+
+        def paint_south(self, gx, gy_front, gz, c):
+            cell = self.vox.get((gx, gy_front, gz))
+            if cell and not cell.get('is_roof'):
+                cell['south'] = c
+
+        def render(self, g, put, cast_shadows=True):
+            if cast_shadows:
+                max_h = {}
+                for (gx, gy, gz), cell in self.vox.items():
+                    if cell.get('is_roof') and gz > max_h.get((gx, gy), 0):
+                        max_h[(gx, gy)] = gz
+                for (gx, gy), H in max_h.items():
+                    for dy in range(1, 3):
+                        for dx in range(1, 3):
+                            sx, sy = gx + dx, gy + dy
+                            if 2 <= sx <= 44 and 3 <= sy <= 45:
+                                if g[sy][sx] == 'g':
+                                    g[sy][sx] = 'G'
+                                elif g[sy][sx] in ('m', 'l'):
+                                    g[sy][sx] = 'd'
+                    for gz in range(0, H + 1):
+                        for dx in (1, 2):
+                            sx, sy = gx + gz + dx, gy - gz
+                            if 2 <= sx <= 44 and 3 <= sy <= 45:
+                                if g[sy][sx] == 'g':
+                                    g[sy][sx] = 'G'
+                                elif g[sy][sx] in ('m', 'l'):
+                                    g[sy][sx] = 'd'
+
+            for gz in range(0, self.max_z + 1):
+                for gy in range(0, GRID_SIZE):
+                    for gx in range(0, GRID_SIZE):
+                        cell = self.vox.get((gx, gy, gz))
+                        if not cell:
+                            continue
+                        sx, sy = gx + gz, gy - gz
+                        if not (0 <= sx < GRID_SIZE and 0 <= sy < GRID_SIZE):
+                            continue
+                        if cell.get('is_roof'):
+                            if (gx, gy, gz + 1) not in self.vox:
+                                put(sx, sy, cell['color'])
+                        else:
+                            west_empty = (gx - 1, gy, gz) not in self.vox or self.vox[(gx - 1, gy, gz)].get('is_roof')
+                            south_empty = (gx, gy + 1, gz) not in self.vox or self.vox[(gx, gy + 1, gz)].get('is_roof')
+                            if west_empty:
+                                put(sx, sy, cell['west'])
+                            elif south_empty:
+                                put(sx, sy, cell['south'])
+
+    def draw_lit_tree(put, x0, y0):
+        """4x4 dark-green boulevard tree with yellow fairy-light dots and trunk shadow."""
+        crown = [
+            (1, 0), (2, 0),
+            (0, 1), (1, 1), (2, 1), (3, 1),
+            (0, 2), (1, 2), (2, 2), (3, 2),
+            (1, 3), (2, 3),
+        ]
+        for dx, dy in crown:
+            put(x0 + dx, y0 + dy, 'G')
+        put(x0 + 1, y0 + 1, 'y')
+        put(x0 + 2, y0 + 2, 'y')
+        put(x0 + 3, y0 + 3, 'k')
+
+    def draw_rooftop_die(put, hline, vline, rect, x0, y0):
+        """
+        Exact 8x8 white ('w') rooftop die square with perfectly centered symmetric black ('k')
+        4-pip pattern, subtle 1px 3D cube sunlit left ('l') and shaded front ('m') bevels, and 'k' shadow.
+        """
+        # Subtle 1px 3D cube side/bottom bevels outside the 8x8 white top face
+        vline(x0 - 1, y0 + 1, y0 + 7, 'l')
+        hline(x0 - 1, x0 + 6, y0 + 8, 'm')
+        put(x0 + 7, y0 + 8, 'k')
+        vline(x0 + 8, y0 + 1, y0 + 8, 'k')
+
+        # Exact 8x8 'w' top face
+        rect(x0, y0, x0 + 7, y0 + 7, 'w')
+
+        # Perfectly symmetric 4-pip 'k' layout (2px 'w' margin on all 4 sides, 2px inner gap)
+        for dx, dy in [(2, 2), (5, 2), (2, 5), (5, 5)]:
+            put(x0 + dx, y0 + dy, 'k')
+
+    def draw_marquee_board(put, hline, rect, x0, y0, w=21, h=6):
+        """
+        Panoramic black ('k') marquee board edged with alternating 'y' and 'o' chase lights.
+        Pure jet-black 'k' interior ensures 100% zero letters, digits, or text-like lines.
+        """
+        # Red mounting frame shadow/casing line on top and right
+        hline(x0, x0 + w - 1, y0 - 1, 'r')
+        rect(x0, y0, x0 + w - 1, y0 + h - 1, 'k')
+        for dx in range(w):
+            put(x0 + dx, y0, 'y' if dx % 2 == 0 else 'o')
+            put(x0 + dx, y0 + h - 1, 'o' if dx % 2 == 0 else 'y')
+        for dy in range(1, h - 1):
+            put(x0, y0 + dy, 'y' if dy % 2 == 0 else 'o')
+            put(x0 + w - 1, y0 + dy, 'o' if (w - 1 + dy) % 2 == 1 else 'y')
+
+    def build_c() -> list[str]:
+        g, put, hline, vline, rect = make_canvas()
+
+        # 1. Centered forecourt roundabout loop ('m') & straight 6px south boulevard road (x = 20..25)
+        rect(20, 39, 25, 47, 'm')
+        rect(11, 28, 34, 39, 'm')
+
+        # 2. Twin-Pylon Palace Casino 3D Oblique Massing
+        sc = ObliqueScene(max_z=12)
+
+        # Grand Central Hall (gx = 11..28, gy = 11..25, H = 7 -> flat 'd' roof at sx = 18..35, sy = 4..18)
+        sc.add_box(
+            11, 11, 28, 25, H=7,
+            roof='d', west='r', south='B',
+            win_west='k', win_south='k', win_zs=(1, 3),
+            win_step_x=3,
+            parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r',
+            inner_k=True,
+        )
+        # Grand central casino lobby entrance behind porte-cochere
+        for gz in (0, 1, 2):
+            for gx in range(18, 23):
+                sc.paint_south(gx, 25, gz, 'k')
+            sc.paint_south(19, 25, 1, 'y')
+            sc.paint_south(21, 25, 1, 'y')
+
+        # West Projecting Angular Pylon Bastion (gx = 5..10, gy = 12..27, H = 8)
+        # Solid sunlit 'r' left wall (with 'k' windows) + solid shaded 'B' front wall (with horizontal 'r' cornice & 'k' windows)
+        sc.add_box(
+            5, 12, 10, 27, H=8,
+            roof='d', west='r', south='B',
+            win_west='k', win_south='k', win_zs=(2, 5),
+            win_step_x=2, win_step_y=3,
+            belt_zs=(7,), belt_w='r', belt_s='r',
+            parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r',
+            inner_k=True,
+        )
+        # East Projecting Angular Pylon Bastion (gx = 29..34, gy = 12..27, H = 8)
+        sc.add_box(
+            29, 12, 34, 27, H=8,
+            roof='d', west='r', south='B',
+            win_west='k', win_south='k', win_zs=(2, 5),
+            win_step_x=2, win_step_y=3,
+            belt_zs=(7,), belt_w='r', belt_s='r',
+            parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r',
+            inner_k=True,
+        )
+
+        # Projecting Porte-Cochere Entrance Canopy (gx = 16..24, gy = 25..29, z0 = 3, H = 1)
+        sc.add_box(
+            16, 25, 24, 29, H=1, z0=3,
+            roof='d', west='r', south='r',
+            win_west=None, win_south=None,
+            parapet_w='r', parapet_n='d', parapet_e='r', parapet_s='r',
+            inner_k=False,
+        )
+        for gx in (17, 19, 21, 23):
+            sc.paint_south(gx, 29, 3, 'y')
+
+        sc.render(g, put, cast_shadows=True)
+
+        # Shaded drop-off pavement under the porte-cochere canopy & crisp vertical entrance pillars
+        rect(18, 27, 27, 29, 'd')
+        vline(19, 27, 29, 'l')
+        vline(20, 27, 29, 'm')
+        vline(26, 27, 29, 'l')
+        vline(27, 27, 29, 'm')
+
+        # 3. Bold 8x8 White ('w') Rooftop Die centered cleanly on the broad 'd' flat roof
+        draw_rooftop_die(put, hline, vline, rect, x0=23, y0=6)
+
+        # 4. Wide Panoramic Illuminated Front Marquee Board spanning symmetrically between the twin pylons
+        draw_marquee_board(put, hline, rect, x0=17, y0=17, w=21, h=6)
+
+        # 5. Central Roundabout Planter Island ('G' manicured island with 'y' garden lights)
+        rect(15, 33, 30, 36, 'G')
+        for lx, ly in [(17, 34), (20, 35), (23, 34), (26, 35), (28, 34)]:
+            put(lx, ly, 'y')
+
+        # 6. Double Rows of 'y'-Illuminated Boulevard Trees flanking forecourt & south road
+        for tx, ty in [(5, 30), (5, 37), (13, 41), (36, 30), (36, 37), (28, 41)]:
+            draw_lit_tree(put, tx, ty)
+
+        # 7. Irregular sparse lawn speckles ('G' and 't', ~2-4 per 100 lawn pixels, inside 3..44)
+        speckles = [
+            (4, 4, 'G'), (11, 3, 't'), (23, 3, 'G'), (40, 3, 'G'),
+            (3, 11, 'G'), (3, 19, 't'), (4, 25, 'G'), (43, 24, 't'),
+            (42, 33, 'G'), (41, 42, 'G'), (6, 43, 't'), (17, 44, 'G'),
+            (34, 44, 't'), (43, 38, 'G'),
+        ]
+        for sx, sy, c in speckles:
+            if g[sy][sx] == 'g':
+                g[sy][sx] = c
+
+        return [''.join(row) for row in g]
+    return build_c()
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I casino-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', _make_a), ('b', _make_b), ('c', _make_c)]:
+        rows = fn()
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in rows for c in row])
+        save(im, os.path.join(out_dir, f'casino-{letter}.png'))
+        with open(os.path.join(src_dir, f'casino-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()

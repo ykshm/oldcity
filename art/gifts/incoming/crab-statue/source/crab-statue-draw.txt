@@ -1,0 +1,847 @@
+# Programmatic pixel-art generator for crab-statue proposals a, b, and c (48x48, 14-colour palette).
+# usage: python3 -I art/gifts/incoming/crab-statue/source/crab-statue-draw.txt art/gifts/incoming/crab-statue
+
+import math
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+def _make_a():
+    def _load_artlib():
+        try:
+            import artlib
+            return artlib
+        except ImportError:
+            candidates = [
+                os.path.join(os.getcwd(), 'scripts', 'art'),
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scripts', 'art'),
+            ]
+            for path in candidates:
+                if os.path.isdir(path) and path not in sys.path:
+                    sys.path.append(path)
+            import artlib
+            return artlib
+
+    def build_a() -> list[str]:
+        """Builds the 48x48 palette-letter grid for crab-statue Proposal A."""
+        grid = [['g' for _ in range(48)] for _ in range(48)]
+
+        def put(x: int, y: int, ch: str) -> None:
+            if 0 <= x < 48 and 0 <= y < 48:
+                grid[y][x] = ch
+
+        def hline(x0: int, x1: int, y: int, ch: str) -> None:
+            for x in range(x0, x1 + 1):
+                put(x, y, ch)
+
+        def rect(x0: int, y0: int, x1: int, y1: int, ch: str) -> None:
+            for y in range(y0, y1 + 1):
+                for x in range(x0, x1 + 1):
+                    put(x, y, ch)
+
+        # 1. Sparse irregular lawn speckles (kept inside 3..44 and well clear of the raised claws)
+        g_dots = [
+            (4, 10), (8, 4), (16, 3), (24, 4), (31, 3), (39, 10),
+            (4, 15), (43, 14), (3, 22), (44, 21), (5, 29), (43, 26),
+            (4, 35), (9, 38), (13, 42), (17, 44), (30, 44), (34, 42),
+            (38, 43), (7, 19), (40, 19), (5, 25), (11, 3),
+            (36, 3), (18, 41), (29, 42),
+        ]
+        t_dots = [
+            (6, 12), (41, 12), (10, 43), (36, 41), (20, 4),
+        ]
+        for dx, dy in g_dots:
+            put(dx, dy, 'G')
+        for dx, dy in t_dots:
+            put(dx, dy, 't')
+
+        # 2. Circular stone plaza (diameter 34px wide x 31px deep, centered at (23.5, 29.0))
+        # Leaves y <= 13 completely pure green lawn behind eyestalks and both raised open pincers.
+        cx, cy = 23.5, 29.0
+        rx, ry = 16.8, 15.0
+        for y in range(14, 45):
+            for x in range(7, 41):
+                nd = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                if nd <= 1.0:
+                    if 0.68 <= nd <= 0.81:
+                        put(x, y, 'l')
+                    else:
+                        put(x, y, 'm')
+
+        # 3. Straight 6px-wide south walkway reaching the bottom edge (x=21..26, y=42..47)
+        rect(21, 42, 26, 47, 'm')
+
+        # 4. Four compact low manicured corner trees (strictly inside 3..44)
+        tree_boxes = [
+            (3, 3),    # NW
+            (40, 3),   # NE
+            (3, 39),   # SW
+            (40, 40),  # SE (kept >=2px clear below the unified SE cast shadow)
+        ]
+        tree_pattern = [
+            '.GGG.',
+            'GgGGG',
+            'GggGG',
+            'GGGGG',
+            '.GsG.',
+        ]
+        for tx, ty in tree_boxes:
+            for py, row in enumerate(tree_pattern):
+                for px, ch in enumerate(row):
+                    if ch != '.' and 3 <= tx + px <= 44 and 3 <= ty + py <= 44:
+                        put(tx + px, ty + py, ch)
+
+        # 5. Unified SE cast shadow (d on m/l stone paving, G on g/t lawn)
+        def cast_shadow(x: int, y: int) -> None:
+            if not (3 <= x <= 43 and 3 <= y <= 44):
+                return
+            cur = grid[y][x]
+            if cur in ('m', 'l', 'd'):
+                put(x, y, 'd')
+            elif cur in ('g', 'G', 't'):
+                put(x, y, 'G')
+
+        for y in range(24, 38):
+            x_start = 14 if y >= 36 else 35
+            if y <= 26:
+                x_end = 38 + (y - 24)
+            elif y <= 32:
+                x_end = 42
+            elif y <= 35:
+                x_end = 42 - (y - 32)
+            else:
+                x_end = 38 - (y - 36) * 2
+            for x in range(x_start, x_end + 1):
+                cast_shadow(x, y)
+        for sx, sy in [(43, 29), (43, 30), (43, 31), (42, 33)]:
+            cast_shadow(sx, sy)
+
+        # 6. Two-Tier Rectangular Stone Pedestal (Lower tier: 26x14px at x=11..36, y=22..35; Upper tier: x=14..33, y=20..29)
+        # Distinct concentric granite tiers with clean l terrace separation on left, front, and right.
+
+        # Lower Tier (Tier 1: x=11..36, y=22..35, exact 26px wide x 14px deep)
+        rect(11, 22, 36, 35, 'l')
+        hline(11, 35, 22, 'w')          # sunlit top lip of Tier 1
+        rect(11, 22, 12, 33, 'w')       # 2px sunlit left wall of Tier 1
+        rect(36, 22, 36, 34, 'm')       # shaded right edge of Tier 1
+        # Front vertical riser of Tier 1 (y=32..35)
+        hline(12, 35, 32, 'w')          # sunlit front cornice lip of lower tier
+        put(36, 32, 'm')
+        hline(11, 35, 33, 'm')          # shaded front granite wall
+        put(11, 33, 'w')
+        hline(11, 35, 34, 'm')
+        put(11, 34, 'l')
+        put(36, 34, 'd')
+        hline(11, 36, 35, 'd')          # ground contact shadow line
+
+        # Upper Tier (Tier 2: x=14..33, y=20..29, 20px wide x 10px deep)
+        rect(14, 20, 33, 26, 'l')
+        hline(14, 32, 20, 'w')          # sunlit top lip of Tier 2
+        rect(14, 20, 15, 27, 'w')       # sunlit left wall of Tier 2 (separated from Tier 1 w by x=13 l!)
+        rect(33, 20, 33, 28, 'm')       # shaded right edge of Tier 2
+        # Front vertical riser of Tier 2 (y=27..29), exposing y=30..31 as bright l terrace of Tier 1
+        hline(15, 32, 27, 'l')
+        put(14, 27, 'w')
+        hline(14, 32, 28, 'm')
+        put(14, 28, 'l')
+        hline(14, 33, 29, 'd')          # sharp step shadow crease onto Tier 1 terrace
+
+        # Dark cast-bronze mounting plinth plate tightly centered under the crab body (x=19..28, y=21..24)
+        rect(19, 21, 28, 24, 'd')
+        hline(19, 27, 21, 'm')
+
+        # 7. Original Cast-Bronze Crab Statue (width 28px: x=10..37, height 19px: y=6..24)
+
+        # 7a. Three cleanly separated, 4-connected jointed bronze walking legs per side (zero leg-to-leg merging!)
+        # Left Leg 1 (rear-upper walking leg, y=17..20)
+        for lx, ly, c in [
+            (15, 17, 'o'), (14, 17, 'o'), (13, 17, 'o'), (12, 17, 'o'),
+            (12, 18, 'o'), (12, 19, 'r'), (13, 19, 'r'), (13, 20, 'd'),
+        ]:
+            put(lx, ly, c)
+
+        # Left Leg 2 (middle walking leg, y=20..24)
+        for lx, ly, c in [
+            (16, 20, 'o'), (15, 20, 'o'),
+            (15, 21, 'o'), (14, 21, 'o'),
+            (14, 22, 'r'), (14, 23, 'r'), (15, 23, 'r'), (15, 24, 'd'),
+        ]:
+            put(lx, ly, c)
+
+        # Left Leg 3 (front-lower walking leg, y=22..26, planted squarely on Tier 2 deck)
+        for lx, ly, c in [
+            (18, 22, 'o'), (17, 22, 'o'),
+            (17, 23, 'o'), (17, 24, 'r'),
+            (17, 25, 'r'), (18, 25, 'r'), (18, 26, 'd'),
+        ]:
+            put(lx, ly, c)
+
+        # Right Leg 1 (rear-upper walking leg, y=17..20)
+        for rx_p, ry_p, c in [
+            (32, 17, 'o'), (33, 17, 'o'), (34, 17, 't'), (35, 17, 't'),
+            (35, 18, 'r'), (35, 19, 'r'), (34, 19, 'r'), (34, 20, 'd'),
+        ]:
+            put(rx_p, ry_p, c)
+
+        # Right Leg 2 (middle walking leg, y=20..24)
+        for rx_p, ry_p, c in [
+            (31, 20, 't'), (32, 20, 't'),
+            (32, 21, 'r'), (33, 21, 'r'),
+            (33, 22, 'r'), (33, 23, 'r'), (32, 23, 'r'), (32, 24, 'd'),
+        ]:
+            put(rx_p, ry_p, c)
+
+        # Right Leg 3 (front-lower walking leg, y=22..26, planted squarely on Tier 2 deck)
+        for rx_p, ry_p, c in [
+            (29, 22, 't'), (30, 22, 't'),
+            (30, 23, 'r'), (30, 24, 'r'),
+            (30, 25, 'r'), (29, 25, 'r'), (29, 26, 'd'),
+        ]:
+            put(rx_p, ry_p, c)
+
+        # 7b. Central bronze support column bolting carapace to plinth (x=20..27, y=22..23)
+        rect(20, 22, 27, 23, 'r')
+        hline(20, 23, 22, 't')
+
+        # 7c. Wide oval bronze carapace (16x8px: x=16..31, y=14..21)
+        carapace_rows = {
+            14: (19, 'oyooooootr'),
+            15: (17, 'oywyoooooootrr'),
+            16: (16, 'oyooooooooootrrr'),
+            17: (16, 'oooooooooootrrrr'),
+            18: (16, 'ooootoooootrrrrr'),
+            19: (16, 'tooooooootrrrrrr'),
+            20: (17, 'toootkkkktrrrr'),
+            21: (19, 'toottrrrrr'),
+        }
+        for cy_row, (x_start, pattern) in carapace_rows.items():
+            for offset, ch in enumerate(pattern):
+                put(x_start + offset, cy_row, ch)
+
+        # 7d. Short upright eyestalks rising 2px from upper-center carapace margin (x=21, 26) tipped with k eyes
+        put(21, 13, 'o')
+        put(21, 12, 'k')
+        put(26, 13, 'o')
+        put(26, 12, 'k')
+
+        # 7e. TOP PRIORITY — Two Huge Raised Open Crescent/V-Shaped Pincers (x=10..18 and x=29..37, y=6..15)
+        left_claw = {
+            6:  (10, '..yoo....'),
+            7:  (10, '.wyo.....'),
+            8:  (10, 'oyo....yo'),
+            9:  (10, 'ooo...oor'),
+            10: (10, 'oooo.oor.'),
+            11: (10, '.ooooorr.'),
+            12: (10, '.oootrr..'),
+            13: (10, '..ootr...'),
+            14: (10, '...ootr..'),
+            15: (10, '....oot..'),
+        }
+        for py, (x_start, row) in left_claw.items():
+            for offset, ch in enumerate(row):
+                if ch != '.':
+                    put(x_start + offset, py, ch)
+
+        right_claw = {
+            6:  (29, '....yoo..'),
+            7:  (29, '.....oor.'),
+            8:  (29, 'yo....oor'),
+            9:  (29, 'oor...orr'),
+            10: (29, '.ooo.oorr'),
+            11: (29, '.ooooorr.'),
+            12: (29, '..oootrr.'),
+            13: (29, '...ootr..'),
+            14: (29, '..ootr...'),
+            15: (29, '..otr....'),
+        }
+        for py, (x_start, row) in right_claw.items():
+            for offset, ch in enumerate(row):
+                if ch != '.':
+                    put(x_start + offset, py, ch)
+
+        return [''.join(row) for row in grid]
+    return build_a()
+
+
+def _make_b():
+    def build_b() -> list[str]:
+        size = 48
+        grid = [['g' for _ in range(size)] for _ in range(size)]
+
+        def put(x: int, y: int, ch: str) -> None:
+            if 0 <= x < size and 0 <= y < size:
+                grid[y][x] = ch
+
+        def fill_rect(x0: int, y0: int, x1: int, y1: int, ch: str) -> None:
+            for yy in range(y0, y1 + 1):
+                for xx in range(x0, x1 + 1):
+                    put(xx, yy, ch)
+
+        # 1. Irregular sparse lawn speckles (never on outer 2px border or top/right 1px margin)
+        speckles_g = [
+            (3, 11), (10, 3), (20, 4), (27, 3), (35, 3), (44, 11),
+            (3, 19), (4, 28), (44, 21), (43, 30),
+            (3, 35), (10, 44), (15, 43), (32, 44), (36, 44),
+        ]
+        for sx, sy in speckles_g:
+            put(sx, sy, 'G')
+        for tx, ty in [(13, 4), (34, 4), (13, 44)]:
+            put(tx, ty, 't')
+
+        # 2. Centered circular stone plaza (m) in oblique top-down view
+        # Center (23.5, 28.5), rx=17.8 (x=6..41, width 36px), ry=14.5 (y=14..43, height 30px)
+        cx, cy = 23.5, 28.5
+        rx, ry = 17.8, 14.5
+        in_plaza = set()
+        for y in range(14, 44):
+            for x in range(6, 42):
+                val = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                if val <= 1.0:
+                    put(x, y, 'm')
+                    in_plaza.add((x, y))
+
+        # Subtle outer stone ring highlight on sunlit upper-left arc of circular plaza
+        for y in range(15, 34):
+            for x in range(6, 26):
+                if (x, y) in in_plaza:
+                    val = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                    if 0.86 <= val <= 0.99 and (x + y) < 47:
+                        put(x, y, 'l')
+
+        # 3. South walkway (width 6px: x=21..26) straight through outer 2px border (y=46..47)
+        fill_rect(21, 40, 26, 47, 'm')
+
+        # 4. Shallow rectangular/chamfered reflecting water basin (b / B) framing Tier 1 pedestal base
+        # Spans x=9..38, y=22..36 with chamfered corners socrab legs above y=22 stay against stone/lawn
+        basin_cells = set()
+        for y in range(22, 37):
+            for x in range(9, 39):
+                if (x in (9, 38)) and (y in (22, 36)):
+                    continue
+                # Inner top/left rim shadow in water from top-left light
+                if y == 22 or x == 9:
+                    put(x, y, 'B')
+                else:
+                    put(x, y, 'b')
+                basin_cells.add((x, y))
+
+        # Subtle sunlit water glint on left side of front reflecting basin
+        put(14, 35, 'w')
+        put(15, 35, 'l')
+
+        # Crisp light stone outer curb along sunlit bottom/right rim of the water basin
+        for x in range(10, 38):
+            if not (21 <= x <= 26):
+                put(x, 37, 'l')
+        for y in range(23, 36):
+            put(39, y, 'l')
+
+        # South stone bridge across the water basin (x=21..26, y=34..37)
+        for y in range(34, 38):
+            put(21, y, 'w')
+            for x in range(22, 26):
+                put(x, y, 'm')
+            put(26, y, 'l')
+
+        # 5. Unified SE cast shadow (one continuous diagonal shadow down-right: B on water, d on plaza, G on lawn)
+        for y in range(24, 44):
+            for x in range(28, 43):
+                # 45-degree SE projection from right side of pedestal & raised right claw, staying >=2px clear of SE tree
+                in_band = (-6 <= (x - y) <= 12) and (61 <= (x + y) <= 78)
+                if in_band:
+                    if (x, y) in basin_cells and not (21 <= x <= 26 and y >= 34):
+                        put(x, y, 'B')
+                    elif grid[y][x] in ('m', 'l') and not (21 <= x <= 26 and y >= 38):
+                        put(x, y, 'd')
+                    elif grid[y][x] in ('g', 'G', 't'):
+                        put(x, y, 'G')
+
+        # 6. 2-Tier Rectangular Stone Pedestal (width 26px: x=11..36, depth 15px: y=19..33)
+        # Tier 1: Lower wider rectangular plinth (x=11..36, width 26px, y=22..33)
+        fill_rect(11, 22, 36, 33, 'l')
+        # Sunlit top & left walls of Tier 1
+        for x in range(11, 34):
+            put(x, 22, 'w')
+        for y in range(22, 33):
+            put(11, y, 'w')
+            if y >= 29:
+                put(12, y, 'w')
+        # Shaded right wing & right wall of Tier 1
+        fill_rect(34, 23, 36, 28, 'm')
+        fill_rect(31, 30, 36, 32, 'm')
+        # Tier 1 exposed front step lip (y=29)
+        for x in range(11, 28):
+            put(x, 29, 'w')
+        for x in range(28, 34):
+            put(x, 29, 'l')
+        for x in range(34, 37):
+            put(x, 29, 'm')
+        # Subtle ashlar stone block joints on Tier 1 vertical front wall (y=30..32)
+        for jx in (18, 25):
+            put(jx, 31, 'm')
+            put(jx, 32, 'm')
+        # Crisp dark plinth waterline base (y=33)
+        put(11, 33, 'm')
+        put(12, 33, 'm')
+        for x in range(13, 37):
+            put(x, 33, 'd')
+
+        # Tier 2: Upper narrower rectangular plinth (x=14..33, width 20px, y=19..27 — 3px step-in on left & right!)
+        fill_rect(14, 19, 33, 26, 'l')
+        # Sunlit top & left walls of Tier 2
+        for x in range(14, 32):
+            put(x, 19, 'w')
+        for y in range(19, 27):
+            put(14, y, 'w')
+            if y >= 24:
+                put(15, y, 'w')
+        # Shaded right edge & right front face of Tier 2
+        for y in range(19, 24):
+            put(33, y, 'm')
+        fill_rect(30, 25, 33, 26, 'm')
+        # Tier 2 front cornice / step lip (y=24)
+        for x in range(14, 27):
+            put(x, 24, 'w')
+        for x in range(27, 32):
+            put(x, 24, 'l')
+        put(32, 24, 'm')
+        put(33, 24, 'm')
+        # Subtle ashlar stone block joints on Tier 2 vertical front wall (y=25..26)
+        for jx in (20, 26):
+            put(jx, 25, 'm')
+            put(jx, 26, 'm')
+        # Crisp step-base shadow line where Tier 2 rests on Tier 1 (y=27)
+        put(14, 27, 'm')
+        put(15, 27, 'm')
+        for x in range(16, 34):
+            put(x, 27, 'd')
+
+        # Cast shadow of the bronze crab sculpture onto Tier 2 stone deck
+        fill_rect(22, 20, 32, 23, 'm')
+        # Sleek bronze/dark mounting socle directly beneath carapace center (anchors statue to stone)
+        for x in range(20, 28):
+            put(x, 21, 'd')
+
+        # 7. Four Low Corner Trees / Shrubs (NW, NE, SW, SE) with clean lawn gap from plaza & shadow
+        def draw_low_tree(tx: int, ty: int) -> None:
+            shape = [
+                " gGG ",
+                "gGGGG",
+                "GGGGd",
+                " GGGd",
+            ]
+            for dy, row in enumerate(shape):
+                for dx, ch in enumerate(row):
+                    if ch != ' ':
+                        put(tx + dx, ty + dy, ch)
+            put(tx + 4, ty + 4, 'G')
+            put(tx + 5, ty + 3, 'G')
+
+        draw_low_tree(4, 4)     # NW
+        draw_low_tree(38, 4)    # NE (ends at x=43, leaving x=44..45 clean g)
+        draw_low_tree(4, 39)    # SW
+        draw_low_tree(39, 40)   # SE (x=39..44, y=40..44, >=2px clean g gap from monument shadow!)
+
+        # 8. Sculpted Copper-Bronze Crab Monument (x=9..38, width 30px; y=5..23, height 19px)
+        # 8a. Four clearly separated segmented walking legs per side gripping the pedestal & upper deck
+        left_legs = [
+            # Leg L1 (upper back-left, arching out over stone plaza shoulder)
+            [(15, 16, 'o'), (14, 16, 'o'), (13, 16, 'o'), (12, 17, 'o'), (11, 18, 'r')],
+            # Leg L2 (stepping onto Tier 2 top-left rim)
+            [(15, 18, 'o'), (14, 18, 'o'), (13, 19, 'o'), (12, 20, 't'), (12, 21, 'r')],
+            # Leg L3 (gripping Tier 2 sunlit stone deck)
+            [(17, 19, 'o'), (16, 20, 'o'), (15, 21, 'o'), (15, 22, 'r')],
+            # Leg L4 (front-left leg planted on Tier 2 front deck)
+            [(19, 20, 'o'), (18, 21, 'o'), (18, 22, 't'), (17, 23, 'r')],
+        ]
+        right_legs = [
+            # Leg R1 (upper back-right)
+            [(32, 16, 'o'), (33, 16, 'o'), (34, 16, 't'), (35, 17, 'r'), (36, 18, 'r')],
+            # Leg R2 (stepping onto Tier 2 top-right rim)
+            [(32, 18, 'o'), (33, 18, 't'), (34, 19, 'r'), (35, 20, 'r'), (35, 21, 'r')],
+            # Leg R3 (gripping Tier 2 shaded stone deck)
+            [(30, 19, 'o'), (31, 20, 't'), (32, 21, 'r'), (32, 22, 'r')],
+            # Leg R4 (front-right leg planted on Tier 2 front deck)
+            [(28, 20, 'o'), (29, 21, 't'), (29, 22, 'r'), (30, 23, 'r')],
+        ]
+        for leg in left_legs + right_legs:
+            for lx, ly, lch in leg:
+                put(lx, ly, lch)
+
+        # 8b. Wide sculpted oval carapace (x=15..32, width 18px; y=13..20, height 8px)
+        carapace_rows = {
+            13: (19, 28),
+            14: (17, 30),
+            15: (16, 31),
+            16: (15, 32),
+            17: (15, 32),
+            18: (16, 31),
+            19: (17, 30),
+            20: (19, 28),
+        }
+        for y, (x0, x1) in carapace_rows.items():
+            for x in range(x0, x1 + 1):
+                put(x, y, 'o')
+
+        # Top-left metallic bronze highlights (w, y) on carapace
+        for hx, hy in [(19, 13), (20, 13), (17, 14), (19, 14), (16, 15), (15, 16)]:
+            put(hx, hy, 'y')
+        for wx, wy in [(18, 14), (17, 15)]:
+            put(wx, wy, 'w')
+
+        # Sculpted dorsal bronze plate facets (t)
+        for tx, ty in [
+            (22, 16), (23, 16), (24, 16), (25, 16),
+            (19, 18), (20, 18), (27, 17), (28, 17),
+            (18, 19), (19, 19), (20, 19), (21, 19), (26, 18), (27, 18),
+        ]:
+            put(tx, ty, 't')
+
+        # Deep copper-red shadow along right & lower curved carapace rim (r)
+        for rx_p, ry_p in [
+            (28, 13), (29, 14), (30, 14), (30, 15), (31, 15),
+            (31, 16), (32, 16), (30, 17), (31, 17), (32, 17),
+            (29, 18), (30, 18), (31, 18),
+            (25, 19), (26, 19), (27, 19), (28, 19), (29, 19), (30, 19),
+        ]:
+            put(rx_p, ry_p, 'r')
+        for x in range(19, 29):
+            put(x, 20, 't' if x < 22 else 'r')
+
+        # Short vertical eyestalks with crisp 1x1 black eyes (k) + serious horizontal mandibular seam (k)
+        put(21, 12, 'y')
+        put(21, 11, 'k')
+        put(26, 12, 'o')
+        put(26, 11, 'k')
+        for x in range(22, 26):
+            put(x, 18, 'k')
+
+        # 8c. TOP PRIORITY: Wide Outward-Raised Open Vertical-Jaw Pincers (x=9..17 and x=30..38, y=5..15)
+        # Articulated bent elbows leave a clean green 'g' shoulder notch at (15..17, 12..13) & (30..32, 12..13)
+        # Each pincer features a razor-sharp 3px-wide U/V jaw opening filled cleanly with bright green 'g'!
+        left_claw = {
+            5:  [(10, 'w'), (11, 'y')],
+            6:  [(9, 'y'), (10, 'o'), (11, 'o'),                     (15, 'w'), (16, 'o')],
+            7:  [(9, 'y'), (10, 'o'), (11, 't'),                     (15, 'y'), (16, 'o'), (17, 'r')],
+            8:  [(9, 'o'), (10, 'o'), (11, 'r'),                     (15, 'o'), (16, 'o'), (17, 'r')],
+            9:  [(9, 'o'), (10, 'o'), (11, 'r'),                     (15, 'o'), (16, 't'), (17, 'r')],
+            10: [(9, 'w'), (10, 'o'), (11, 'o'), (12, 'o'),          (14, 'o'), (15, 'o'), (16, 't'), (17, 'r')],
+            11: [(9, 'y'), (10, 'o'), (11, 'o'), (12, 'o'), (13, 'o'), (14, 'o'), (15, 't'), (16, 'r')],
+            12: [(10, 'o'), (11, 'o'), (12, 'o'), (13, 't'), (14, 'r')],
+            13: [(11, 'y'), (12, 'o'), (13, 'o'), (14, 'r')],
+            14: [(12, 'o'), (13, 'o'), (14, 'o'), (15, 't'), (16, 't')],
+            15: [(14, 't'), (15, 'r')],
+        }
+        for y, pts in left_claw.items():
+            for x, ch in pts:
+                put(x, y, ch)
+        for y in range(5, 10):
+            for x in range(12, 15):
+                put(x, y, 'g')
+        put(13, 10, 'g')
+        # Clean green notch separating inner claw palm from carapace/eye
+        put(15, 12, 'g')
+        put(16, 12, 'g')
+        put(15, 13, 'g')
+        put(16, 13, 'g')
+
+        right_claw = {
+            5:  [(36, 'w'), (37, 'o')],
+            6:  [(31, 'w'), (32, 'o'),                               (36, 'y'), (37, 'o'), (38, 'r')],
+            7:  [(30, 'y'), (31, 'o'), (32, 'r'),                    (36, 'o'), (37, 'o'), (38, 'r')],
+            8:  [(30, 'o'), (31, 'o'), (32, 'r'),                    (36, 'o'), (37, 't'), (38, 'r')],
+            9:  [(30, 'o'), (31, 'o'), (32, 'r'),                    (36, 'o'), (37, 't'), (38, 'r')],
+            10: [(30, 'y'), (31, 'o'), (32, 'o'), (33, 'o'),         (35, 'o'), (36, 'o'), (37, 't'), (38, 'r')],
+            11: [(31, 'o'), (32, 'o'), (33, 'o'), (34, 'o'), (35, 'o'), (36, 't'), (37, 'r'), (38, 'r')],
+            12: [(33, 'o'), (34, 'o'), (35, 't'), (36, 'r'), (37, 'r')],
+            13: [(33, 'o'), (34, 'o'), (35, 't'), (36, 'r')],
+            14: [(31, 'o'), (32, 'o'), (33, 't'), (34, 'r'), (35, 'r')],
+            15: [(32, 'r'), (33, 'r')],
+        }
+        for y, pts in right_claw.items():
+            for x, ch in pts:
+                put(x, y, ch)
+        for y in range(5, 10):
+            for x in range(33, 36):
+                put(x, y, 'g')
+        put(34, 10, 'g')
+        # Clean green notch separating right inner claw palm from carapace/eye
+        put(31, 12, 'g')
+        put(32, 12, 'g')
+        put(31, 13, 'g')
+        put(32, 13, 'g')
+
+        return [''.join(row) for row in grid]
+    return build_b()
+
+
+def _make_c():
+    def build_c() -> list[str]:
+        size = 48
+        g = [['g'] * size for _ in range(size)]
+
+        def put(x: int, y: int, c: str) -> None:
+            if 0 <= x < size and 0 <= y < size:
+                g[y][x] = c
+
+        def hline(x0: int, x1: int, y: int, c: str) -> None:
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x: int, y0: int, y1: int, c: str) -> None:
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0: int, y0: int, x1: int, y1: int, c: str) -> None:
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        # 1. Sparse irregular lawn speckles (kept clear of northern claw silhouette zone)
+        speckles_dark = [
+            (3, 11), (6, 15), (4, 23), (8, 12), (42, 11), (44, 16), (43, 23),
+            (39, 12), (4, 34), (10, 45), (16, 45), (29, 45), (44, 34),
+            (13, 3), (34, 3), (2, 19), (45, 20), (2, 37), (45, 36),
+        ]
+        speckles_earth = [
+            (5, 13), (41, 14), (14, 45), (31, 44),
+        ]
+        for sx, sy in speckles_dark:
+            put(sx, sy, 'G')
+        for sx, sy in speckles_earth:
+            put(sx, sy, 't')
+
+        # 2. Formal circular cobblestone plaza (diameter ~32px, y >= 15 so claws sit over pure 'g')
+        cx, cy = 23.5, 29.5
+        rx, ry = 15.8, 14.5
+        plaza_pts = set()
+        for y in range(15, 45):
+            for x in range(7, 41):
+                nd = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                if nd <= 1.0:
+                    plaza_pts.add((x, y))
+                    put(x, y, 'm')
+
+        # Radial and outer kerb stone accents on circular plaza
+        for (x, y) in plaza_pts:
+            is_rim = any(
+                (x + dx, y + dy) not in plaza_pts
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))
+            )
+            if is_rim:
+                if x + y < 53:
+                    put(x, y, 'l')
+                elif x > 26 and y > 31:
+                    put(x, y, 'd')
+            else:
+                dx = x - cx
+                dy = y - cy
+                if abs(abs(dx) - abs(dy)) < 0.7 and 6.5 < math.hypot(dx, dy) < 13.5:
+                    put(x, y, 'l')
+
+        # 3. Curved outer hedge beds in NW, NE, and SW quadrants (SE left open for monument shadow)
+        for y in range(19, 45):
+            for x in range(4, 44):
+                if 26 <= y <= 31:
+                    continue  # Keep clear of west/east walkways
+                if y >= 32 and 19 <= x <= 28:
+                    continue  # Keep clear of south walkway
+                if x >= 27 and y >= 31:
+                    continue  # Leave SE quadrant open lawn for crisp monument shadow
+                nd = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                if 1.09 <= nd <= 1.32:
+                    put(x, y, 'G')
+
+        # Tiny yellow flower dots along curved NW, NE, SW hedges
+        flower_dots = [
+            (7, 20), (6, 23),
+            (40, 20), (41, 23),
+            (6, 34), (9, 39), (15, 42),
+        ]
+        for fx, fy in flower_dots:
+            if g[fy][fx] == 'G':
+                put(fx, fy, 'y')
+
+        # 4. Straight 'm' walkways to West (width 4), East (width 4), and South (width 6)
+        rect(0, 27, 9, 30, 'm')
+        rect(38, 27, 47, 30, 'm')
+        rect(21, 42, 26, 47, 'm')
+        # Subtle inner walkway kerb accents (strictly inside coordinates 3..44)
+        hline(3, 8, 27, 'l')
+        hline(39, 44, 27, 'l')
+        vline(21, 40, 44, 'l')
+        vline(26, 40, 44, 'd')
+
+        # 5. Unified SE monument cast shadow ('d' on plaza/paving, 'G' projecting onto SE lawn)
+        def mark_shadow(sx: int, sy: int) -> None:
+            if not (2 <= sx <= 44 and 2 <= sy <= 44):
+                return
+            # Keep >= 2px bright 'g' gap from SE corner tree at x=41..44, y=41..44
+            if sx >= 39 and sy >= 39:
+                return
+            cur = g[sy][sx]
+            if cur in ('m', 'l'):
+                put(sx, sy, 'd')
+            elif cur in ('g', 't'):
+                put(sx, sy, 'G')
+
+        for y in range(25, 44):
+            for x in range(13, 43):
+                # Crisp base crease directly under lower stone plinth
+                in_base_crease = (y == 35 and 13 <= x <= 37) or (y == 36 and 23 <= x <= 38)
+                # Diagonal SE pedestal + carapace shadow body sweeping onto SE lawn
+                dx_s = x - 26
+                dy_s = y - 26
+                in_monument_body = (
+                    x >= 28 and y >= 26
+                    and -2 <= (dx_s - dy_s) <= 10
+                    and (dx_s + dy_s) <= 23
+                )
+                # Projecting raised-right-claw shadow lobe on eastern/SE lawn
+                in_claw_lobe = (
+                    31 <= y <= 37 and 36 <= x <= 42
+                    and ((x - 38.5) / 3.2) ** 2 + ((y - 34.0) / 3.0) ** 2 <= 1.0
+                )
+                if in_base_crease or in_monument_body or in_claw_lobe:
+                    mark_shadow(x, y)
+
+        # 6. Four compact low rounded trees in the four outer corners
+        def draw_low_tree(tx: int, ty: int) -> None:
+            shape = [
+                " GGG ",
+                "GggGG",
+                "GgGGG",
+                "GGGkG",
+                " GGs ",
+            ]
+            for dy, row in enumerate(shape):
+                for dx, ch in enumerate(row):
+                    if ch != ' ':
+                        put(tx + dx, ty + dy, ch)
+
+        draw_low_tree(3, 3)    # NW corner
+        draw_low_tree(40, 3)   # NE corner
+        draw_low_tree(3, 40)   # SW corner
+        draw_low_tree(40, 40)  # SE corner (cleanly separated from SE monument shadow)
+
+        # 7. Two-Tier Chiseled Oblique Granite Pedestal (width 26px: x=11..36, depth 15px: y=20..34)
+        # Designed with clean 3D block faces: 'w' ONLY on sunlit left oblique walls & corner highlights,
+        # 'l' on top horizontal stone decks & upper front ashlar courses, 'm' on lower moldings/joints.
+
+        # --- Lower Tier (x=11..36, y=24..34) ---
+        # Horizontal top stone terrace of lower tier ('l')
+        rect(13, 24, 36, 30, 'l')
+        # Sunlit 2px oblique left vertical wall of lower tier ('w', stepping down-left cleanly)
+        for y in range(25, 33):
+            put(12, y, 'w')
+        for y in range(26, 34):
+            put(11, y, 'w')
+        put(13, 24, 'w')  # top-left corner glint
+        put(13, 31, 'w')  # front-left corner glint
+        # Lower Tier front vertical ashlar wall (y=31..34: 4px tall solid stone block)
+        rect(13, 31, 35, 33, 'l')
+        hline(12, 34, 34, 'm')  # lower base plinth course
+        put(11, 34, 'l')
+        # Vertical ashlar stone block joints on lower front wall
+        for jx in (17, 29):
+            vline(jx, 31, 33, 'm')
+        # Right shaded edge of lower tier
+        vline(35, 31, 33, 'm')
+        vline(36, 25, 32, 'm')
+        put(36, 33, 'd')
+        put(35, 34, 'd')
+
+        # Blank bronze memorial relief plaque centered on lower front face (x=21..26, y=32..33, NO text!)
+        rect(21, 32, 26, 33, 's')
+        put(21, 32, 'y')  # tiny bronze corner highlight
+        hline(22, 26, 33, 'd')
+        put(26, 32, 'd')
+
+        # Shadow cast by Upper Tier onto right terrace of Lower Tier
+        rect(34, 24, 35, 29, 'm')
+        rect(35, 25, 36, 29, 'd')
+
+        # --- Upper Tier (x=13..34, y=20..28) ---
+        # Horizontal top stone deck of upper tier ('l', separated from lower left wall!)
+        rect(15, 20, 33, 25, 'l')
+        vline(34, 20, 25, 'm')
+        # Sunlit 2px oblique left vertical wall of upper tier ('w', x=13..14)
+        for y in range(21, 27):
+            put(14, y, 'w')
+        for y in range(22, 28):
+            put(13, y, 'w')
+        put(15, 20, 'w')  # top-left corner glint
+        put(15, 26, 'w')  # front-left corner glint
+        # Upper Tier front vertical ashlar wall (y=26..28: 3px tall solid stone block)
+        rect(15, 26, 33, 27, 'l')
+        for jx in (19, 24, 29):
+            vline(jx, 26, 27, 'm')
+        vline(33, 26, 27, 'm')
+        vline(34, 26, 27, 'd')
+        hline(14, 32, 28, 'm')  # shaded bottom riser of upper tier (leaves y=29..30 'l' terrace clear!)
+        put(13, 28, 'l')
+        put(33, 28, 'd')
+
+        # Dark bronze mounting slab atop Upper Tier stone deck (x=18..29, y=21..23)
+        rect(18, 21, 29, 23, 's')
+        rect(19, 21, 28, 22, 'd')
+        hline(19, 29, 23, 'd')
+
+        # 8. Original Monumental Bronze Crab Sculpture (width 28px: x=10..37, height 18-19px: y=5..23)
+        # Refined post-preview:
+        # - Both great open claws have crisp orthogonal teeth and 4-5px wide pure 'g' lawn inside each jaw.
+        # - Staggered outward-arching 3 jointed walking legs per side, all planting onto the upper stone deck.
+        # - Sculpted horizontal 'k' mouthpart seam at y=19 fully enclosed above a bronze mandible rim at y=20.
+        crab_rows = [
+            # x = 10..37 (28 chars per row), y = 5..23 (19 rows)
+            # 0123456789012345678901234567  (offset +10 => x=10..37)
+            "..yoooo.....................",  # y=5:  Left major crusher claw high arch
+            ".woo..tr.............yoooot.",  # y=6:  Left upper pincer tip + Right high-arched cutter blade
+            "oyo.................or...oor",  # y=7:  Both upper pincer tips hook inward over wide 'g' opening
+            "ooo......................otr",  # y=8:  Wide-open crescent jaws (5px pure 'g' inside BOTH claws!)
+            "ooot...o.................otr",  # y=9:  Left lower tooth hooks up; Right jaw stays wide open (2 rows!)
+            ".oooooor............o...toor",  # y=10: Left solid palm; Right sharp lower tooth + deep 'g' throat
+            "..toorr.............oooooor.",  # y=11: Left shaded heel; Right solid lower cutter jaw & palm
+            "...oor.....k....k....toorr..",  # y=12: Left wrist + two 'k' eyes against 'g' lawn + Right wrist
+            "....oor....o....t....oor....",  # y=13: Cheliped arms + short vertical bronze eyestalks
+            "....ooor.yoooooooott.orr....",  # y=14: Shoulder joints + dorsal carapace rim
+            "......owyooyooooooooottr....",  # y=15: Crisp 'w'/'y' metallic specular glint on upper-left shell dome
+            "..oooooyoooooooooooottrrooo.",  # y=16: Broad oval carapace + Leg 1 upper thighs flaring wide
+            ".oor..ooooooooyooottttrr.oor",  # y=17: Faceted bronze shell + Leg 1 outer knees
+            "or.ooo.ooooooooootttttrro.or",  # y=18: Leg 1 outer tips (x=10,37) + Leg 2 mid thighs flaring out
+            ".r.or..oooottkkkktrrrr.or.r.",  # y=19: Enclosed horizontal 'k' mouthpart seam + Leg 1/2 knees
+            "...or.oo.ottrrrrrrrto.oo.or.",  # y=20: Complete closed bronze mandible/shell rim + Leg 2/3 shins
+            "...d..or..dsddddddsd.or..d..",  # y=21: Leg 1 anchor shadows + Leg 2 feet + Leg 3 knees on deck
+            "......d..or........or..d....",  # y=22: Leg 2 anchor shadows + Leg 3 front bronze shins on deck
+            ".........dr........rd.......",  # y=23: Front Leg 3 pointed feet & anchor shadows on stone deck
+        ]
+
+        for dy, row in enumerate(crab_rows):
+            y = 5 + dy
+            for dx, ch in enumerate(row):
+                if ch != '.':
+                    put(10 + dx, y, ch)
+
+        return [''.join(r) for r in g]
+    return build_c()
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I crab-statue-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', _make_a), ('b', _make_b), ('c', _make_c)]:
+        rows = fn()
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in rows for c in row])
+        save(im, os.path.join(out_dir, f'crab-statue-{letter}.png'))
+        with open(os.path.join(src_dir, f'crab-statue-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()
