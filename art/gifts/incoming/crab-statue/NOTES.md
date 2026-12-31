@@ -1,11 +1,12 @@
 # crab-statue
 
+- 採用案: **a**（`crab-statue-a.png`）
 - 日付: 2026-12-31
 - 使ったモデルやサービスの名前と版:
   - Python 3.12、Pillow 13.0.0（プログラム描画スクリプト `source/crab-statue-draw.txt` および文字配列 `source/crab-statue-a.txt`、`source/crab-statue-b.txt`、`source/crab-statue-c.txt`）
   - 外部の画像生成モデルや外部画像素材は一切使用していない。既存のキャラクター、マスコット、ロゴを一切参照せず独自に造形しており、このリポジトリのライセンス（GPLv3・追加条件つき）でそのまま使用・改変・再配布できる。
 
-## a
+## a（採用案）
 - 方法: C（`source/crab-statue-draw.txt` による描画。文字配列の控えは `source/crab-statue-a.txt`）
 - 使った指示文(プロンプト)の全文:
   なし（画像生成モデルは使っていない）。
