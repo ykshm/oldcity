@@ -1,0 +1,1330 @@
+# Programmatic pixel-art generator for amusement-park proposals a, b, and c (48x48, 14-colour palette).
+# usage: python3 -I art/gifts/incoming/amusement-park/source/amusement-park-draw.txt art/gifts/incoming/amusement-park
+
+import math
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+def _make_a():
+    # Proposal A generator for amusement-park (48x48, 14-colour Micropolis palette).
+    # Classic 4-Quadrant Carnival Layout:
+    # - NW: Frontal Giant Ferris Wheel (~19px span with 8 colourful 2x2 gondolas, staying within x>=4, y>=4)
+    # - NE: Top-down Red-and-White 8-Sector Striped Circus Big-Top Tent (13px diameter + yellow apex pennant)
+    # - SE: Top-down Yellow-and-Blue 8-Sector Carousel (10px canopy + 12px base ring with r/o/w rider/light dots)
+    # - SW: Blue Boating Pond (with swan boat) + Red/White/Orange Striped Ticket/Snack Booth
+    # - Bottom-Center: Festive Orange & Yellow Carnival Entrance Arch Gate straddling 6px main walk
+
+    import os
+    import sys
+
+
+
+
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+
+    def apply_shadow_pixel(g, x, y):
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            cur = g[y][x]
+            if cur == 'g':
+                g[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                g[y][x] = 'd'
+            elif cur == 't':
+                g[y][x] = 's'
+
+
+    def octant_parity(dx, dy):
+        """
+        Divides plane around (0, 0) into 8 equal 45-degree radial pie slices with exact 90-degree
+        rotational symmetry (no '+' or 'X' cross alignment). Returns 0 or 1 alternating around the circle.
+        """
+        if dx > 0 and dy <= 0:
+            return 0 if dx > -dy else 1
+        if dx >= 0 and dy > 0:
+            return 0 if dy > dx else 1
+        if dx < 0 and dy >= 0:
+            return 0 if -dx > dy else 1
+        return 0 if -dy > -dx else 1
+
+
+    def draw_tree_cluster(put, cx, cy, kind='small'):
+        if kind == 'tiny':
+            for dx, dy in [(0, 0), (1, 0), (0, 1), (1, 1)]:
+                put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx + 1, cy + 1, 'k')
+        elif kind == 'small':
+            for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+                put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx + 1, cy + 2, 'k')
+
+
+    def draw_ferris_wheel(g, put, hline, vline, rect, cx=13, cy=13):
+        """
+        Frontal Giant Ferris Wheel (19px outer diameter x=4..22, y=4..22, resting on platform y=23..24):
+        - Crisp circular R=8 wheel rim (17px rim diameter, 5-2-1-1-2-5 golden pixel circle) in 'w'/'l'
+        - 8 thin radial spokes ('l'/'m') from a 'w'/'r' center hub
+        - Sturdy diagonal A-frame support legs ('l'/'d') resting on a base platform ('m'/'d') at y=23..24
+        - 8 symmetrical colourful 2x2 gondolas cycling 'r', 'y', 'b', 'o' around the rim
+        """
+        # 1. Cast right-side ground shadow for the base platform (y=23..24)
+        apply_shadow_pixel(g, 20, 23)
+        apply_shadow_pixel(g, 21, 23)
+        apply_shadow_pixel(g, 20, 24)
+        apply_shadow_pixel(g, 21, 24)
+
+        # 2. 8 thin radial spokes from (cx, cy) out to R=7
+        vline(cx, cy - 7, cy + 7, 'l')
+        hline(cx - 7, cx + 7, cy, 'l')
+        for d in range(-5, 6):
+            put(cx + d, cy + d, 'm')
+            put(cx + d, cy - d, 'm')
+
+        # 3. Sturdy diagonal A-frame support legs from hub (cx, cy) down to platform y=23
+        # Drawn before the outer rim so the bottom arc of the white wheel rim stays crisp and unbroken!
+        for step, y in enumerate(range(cy + 1, 23)):
+            dx = 1 + (step * 4) // 8  # spreads from dx=1 at y=14 to dx=5 at y=22
+            put(cx - dx, y, 'l')
+            put(cx - dx + 1, y, 'd')
+            put(cx + dx - 1, y, 'l')
+            put(cx + dx, y, 'd')
+
+        # 4. Crisp circular R=8 wheel rim (5-2-1-1-2-5 pixel circle, 17px rim diameter)
+        rim_octant = [
+            (0, 8), (1, 8), (2, 8),
+            (3, 7), (4, 7),
+            (5, 6),
+            (6, 5),
+            (7, 4), (7, 3),
+            (8, 2), (8, 1), (8, 0),
+        ]
+        rim_pts = set()
+        for ox, oy in rim_octant:
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    rim_pts.add((cx + sx * ox, cy + sy * oy))
+        for rx, ry in rim_pts:
+            c = 'l' if (rx - cx) + (ry - cy) >= 6 else 'w'
+            put(rx, ry, c)
+
+        # Re-anchor the bottom of the two A-frame legs cleanly onto the platform at y=21..22
+        put(cx - 4, 21, 'l'); put(cx - 4, 22, 'l'); put(cx - 3, 22, 'd')
+        put(cx + 4, 21, 'd'); put(cx + 4, 22, 'l'); put(cx + 5, 22, 'd')
+
+        # Base platform at y=23..24 (x=7..19)
+        hline(7, 19, 23, 'm')
+        hline(7, 12, 23, 'l')
+        hline(7, 19, 24, 'd')
+
+        # 5. Center hub ('w'/'r')
+        put(cx, cy, 'r')
+        put(cx - 1, cy, 'w')
+        put(cx + 1, cy, 'l')
+        put(cx, cy - 1, 'w')
+        put(cx, cy + 1, 'l')
+
+        # 6. 8 completely symmetrical colourful 2x2 gondolas around the wheel rim cycling 'r', 'y', 'b', 'o'
+        # Cardinal gondolas at R_center=8.5 (straddling rim by 1px), diagonal gondolas at R_center=9.19
+        gondolas = [
+            (cx - 1, cy - 9, 'r'),  # 12:00 Top: (12..13, 4..5)
+            (cx + 6, cy - 7, 'y'),  # 1:30  NE:  (19..20, 6..7)
+            (cx + 8, cy - 1, 'b'),  # 3:00  E:   (21..22, 12..13)
+            (cx + 6, cy + 6, 'o'),  # 4:30  SE:  (19..20, 19..20)
+            (cx,     cy + 8, 'r'),  # 6:00  S:   (13..14, 21..22)
+            (cx - 7, cy + 6, 'y'),  # 7:30  SW:  (6..7, 19..20)
+            (cx - 9, cy,     'b'),  # 9:00  W:   (4..5, 13..14)
+            (cx - 7, cy - 7, 'o'),  # 10:30 NW:  (6..7, 6..7)
+        ]
+        for gx, gy, col in gondolas:
+            rect(gx, gy, gx + 1, gy + 1, col)
+            if col == 'b':
+                put(gx + 1, gy + 1, 'B')
+
+
+    def draw_circus_tent(g, put, cx=35, cy=13):
+        """
+        Top-down Red-and-White Striped Octagonal/Circular Circus Big-Top Tent (13px diameter, R=6):
+        - 8 alternating 'r' and 'w' pinwheel pie sectors (no '+' cross!)
+        - Subtle 's'/'l' shading on bottom-right rim pixels + 2px 'G'/'d' drop shadow to bottom-right
+        - Topped with a 3px 'y' pennant flag at the apex over a red sector
+        """
+        tent_pts = []
+        for dy in range(-6, 7):
+            for dx in range(-6, 7):
+                if dx * dx + dy * dy <= 40:
+                    tent_pts.append((dx, dy))
+
+        # 1. Cast 2px drop shadow to bottom-right
+        for dx, dy in tent_pts:
+            for s in (1, 2):
+                apply_shadow_pixel(g, cx + dx + s, cy + dy + s)
+
+        # 2. Draw 8 alternating pinwheel sectors ('r' and 'w')
+        tent_set = set(tent_pts)
+        for dx, dy in tent_pts:
+            if dx == 0 and dy == 0:
+                c = 'w'
+            else:
+                # Parity 0 includes E-NE (dx > 0, dy <= 0, dx > -dy) -> 'r' background for yellow flag!
+                c = 'r' if octant_parity(dx, dy) == 0 else 'w'
+
+            is_rim = any((dx + ndx, dy + ndy) not in tent_set
+                         for ndx, ndy in ((1, 0), (0, 1), (1, 1)))
+            if is_rim and (dx + dy >= 5):
+                c = 'l' if c == 'w' else 's'
+
+            put(cx + dx, cy + dy, c)
+
+        # 3. Apex center cap + crisp 3px yellow pennant flag streaming E-NE inside the red sector
+        put(cx, cy, 'w')
+        put(cx + 1, cy, 'y')
+        put(cx + 2, cy, 'y')
+        put(cx + 2, cy - 1, 'y')
+
+
+    def draw_carousel(g, put, cx0=30, cy0=30):
+        """
+        Top-down Yellow-and-Blue Carousel (10x10 canopy centered at (34.5, 34.5), 12x12 outer platform ring):
+        - 8 alternating 'y' and 'b' pinwheel wedges (exact 8-fold symmetry, no '+' cross!)
+        - Crisp 'w' center finial
+        - Surrounded by a 1px 'm'/'d' carousel deck collar with 8 colourful 1px rider/light dots ('r', 'o', 'w')
+        """
+        cx = cx0 + 4.5  # 34.5
+        cy = cy0 + 4.5  # 34.5
+
+        ring_pts = []
+        canopy_pts = []
+        for y in range(cy0 - 1, cy0 + 11):
+            for x in range(cx0 - 1, cx0 + 11):
+                r2 = (x - cx) ** 2 + (y - cy) ** 2
+                if r2 <= 25.0:
+                    canopy_pts.append((x, y))
+                elif r2 <= 35.0:
+                    ring_pts.append((x, y))
+
+        # 1. Cast drop shadow to bottom-right from the carousel
+        for x, y in canopy_pts + ring_pts:
+            apply_shadow_pixel(g, x + 1, y + 1)
+            if (x - cx) + (y - cy) >= 4.0:
+                apply_shadow_pixel(g, x + 2, y + 2)
+
+        # 2. Draw 1px outer carousel deck collar ('m' sunlit NW, 'd' shaded SE)
+        for x, y in ring_pts:
+            c = 'd' if (x - cx) + (y - cy) >= 2.0 else 'm'
+            put(x, y, c)
+
+        # 3. Draw 8 alternating 'y' and 'b' canopy wedges
+        canopy_set = set(canopy_pts)
+        for x, y in canopy_pts:
+            dx = x - cx
+            dy = y - cy
+            c = 'y' if octant_parity(dx, dy) == 1 else 'b'
+            is_rim = any((x + ndx, y + ndy) not in canopy_set
+                         for ndx, ndy in ((1, 0), (0, 1), (1, 1)))
+            if is_rim and (dx + dy >= 4.0):
+                c = 'o' if c == 'y' else 'B'
+            put(x, y, c)
+
+        # 4. Crisp 'w' center finial (2x2 center crown at 34..35, 34..35)
+        put(cx0 + 4, cy0 + 4, 'w')
+        put(cx0 + 5, cy0 + 4, 'w')
+        put(cx0 + 4, cy0 + 5, 'l')
+        put(cx0 + 5, cy0 + 5, 'r')
+
+        # 5. Colourful 1px rider/marquee light dots ('r', 'o', 'w') sitting on the outer carousel deck collar
+        collar_dots = [
+            (cx0 + 4, cy0 - 1, 'r'),  # North
+            (cx0 + 8, cy0,     'w'),  # NE
+            (cx0 + 10, cy0 + 4, 'o'), # East
+            (cx0 + 9, cy0 + 8, 'r'),  # SE
+            (cx0 + 5, cy0 + 10, 'w'), # South
+            (cx0 + 1, cy0 + 9, 'o'),  # SW
+            (cx0 - 1, cy0 + 5, 'r'),  # West
+            (cx0,     cy0 + 1, 'w'),  # NW
+        ]
+        for lx, ly, col in collar_dots:
+            put(lx, ly, col)
+
+
+    def draw_boating_pond_and_booth(g, put, hline, vline, rect):
+        """
+        SW Quadrant (x=5..19, y=29..39):
+        - Blue Boating Pond (x=5..14, y=30..39) with 'B' north/east bank shadow, small wooden dock, and 'w'/'y' swan boat
+        - Small colourful Ticket/Snack Booth (x=15..19, y=29..32) with 'r'/'w'/'o' striped awning beside the path
+        """
+        # 1. Rounded Blue Boating Pond (x=5..14, y=30..39)
+        x0, y0, x1, y1 = 5, 30, 14, 39
+        corners = {
+            (x0, y0), (x0 + 1, y0), (x0, y0 + 1),
+            (x1, y0), (x1 - 1, y0), (x1, y0 + 1),
+            (x0, y1), (x0 + 1, y1), (x0, y1 - 1),
+            (x1, y1), (x1 - 1, y1), (x1, y1 - 1),
+        }
+        pond_pts = {(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if (x, y) not in corners}
+        for x, y in pond_pts:
+            if (x, y - 1) not in pond_pts or (x + 1, y) not in pond_pts:
+                put(x, y, 'B')
+            else:
+                put(x, y, 'b')
+
+        # Tiny wooden mooring dock ('t'/'s') on east bank
+        put(14, 34, 't')
+        put(14, 35, 's')
+
+        # Tiny 'w'/'y' swan/paddle boat on the pond
+        put(8, 33, 'w')
+        put(8, 34, 'w')
+        put(9, 34, 'y')
+        put(9, 35, 'B')
+        # Second tiny orange/white rowboat speck
+        put(11, 37, 'o')
+        put(12, 37, 'w')
+
+        # 2. Small Colourful Ticket/Snack Booth (x=15..19, y=29..32) beside main path (x=21..26)
+        for sy in range(30, 34):
+            apply_shadow_pixel(g, 20, sy)
+        for sx in range(16, 21):
+            apply_shadow_pixel(g, sx, 33)
+
+        put(20, 31, 'm')
+        put(20, 32, 'd')
+
+        stripes = ['r', 'w', 'o', 'w', 'r']
+        for i, col in enumerate(stripes):
+            put(15 + i, 29, col)
+            put(15 + i, 30, col)
+        put(15, 31, 'w')
+        put(16, 31, 'k')
+        put(17, 31, 'y')
+        put(18, 31, 'k')
+        put(19, 31, 'l')
+        hline(15, 17, 32, 't')
+        hline(18, 19, 32, 's')
+
+
+    def draw_carnival_arch_gate(g, put, hline, vline, cx_left=18, y_base=43, width=12):
+        """
+        Festive 'o' and 'y' Carnival Entrance Arch Gate (x=18..29, y_base=43) straddling x=21..26 walk.
+        """
+        x0 = cx_left
+        x1 = cx_left + width - 1  # 18..29
+
+        # Cast crisp shadow under & to the right of piers and arch (stays <= y=44, well inside 2..45!)
+        for sx in range(x0 + 1, x1 + 2):
+            apply_shadow_pixel(g, sx, y_base + 1)
+        for sx in range(x0 + 2, x1 - 1):
+            apply_shadow_pixel(g, sx, y_base)
+        for sy in range(y_base - 4, y_base + 1):
+            apply_shadow_pixel(g, x1 + 1, sy + 1)
+
+        # Left (18..19) & Right (28..29) festive pillars with tiny red turret finials
+        for px in (x0, x1 - 1):
+            vline(px, y_base - 3, y_base, 'o')
+            vline(px + 1, y_base - 3, y_base, 's')
+            put(px, y_base - 2, 'y')
+            put(px, y_base - 4, 'y')
+            put(px + 1, y_base - 4, 'o')
+            put(px, y_base - 5, 'r')  # twin red turret pennant tips
+
+        # Overhead festive orange & yellow arch spanning x=19..28 (y=38..39)
+        hline(x0 + 1, x1 - 1, y_base - 4, 'o')
+        hline(x0 + 2, x1 - 2, y_base - 5, 'y')
+        for x in range(x0 + 2, x1 - 1):
+            put(x, y_base - 4, 'y' if x % 2 == 0 else 'o')
+        put(x0 + 2, y_base - 3, 'o')
+        put(x1 - 2, y_base - 3, 's')
+
+        # Festive red & white carnival crown crest at top center (y_base - 6 = 37, no letters!)
+        hline(x0 + 4, x1 - 4, y_base - 6, 'r')
+        put(x0 + 4, y_base - 6, 'w')
+        put(x1 - 4, y_base - 6, 'y')
+
+
+    def build_a():
+        g, put, hline, vline, rect = make_canvas()
+
+        # 1. Cross / Midway Walkways ('m') + Central Carnival Plaza + 6px South Entrance Walk (x=21..26)
+        rect(21, 25, 26, 47, 'm')   # 6px South entrance avenue (exits straight through y=46..47)
+        rect(25, 7, 27, 25, 'm')    # North midway branch centered cleanly between Ferris Wheel (x<=22) & Tent (x>=29)
+        rect(7, 25, 41, 27, 'm')    # East-West horizontal midway promenade
+        rect(21, 23, 27, 28, 'm')   # Central carnival hub plaza
+        rect(22, 24, 26, 27, 'l')   # Bright paved inlay in central hub
+        put(24, 25, 'r')            # Tiny festive centerpiece flower/kiosk bollard in plaza
+        put(24, 26, 'y')
+
+        # Short connector aprons to NE Tent and SE Carousel
+        rect(34, 20, 36, 24, 'm')
+        rect(34, 28, 35, 28, 'm')
+
+        # 2. NW: Frontal Giant Ferris Wheel (cx=13, cy=13, platform y=23..24)
+        draw_ferris_wheel(g, put, hline, vline, rect, cx=13, cy=13)
+
+        # 3. NE: Top-down Red-and-White Striped Circus Big-Top Tent (cx=35, cy=13)
+        draw_circus_tent(g, put, cx=35, cy=13)
+
+        # 4. SE: Top-down Yellow-and-Blue Carousel (10x10 canopy at x=30..39, y=30..39 + 12x12 base ring)
+        draw_carousel(g, put, cx0=30, cy0=30)
+
+        # 5. SW: Blue Boating Pond + Colourful Ticket/Snack Booth
+        draw_boating_pond_and_booth(g, put, hline, vline, rect)
+
+        # 6. Bottom-Center: Festive Orange & Yellow Carnival Entrance Arch Gate (x=18..29, y_base=43)
+        draw_carnival_arch_gate(g, put, hline, vline, cx_left=18, y_base=43, width=12)
+
+        # 7. Small 'G'/'g'/'k' park trees & lawn accents in corners (all strictly inside 2..45!)
+        draw_tree_cluster(put, 6, 42, 'small')
+        draw_tree_cluster(put, 13, 42, 'tiny')
+        draw_tree_cluster(put, 43, 42, 'small')
+        draw_tree_cluster(put, 42, 4, 'tiny')
+        draw_tree_cluster(put, 25, 4, 'tiny')
+
+        return g
+
+
+    def main():
+        here = os.path.dirname(os.path.abspath(__file__))
+        grid = build_a()
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in grid for c in row])
+        out_png = os.path.join(here, 'amusement-park-a.png')
+        save(im, out_png)
+        used = sorted({c for row in grid for c in row}, key=LETTERS.index)
+        print(f'Saved {out_png} using {len(used)}/{len(LETTERS)} colours: {"".join(used)}')
+
+    return build_a()
+
+def _make_b():
+    # Proposal B generator for amusement-park (48x48, 14-colour palette).
+    # Grand Centerpiece Skyline Ferris Wheel & Ring-Midway Carnival.
+
+    import math
+    import os
+    import sys
+
+
+
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+
+    def apply_shadow(g, x, y):
+        """Crisp flat top-left light cast shadow onto lawn (g->G) or paving (m/l->d)."""
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            cur = g[y][x]
+            if cur == 'g':
+                g[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                g[y][x] = 'd'
+            elif cur == 't':
+                g[y][x] = 's'
+
+
+    def draw_tree_cluster(put, cx, cy, kind='small'):
+        """1989 Micropolis tree cluster using only G/g/k (no brown stick trunks)."""
+        if kind == 'tiny':
+            for dx, dy in [(0, 0), (1, 0), (0, 1), (1, 1)]:
+                put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx + 1, cy + 1, 'k')
+        elif kind == 'small':
+            for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+                put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx - 1, cy + 1, 'g')
+            put(cx + 1, cy + 2, 'k')
+
+
+    def build_b():
+        g, put, hline, vline, rect = make_canvas()
+
+        # ==========================================================================
+        # 1. SYMMETRICAL / RADIAL RING MIDWAY PROMENADE ('m') + 2 ENTRANCES
+        # ==========================================================================
+        # Circular/octagonal Ring Midway centered at (23.5, 30.0), y=24..36:
+        for y in range(24, 37):
+            for x in range(17, 31):
+                d2 = (x - 23.5) ** 2 + (y - 30.0) ** 2
+                if 10.5 < d2 <= 52.0:
+                    put(x, y, 'm')
+
+        # 6px South main entrance avenue (x=21..26, y=36..47 -> straight across y=46,47)
+        rect(21, 36, 26, 47, 'm')
+
+        # 4px West entrance walk (x=0..8, y=24..27 -> straight across x=0,1) + connection to Ring Midway
+        rect(0, 24, 8, 27, 'm')
+        rect(9, 24, 20, 26, 'm')
+
+        # Radial spur paths connecting attractions to the Ring Midway:
+        # - NW spur to Fountain Pond & Snack Kiosk
+        rect(10, 12, 11, 23, 'm')
+        rect(9, 18, 9, 20, 'm')
+        # - NE spur to Mini Roller-Coaster boarding station
+        rect(28, 24, 38, 25, 'm')
+        rect(36, 19, 38, 24, 'm')
+        # - West entry link to Circus Big-Top Tent
+        rect(16, 32, 17, 34, 'm')
+        # - East entry link to Yellow-and-Blue Carousel
+        rect(30, 30, 31, 32, 'm')
+
+        # Central circular flower parterre inside the Ring Midway (centered at 23.5, 30.0)
+        for y in range(27, 34):
+            for x in range(21, 27):
+                d2 = (x - 23.5) ** 2 + (y - 30.0) ** 2
+                if 3.5 < d2 <= 10.5:
+                    put(x, y, 'g')
+                elif d2 <= 3.5:
+                    put(x, y, 'G')
+        # Symmetric 2x2 floral starburst in exact heart of central island
+        put(23, 29, 'w'); put(24, 29, 'y')
+        put(23, 30, 'r'); put(24, 30, 'o')
+
+        # ==========================================================================
+        # 2. NW ATTRACTION: CIRCULAR BLUE FOUNTAIN POND & COLORFUL SNACK KIOSK
+        # ==========================================================================
+        # Crisp 8x8 circular stone-rimmed Fountain Pond (x=4..11, y=5..12, center 7.5, 8.5)
+        for y in range(5, 13):
+            for x in range(4, 12):
+                d2 = (x - 7.5) ** 2 + (y - 8.5) ** 2
+                if d2 <= 16.5:
+                    apply_shadow(g, x + 1, y + 1)
+                    if d2 > 8.5:
+                        # Stone basin rim ('l' sunlit NW, 'm' shaded SE)
+                        put(x, y, 'l' if (x + y <= 16) else 'm')
+                    else:
+                        # Water ('B' shaded inner drop along top/left, 'b' bright water)
+                        put(x, y, 'B' if (x <= 5 or y <= 6) else 'b')
+        # Sparkling 'w' central fountain nozzle & water spray jet
+        put(7, 9, 'w'); put(8, 9, 'l')
+        put(7, 8, 'w'); put(8, 8, 'w')
+        put(7, 7, 'w')
+        put(6, 9, 'w'); put(9, 9, 'b')
+
+        # Small colorful 'o'/'w' striped Snack Kiosk (x=4..8, y=16..20)
+        for sy in range(17, 22):
+            for sx in range(5, 10):
+                apply_shadow(g, sx, sy)
+        rect(4, 19, 8, 20, 'l')
+        hline(4, 8, 20, 't')
+        put(8, 20, 's')
+        hline(5, 7, 19, 'k')  # dark serving counter window
+        for x in range(4, 9):
+            stripe = 'o' if (x % 2 == 0) else 'w'
+            put(x, 16, stripe)
+            put(x, 17, stripe)
+            put(x, 18, 'o' if stripe == 'o' else 'l')
+
+        # ==========================================================================
+        # 3. NE ATTRACTION: MINI ROLLER-COASTER / PARK TRAIN LOOP (x=35..44, y=4..18)
+        # ==========================================================================
+        # 3D Wooden trestle support lattice ('s'/'t') beneath the elevated northern hill & eastern drop
+        for tx, ty_top, ty_bot in [(36, 7, 10), (38, 6, 9), (40, 6, 9), (42, 6, 10)]:
+            vline(tx, ty_top, ty_bot, 's')
+            put(tx, ty_top + 1, 't')
+            apply_shadow(g, tx + 1, ty_bot)
+        hline(36, 42, 8, 's')
+        # East banked curve trestle legs
+        for ty in (9, 11, 13, 15):
+            put(44, ty + 1, 's')
+            apply_shadow(g, 45, ty + 1)
+
+        # Coaster boarding station deck at bottom-left of loop (x=35..39, y=17..18)
+        apply_shadow(g, 40, 18)
+        rect(35, 17, 39, 17, 'l')
+        put(35, 17, 'w'); put(36, 17, 'w')
+        rect(35, 18, 39, 18, 'd')
+
+        # Continuous curving steel coaster loop ('r' unbroken outer rail + 'w' inner rail highlight!)
+        red_loop = [
+            # Elevated northern hill crest
+            (38, 5), (39, 5), (40, 5), (41, 5),
+            (37, 6), (42, 6),
+            (36, 7), (43, 7),
+            # Sweeping east banked drop (x=43..44) & climbing west lift hill (x=36)
+            (36, 8), (43, 8),
+            (36, 9), (44, 9),
+            (36, 10), (44, 10),
+            (36, 11), (44, 11),
+            (36, 12), (44, 12),
+            (36, 13), (44, 13),
+            (36, 14), (43, 14),
+            # Low southern return turn into boarding station
+            (37, 15), (42, 15),
+            (38, 16), (39, 16), (40, 16), (41, 16),
+        ]
+        white_inner_rail = [
+            (38, 6), (41, 6),
+            (37, 9), (37, 11), (37, 13),
+            (43, 10), (43, 12),
+        ]
+        for tx, ty in red_loop:
+            apply_shadow(g, tx + 1, ty + 1)
+        for tx, ty in white_inner_rail:
+            put(tx, ty, 'w')
+        for tx, ty in red_loop:
+            put(tx, ty, 'r')
+
+        # Bright 'y'/'o' 3px Coaster Train Car cresting the top hill (x=38..40, y=4) + 'w' front gleam!
+        put(38, 4, 'o'); put(39, 4, 'y'); put(40, 4, 'y')
+        put(41, 4, 'w')
+
+        # ==========================================================================
+        # 4. TOP-CENTER GIANT SKYLINE FERRIS WHEEL (cx=24, cy=13, diameter ~19-20px)
+        # ==========================================================================
+        cx_fw, cy_fw = 24, 13
+
+        # Raised central boarding plaza at base of Ferris Wheel (x=18..30, y=22..23)
+        for sx in range(19, 32):
+            apply_shadow(g, sx, 24)
+        apply_shadow(g, 31, 23)
+        rect(18, 22, 30, 22, 'l')
+        hline(18, 21, 22, 'w')
+        rect(18, 23, 30, 23, 'd')
+        hline(23, 25, 23, 'm')  # central boarding steps
+
+        # Clean pixel circle rim (R=9) around (24, 13)
+        octant = [
+            (0, 9), (1, 9), (2, 9),
+            (3, 8), (4, 8),
+            (5, 7), (6, 6), (7, 5),
+            (8, 4), (8, 3),
+            (9, 2), (9, 1), (9, 0),
+        ]
+        rim_set = set()
+        for dx, dy in octant:
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    rim_set.add((cx_fw + sx * dx, cy_fw + sy * dy))
+
+        # 8 crisp 1px spokes
+        spoke_pts = []
+        for r in range(1, 9):
+            spoke_pts += [
+                (cx_fw, cy_fw - r),
+                (cx_fw, cy_fw + r),
+                (cx_fw - r, cy_fw),
+                (cx_fw + r, cy_fw),
+            ]
+        for r in range(1, 6):
+            spoke_pts += [
+                (cx_fw - r, cy_fw - r),
+                (cx_fw + r, cy_fw - r),
+                (cx_fw - r, cy_fw + r),
+                (cx_fw + r, cy_fw + r),
+            ]
+
+        # Cast subtle shadow on lawn behind rim & spokes so silver/white frame gleams
+        for px, py in list(rim_set) + spoke_pts:
+            apply_shadow(g, px + 1, py + 1)
+
+        for px, py in spoke_pts:
+            put(px, py, 'l' if (px + py <= cx_fw + cy_fw) else 'm')
+
+        for px, py in rim_set:
+            put(px, py, 'w' if (px + py <= cx_fw + cy_fw + 1) else 'l')
+
+        # Sleek sturdy A-frame support legs from hub (24,13) onto raised plaza (y=22)
+        for step, y in enumerate(range(14, 23)):
+            off = 1 + (step + 1) // 2
+            lx = cx_fw - off
+            rx = cx_fw + off
+            put(lx, y, 'l')
+            put(rx, y, 'd')
+            if y >= 20:
+                put(lx + 1, y, 'd')
+                put(rx - 1, y, 'l')
+
+        # Central Ferris Wheel hub axle (24, 13)
+        for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            put(cx_fw + dx, cy_fw + dy, 'w' if (dx + dy < 0) else 'd')
+        put(cx_fw, cy_fw, 'y')
+
+        # 8 colorful 2x2 gondolas ('r', 'y', 'b', 'o') around the rim (strictly y >= 3!)
+        gondolas = [
+            (23, 3, 'r', 'r'),    # N  (y=3..4)
+            (30, 6, 'y', 'o'),    # NE (y=6..7)
+            (33, 12, 'b', 'B'),   # E  (y=12..13)
+            (30, 19, 'o', 't'),   # SE (y=19..20)
+            (23, 21, 'r', 'r'),   # S  (y=21..22)
+            (17, 19, 'y', 'o'),   # SW (y=19..20)
+            (14, 12, 'b', 'B'),   # W  (y=12..13)
+            (17, 6, 'o', 'y'),    # NW (y=6..7)
+        ]
+        for gx, gy, c_main, c_shade in gondolas:
+            apply_shadow(g, gx + 2, gy + 1)
+            apply_shadow(g, gx + 1, gy + 2)
+            apply_shadow(g, gx + 2, gy + 2)
+            put(gx, gy, c_main)
+            put(gx + 1, gy, c_main)
+            put(gx, gy + 1, c_main)
+            put(gx + 1, gy + 1, c_shade)
+
+        # ==========================================================================
+        # 5. MID-LEFT: RED-AND-WHITE STRIPED CIRCUS BIG-TOP TENT (cx=10, cy=34, 13px)
+        # ==========================================================================
+        # Pure regular 13px octagonal circle (dx^2 + dy^2 <= 40: widths 5,7,9,11,13,13,13,13,13,11,9,7,5)
+        cx_tent, cy_tent = 10, 34
+        tent_pts = []
+        for dy in range(-6, 7):
+            for dx in range(-6, 7):
+                if dx * dx + dy * dy <= 40:
+                    tent_pts.append((dx, dy))
+
+        for dx, dy in tent_pts:
+            apply_shadow(g, cx_tent + dx + 1, cy_tent + dy + 1)
+            apply_shadow(g, cx_tent + dx + 1, cy_tent + dy + 2)
+
+        # 8 axis-symmetric Red ('r') and White ('w'/'l') sectors (rotated by pi/8 for razor-sharp symmetry!)
+        for dx, dy in tent_pts:
+            if dx == 0 and dy == 0:
+                continue
+            ang = math.atan2(dy, dx)
+            sector = int(math.floor((ang + math.pi + math.pi / 8) / (math.pi / 4))) % 8
+            shaded_half = (dx + dy > 2)
+            if sector % 2 == 0:
+                c = 'r'
+            else:
+                c = 'l' if shaded_half else 'w'
+            put(cx_tent + dx, cy_tent + dy, c)
+
+        # Bright yellow pennant flag fluttering from the Big-Top apex!
+        put(cx_tent, cy_tent, 'y')
+        put(cx_tent + 1, cy_tent - 1, 'y')
+        put(cx_tent + 2, cy_tent - 1, 'o')
+
+        # ==========================================================================
+        # 6. MID-RIGHT: YELLOW-AND-BLUE CAROUSEL (cx=37, cy=31, 11px diameter)
+        # ==========================================================================
+        # Crisp 11px circle (dx^2 + dy^2 <= 29: widths 5,7,9,11,11,11,11,11,9,7,5)
+        cx_car, cy_car = 37, 31
+        car_pts = []
+        for dy in range(-5, 6):
+            for dx in range(-5, 6):
+                if dx * dx + dy * dy <= 29:
+                    car_pts.append((dx, dy))
+
+        for dx, dy in car_pts:
+            apply_shadow(g, cx_car + dx + 1, cy_car + dy + 1)
+
+        # 8 bold pinwheel Yellow ('y') and Blue ('b'/'B') canopy wedges
+        for dx, dy in car_pts:
+            if dx == 0 and dy == 0:
+                continue
+            ang = math.atan2(dy, dx)
+            sector = int(math.floor((ang + math.pi) / (math.pi / 4))) % 8
+            shaded_half = (dx + dy > 2)
+            if sector % 2 == 0:
+                c = 'o' if (shaded_half and dx + dy > 4) else 'y'
+            else:
+                c = 'B' if shaded_half else 'b'
+            put(cx_car + dx, cy_car + dy, c)
+
+        # Gleaming white center spire tip & festive carousel rim dots
+        put(cx_car, cy_car, 'w')
+        put(cx_car, cy_car - 1, 'w')
+        for dx, dy, dc in [(-5, 0, 'r'), (5, 0, 'r'), (0, -5, 'w'), (0, 5, 'r'),
+                           (-3, -4, 'o'), (3, -4, 'w'), (-3, 4, 'o'), (3, 4, 'r')]:
+            put(cx_car + dx, cy_car + dy, dc)
+
+        # ==========================================================================
+        # 7. BOTTOM-CENTER: TWIN-PILLAR CARNIVAL ENTRANCE ARCH GATE (x=18..29, y=43)
+        # ==========================================================================
+        gx0, gx1, y_base = 18, 29, 43
+        # Cast crisp 45-degree shadow ('d' across South entrance road, 'G' on right grass)
+        for sx in range(gx0 + 1, gx1 + 2):
+            apply_shadow(g, sx, y_base + 1)
+        for sx in range(21, 27):
+            apply_shadow(g, sx, y_base)
+        for sy in range(y_base - 4, y_base + 1):
+            apply_shadow(g, gx1 + 1, sy + 1)
+
+        # Twin pillars straddling 6px avenue (x=21..26) with stepped plinths at y=43
+        put(18, y_base, 'y'); put(29, y_base, 'o')
+        for px_l, px_r in [(19, 20), (27, 28)]:
+            vline(px_l, y_base - 3, y_base, 'y')
+            vline(px_r, y_base - 3, y_base, 'o')
+            put(px_l, y_base - 4, 'w')
+            put(px_r, y_base - 4, 'r')
+
+        # Overhead curved carnival arch spanning x=19..28 (y=38..39, NO letters!)
+        hline(20, 27, y_base - 4, 'o')          # y=39 warm orange arch beam
+        hline(21, 26, y_base - 5, 'y')          # y=38 bright gold arch crest
+        hline(21, 26, y_base - 3, 'd')          # y=40 dark soffit underside for crisp 3D depth!
+        for bx in (21, 23, 25):
+            put(bx, y_base - 4, 'y')
+        put(20, y_base - 3, 'o')
+        put(27, y_base - 3, 's')
+        # Festive geometric crown finial at y=37 (x=23..24)
+        put(23, y_base - 6, 'y'); put(24, y_base - 6, 'r')
+
+        # ==========================================================================
+        # 8. LUSH PARK TREES & BENCH / VISITOR ACCENTS (strictly within 3..44)
+        # ==========================================================================
+        draw_tree_cluster(put, 5, 42, 'small')
+        draw_tree_cluster(put, 15, 42, 'tiny')
+        draw_tree_cluster(put, 33, 41, 'tiny')
+        draw_tree_cluster(put, 40, 41, 'small')
+        draw_tree_cluster(put, 41, 21, 'tiny')
+
+        # Neat park benches ('s') along the Ring Midway & cheerful visitor dots
+        put(16, 28, 's'); put(31, 27, 's')
+        put(13, 25, 'r'); put(19, 30, 'b'); put(28, 33, 'y'); put(33, 24, 'o')
+
+        return g
+
+
+    def main():
+        os.makedirs(out_dir, exist_ok=True)
+        grid = build_b()
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in grid for c in row])
+        png_path = os.path.join(out_dir, 'amusement-park-b.png')
+        save(im, png_path)
+        txt_path = os.path.join(out_dir, 'amusement-park-b.txt')
+        with open(txt_path, 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+        used = sorted({c for row in grid for c in row})
+        print(f'Saved {png_path} ({len(used)} colours: {"".join(used)})')
+
+    return build_b()
+
+def _make_c():
+    # Programmatic pixel-art generator for amusement-park Proposal C (48x48, 14-colour palette).
+    # Proposal C: Waterfront Lagoon & Footbridge Carnival
+    # - NE (cx=34, cy=14): Frontal Giant Ferris Wheel (~19-21px span) with 8 colourful 2x2 gondolas
+    # - NW (cx=12, cy=12): Top-down Red-and-White Striped Octagonal Circus Big-Top Tent (13px diameter)
+    # - SW-to-Center (x=4..22, y=24..37): Winding Blue Boating Lagoon with 2 pedal-boats & o/w Arched Footbridge
+    # - SE (cx=35, cy=32): Top-down Yellow-and-Blue Carousel (11px diameter) + 2 tiny carnival stalls
+    # - Bottom-Center (x=18..29, y_base=43): Festive o/y Carnival Entrance Arch Gate over 6px walk (x=21..26)
+
+    import os
+    import sys
+    from collections import Counter
+
+
+
+
+    def make_canvas():
+        g = [['g'] * SIZE for _ in range(SIZE)]
+
+        def put(x, y, c):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                g[y][x] = c
+
+        def hline(x0, x1, y, c):
+            for x in range(x0, x1 + 1):
+                put(x, y, c)
+
+        def vline(x, y0, y1, c):
+            for y in range(y0, y1 + 1):
+                put(x, y, c)
+
+        def rect(x0, y0, x1, y1, c):
+            for y in range(y0, y1 + 1):
+                hline(x0, x1, y, c)
+
+        return g, put, hline, vline, rect
+
+
+    def apply_shadow_pixel(g, x, y):
+        if 2 <= x <= 45 and 2 <= y <= 45:
+            cur = g[y][x]
+            if cur == 'g':
+                g[y][x] = 'G'
+            elif cur in ('m', 'l'):
+                g[y][x] = 'd'
+            elif cur == 't':
+                g[y][x] = 's'
+            elif cur == 'b':
+                g[y][x] = 'B'
+
+
+    def draw_tree_cluster(put, cx, cy, kind='small'):
+        """Lush 1990s Micropolis pixel-cluster tree (G/g/k, no stick trunk)."""
+        if kind == 'tiny':
+            for dx, dy in [(0, 0), (1, 0), (0, 1), (1, 1)]:
+                put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx + 1, cy + 1, 'k')
+        elif kind == 'small':
+            for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+                put(cx + dx, cy + dy, 'G')
+            put(cx, cy, 'g')
+            put(cx - 1, cy + 1, 'g')
+            put(cx + 1, cy + 2, 'k')
+        else:
+            pts = [
+                (-1, -1), (0, -1), (1, -1),
+                (-1, 0), (0, 0), (1, 0), (2, 0),
+                (-1, 1), (0, 1), (1, 1), (2, 1),
+                (0, 2), (1, 2),
+            ]
+            for dx, dy in pts:
+                put(cx + dx, cy + dy, 'G')
+            put(cx - 1, cy - 1, 'g')
+            put(cx, cy - 1, 'g')
+            put(cx - 1, cy, 'g')
+            put(cx + 2, cy + 1, 'k')
+            put(cx + 1, cy + 2, 'k')
+
+
+    def draw_winding_lagoon(put):
+        """
+        SW-to-Center Winding Blue Boating Lagoon (x=4..22, y=24..37):
+        Balanced S-curved lake with a wide SW basin (x=4..10, y=27..37), central bridge channel
+        (x=11..15, y=26..32), and wide sparkling Center-East basin (x=16..22, y=24..32).
+        """
+        spans = {
+            24: (17, 21),
+            25: (15, 22),
+            26: (11, 22),
+            27: (6, 22),
+            28: (4, 22),
+            29: (4, 22),
+            30: (4, 22),
+            31: (4, 21),
+            32: (4, 19),
+            33: (4, 12),
+            34: (4, 11),
+            35: (4, 10),
+            36: (5, 9),
+            37: (6, 8),
+        }
+        water = set()
+        for y, (x0, x1) in spans.items():
+            for x in range(x0, x1 + 1):
+                water.add((x, y))
+
+        for (x, y) in water:
+            # Shaded north and east banks ('B') matching Old City water style
+            if (x, y - 1) not in water or (x + 1, y) not in water:
+                put(x, y, 'B')
+            else:
+                put(x, y, 'b')
+
+
+    def draw_arched_footbridge(g, put, hline):
+        """
+        Crisp o/w arched pedestrian footbridge at x=11..15, y=25..33 carrying the midway
+        straight from the south promenade up to the Circus Big-Top Tent entrance!
+        """
+        # Crisp 1px cast shadow on the water to the right of the bridge (x=16)
+        for y in range(26, 33):
+            apply_shadow_pixel(g, 16, y)
+
+        # Timber bridge abutments on north (y=25) and south (y=33) shores
+        hline(11, 15, 25, 't'); put(15, 25, 's')
+        hline(11, 15, 33, 't'); put(15, 33, 's')
+
+        # 3px central bridge walkway deck (x=12..14, y=25..33) with arched crown lighting
+        for y in range(25, 34):
+            for x in range(12, 15):
+                if y in (28, 29, 30):
+                    c = 'l' if x in (12, 13) else 'm'
+                elif y == 26:
+                    c = 'l'
+                elif y == 32:
+                    c = 'd'
+                else:
+                    c = 'm'
+                put(x, y, c)
+
+        # Festive o/w arched bridge parapets on left (x=11) and right (x=15)
+        for y in range(25, 34):
+            if y in (25, 29, 33):
+                put(11, y, 'w')
+                put(15, y, 'w' if y == 29 else 'l')
+            else:
+                put(11, y, 'o')
+                put(15, y, 'o')
+        put(11, 28, 'y')
+        put(15, 28, 'y')
+
+
+    def draw_pedal_boats(put):
+        """Two tiny colourful pedal-boats surrounded by bright 'b' water in each basin."""
+        # SW basin pedal-boat (w/r) at (6..8, 31..32)
+        put(6, 31, 'w')
+        put(6, 32, 'w'); put(7, 32, 'r'); put(8, 32, 'w')
+        put(7, 33, 'B'); put(8, 33, 'B')
+
+        # Center-East basin pedal-boat (w/y) at (18..19, 28..29)
+        put(18, 28, 'w')
+        put(18, 29, 'y'); put(19, 29, 'w')
+        put(19, 30, 'B')
+
+
+    def draw_circus_tent(g, put):
+        """
+        NW (cx=12, cy=12): Top-down Red-and-White Striped Octagonal Circus Big-Top Tent
+        (13px diameter: x=6..18, y=6..18, curved 1px front skirt following bottom eave, y pennant).
+        """
+        cx, cy = 12, 12
+
+        # Collect canopy pixels so the 1px vertical front skirt & drop shadow follow the octagon curve cleanly
+        canopy = {}
+        for dy in range(-6, 7):
+            for dx in range(-6, 7):
+                if max(abs(dx), abs(dy)) <= 6 and abs(dx) + abs(dy) <= 8:
+                    if abs(dx) * 2 < abs(dy) or abs(dy) * 2 < abs(dx):
+                        c = 'r'
+                    else:
+                        c = 'l' if (dx > 0 and dy > 0) else 'w'
+                    canopy[(cx + dx, cy + dy)] = c
+
+        # Cast drop shadow to the right (+1..2, +1) and bottom (+1, +2)
+        for (x, y) in canopy:
+            apply_shadow_pixel(g, x + 1, y + 1)
+            apply_shadow_pixel(g, x + 2, y + 1)
+            apply_shadow_pixel(g, x + 1, y + 2)
+
+        # 1px curved vertical tent wall skirt dropping 1px below the south eave (x=8..16)
+        for x in range(8, 17):
+            y_bot = max(y for (px, y) in canopy if px == x)
+            eave_col = canopy[(x, y_bot)]
+            skirt_col = 'r' if eave_col == 'r' else 'l'
+            put(x, y_bot + 1, skirt_col)
+
+        # Paint the 8-sector striped octagonal canopy
+        for (x, y), c in canopy.items():
+            put(x, y, c)
+
+        # Dark tent entrance doorway at south center facing the footbridge (x=12..13, y=18..19)
+        put(12, 18, 'k'); put(13, 18, 'k')
+        put(12, 19, 'k'); put(13, 19, 'k')
+        put(11, 19, 'y'); put(14, 19, 'y')  # festive gold tie-back curtains
+
+        # Center mast tip at (12, 12) + crisp yellow pennant flag waving right across the East red wedge!
+        put(cx, cy, 'w')
+        put(cx + 1, cy, 'y')
+        put(cx + 2, cy, 'y')
+        put(cx + 3, cy, 'o')
+
+        # Tiny wooden guy-rope stakes around NW lawn perimeter
+        for sx, sy in [(4, 10), (4, 14), (10, 4), (14, 4)]:
+            put(sx, sy, 't')
+
+
+    def draw_ferris_wheel(g, put, hline, rect):
+        """
+        NE (cx=34, cy=14): Frontal Giant Ferris Wheel (19px rim diameter, 21px across gondolas,
+        strictly within x=24..44, y=4..24).
+        - Crisp circular w/l wheel rim (radius 9)
+        - 8 radial l/m spokes
+        - Sturdy l/d A-frame support legs resting on a paved boarding deck at y=23..24
+        - Symmetrical 8 colourful 2x2 gondolas (r, y, b, o) around the rim
+        """
+        cx, cy = 34, 14
+
+        # Paved boarding deck at y=23..24 (x=27..41) + cast shadow at y=25 and right lawn
+        for sx in range(28, 43):
+            apply_shadow_pixel(g, sx, 25)
+        for sy in range(18, 25):
+            apply_shadow_pixel(g, 42, sy)
+            apply_shadow_pixel(g, 43, sy)
+
+        rect(27, 23, 41, 24, 'm')
+        hline(27, 40, 23, 'l')
+        hline(31, 37, 23, 'w')
+        put(27, 24, 't'); put(28, 24, 's')
+        put(40, 24, 't'); put(41, 24, 's')
+
+        # 8 radial spokes
+        for r in range(2, 9):
+            put(cx, cy - r, 'l')
+            put(cx, cy + r, 'm')
+            put(cx - r, cy, 'l')
+            put(cx + r, cy, 'm')
+        for r in range(2, 7):
+            put(cx - r, cy - r, 'l')
+            put(cx + r, cy - r, 'l')
+            put(cx - r, cy + r, 'm')
+            put(cx + r, cy + r, 'm')
+
+        # Crisp 19px-diameter pixel circle rim (R=9 around cx=34, cy=14)
+        octant = [
+            (0, 9), (1, 9), (2, 9),
+            (3, 8), (4, 8),
+            (5, 7),
+            (6, 6),
+            (7, 5),
+            (8, 4), (8, 3),
+            (9, 2), (9, 1), (9, 0),
+        ]
+        rim_pts = set()
+        for u, v in octant:
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    rim_pts.add((u * sx, v * sy))
+                    rim_pts.add((v * sx, u * sy))
+
+        for dx, dy in rim_pts:
+            c = 'w' if (dx + dy <= 2) else 'l'
+            put(cx + dx, cy + dy, c)
+
+        # Sturdy A-frame steel support legs from hub (34, 14) down to deck (29, 23) and (39, 23)
+        for step in range(1, 10):
+            y = cy + step
+            lx = cx - (step + 1) // 2
+            rx = cx + (step + 1) // 2
+            put(lx, y, 'l')
+            put(lx + 1, y, 'd')
+            put(rx - 1, y, 'l')
+            put(rx, y, 'd')
+        hline(31, 37, 20, 'd')
+
+        # Central axle hub (3x3 jewel at 34, 14)
+        rect(cx - 1, cy - 1, cx + 1, cy + 1, 'l')
+        put(cx - 1, cy - 1, 'w'); put(cx, cy - 1, 'w'); put(cx - 1, cy, 'w')
+        put(cx + 1, cy + 1, 'd')
+        put(cx, cy, 'y')
+
+        # 8 symmetrical colourful 2x2 gondolas around the rim (strictly within x=24..44, y=4..23!)
+        gondolas = [
+            (33, 4, 'r'),    # N  (x=33..34, y=4..5)
+            (40, 7, 'y'),    # NE (x=40..41, y=7..8)  dx=+6..+7, dy=-7..-6
+            (43, 14, 'b'),   # E  (x=43..44, y=14..15) dx=+9..+10
+            (40, 20, 'o'),   # SE (x=40..41, y=20..21) dx=+6..+7, dy=+6..+7
+            (33, 22, 'r'),   # S  (x=33..34, y=22..23) at boarding platform
+            (27, 20, 'y'),   # SW (x=27..28, y=20..21) dx=-7..-6, dy=+6..+7
+            (24, 14, 'b'),   # W  (x=24..25, y=14..15) dx=-10..-9
+            (27, 7, 'o'),    # NW (x=27..28, y=7..8)  dx=-7..-6, dy=-7..-6
+        ]
+        for gx, gy, col in gondolas:
+            rect(gx, gy, gx + 1, gy + 1, col)
+            if col == 'b':
+                put(gx + 1, gy + 1, 'B')
+
+
+    def draw_carousel_and_stalls(g, put, hline):
+        """
+        SE (cx=35, cy=32): Top-down Yellow-and-Blue Carousel (11px diameter: x=30..40, y=27..37)
+        + row of 2 colourful tiny carnival stalls (r/w and o/y awnings) along the east midway!
+        """
+        # 1. Row of 2 tiny carnival stalls at x=24..26 facing the x=27..29 East Midway
+        # (leaving x=23 as a clean grassy bank along the East Lagoon x=16..22!)
+        # Stall 1 (x=24..26, y=26..29): Red-and-White striped awning
+        for sy in (27, 28, 29):
+            apply_shadow_pixel(g, 27, sy)
+        apply_shadow_pixel(g, 25, 30); apply_shadow_pixel(g, 26, 30)
+        for y in (26, 27, 28):
+            put(24, y, 'r'); put(25, y, 'w'); put(26, y, 'r')
+        put(25, 28, 'l')
+        put(24, 29, 't'); put(25, 29, 'w'); put(26, 29, 's')
+
+        # Stall 2 (x=24..26, y=31..34): Orange-and-Yellow striped awning
+        for sy in (32, 33, 34):
+            apply_shadow_pixel(g, 27, sy)
+        apply_shadow_pixel(g, 25, 35); apply_shadow_pixel(g, 26, 35)
+        for y in (31, 32, 33):
+            put(24, y, 'o'); put(25, y, 'y'); put(26, y, 'o')
+        put(24, 34, 't'); put(25, 34, 't'); put(26, 34, 's')
+
+        # 2. 11px Top-Down Yellow-and-Blue Carousel centered at (cx=35, cy=32)
+        cx, cy = 35, 32
+
+        # Cast shadow on right & bottom lawn
+        for dy in range(-4, 6):
+            for dx in range(-4, 6):
+                if max(abs(dx), abs(dy)) <= 5 and abs(dx) + abs(dy) <= 7:
+                    apply_shadow_pixel(g, cx + dx + 1, cy + dy + 1)
+        for sx in range(32, 40):
+            apply_shadow_pixel(g, sx, 39)
+
+        # Oblique wooden turntable base (y=38) & shaded rider gallery with colourful horse/rider dots (y=37)
+        hline(32, 38, 38, 't')
+        put(37, 38, 's'); put(38, 38, 's')
+        hline(32, 38, 37, 'k')
+        put(32, 37, 'y')
+        put(34, 37, 'w')
+        put(36, 37, 'r')
+        put(38, 37, 'o')
+
+        # Clean 11x11 octagonal carousel roof canopy (8 crisp alternating y and b wedges!)
+        for dy in range(-5, 6):
+            for dx in range(-5, 6):
+                if max(abs(dx), abs(dy)) <= 5 and abs(dx) + abs(dy) <= 7:
+                    # Leave bottom-center 5px at dy == 5 open so the colourful rider dots show cleanly
+                    if dy == 5 and abs(dx) <= 2:
+                        continue
+                    if abs(dx) * 2 < abs(dy) or abs(dy) * 2 < abs(dx):
+                        c = 'o' if (dx + dy >= 5) else 'y'
+                    else:
+                        c = 'B' if (dx > 0 and dy > 0) else 'b'
+                    put(cx + dx, cy + dy, c)
+
+        # Gleaming white center finial spire
+        put(cx, cy, 'w')
+        put(cx, cy - 1, 'w')
+        put(cx + 1, cy, 'l')
+
+
+    def draw_carnival_arch_gate(g, put, hline, vline):
+        """
+        Bottom-Center (x=18..29, y_base=43): Festive o and y Carnival Entrance Arch Gate
+        straddling the 6px south entrance walk (x=21..26, y=38..47). No text/letters!
+        """
+        x0, x1 = 18, 29
+        y_base = 43
+
+        # Cast dark shadow ('d' on path, 'G' on grass) under & to the right of gate
+        for sx in range(x0 + 1, x1 + 2):
+            apply_shadow_pixel(g, sx, y_base + 1)
+        for sx in range(x0 + 3, x1 - 1):
+            apply_shadow_pixel(g, sx, y_base)
+        for sy in range(y_base - 4, y_base + 1):
+            apply_shadow_pixel(g, x1 + 1, sy + 1)
+
+        # Left pillar (x=18..19) & Right pillar (x=28..29), y=39..43:
+        # Crisp orange carnival columns with white stone plinths/capitals & bright gold globe finials!
+        for px in (x0, x1 - 1):
+            vline(px, y_base - 3, y_base - 1, 'o')
+            vline(px + 1, y_base - 3, y_base - 1, 't')
+            # White base plinth & upper capital collar
+            put(px, y_base, 'w'); put(px + 1, y_base, 'l')
+            put(px, y_base - 4, 'w'); put(px + 1, y_base - 4, 'l')
+            # Gold finial globe atop each pillar (y=38)
+            put(px, y_base - 5, 'y'); put(px + 1, y_base - 5, 'o')
+
+        # Curved overhead festive arch spanning x=20..27 (leaving 6px opening x=21..26 open!)
+        hline(x0 + 2, x1 - 2, y_base - 5, 'y')     # y=38: bright gold upper arch crest
+        hline(x0 + 2, x1 - 2, y_base - 4, 'o')     # y=39: rich orange arch beam
+        for lx in (21, 23, 25):                    # twinkling festive light dots (no letters!)
+            put(lx, y_base - 4, 'y')
+        # Inner arch curve shoulders at y=40
+        put(x0 + 2, y_base - 3, 'o')
+        put(x1 - 2, y_base - 3, 'd')
+
+        # Festive red-and-gold crown ornament at y=37 (x=22..25)
+        put(22, y_base - 6, 'y')
+        put(23, y_base - 6, 'r')
+        put(24, y_base - 6, 'r')
+        put(25, y_base - 6, 'y')
+
+
+    def build_c():
+        g, put, hline, vline, rect = make_canvas()
+
+        # 1. Midway Path Network ('m')
+        # 6px South Entrance Walk (x=21..26, y=35..47) exiting straight across bottom border
+        rect(21, 35, 26, 47, 'm')
+        # South promenade connecting South Gate Plaza left to the Arched Footbridge (x=12..29, y=34..36)
+        rect(12, 34, 29, 36, 'm')
+        # North bridge landing & Circus Tent entrance apron (x=11..15, y=20..24)
+        rect(11, 20, 15, 24, 'm')
+        # Upper Cross-Midway connecting Circus Tent plaza east to Ferris Wheel deck (x=15..30, y=21..23)
+        rect(15, 21, 30, 23, 'm')
+        # East Midway Avenue connecting Ferris Wheel deck, Stalls, Carousel, and South Gate (x=27..29, y=23..36)
+        rect(27, 23, 29, 36, 'm')
+        # Short Carousel entrance apron (x=29..31, y=30..34)
+        rect(29, 30, 31, 34, 'm')
+
+        # Neat 2px wooden park benches tucked along midway edges
+        put(18, 20, 't'); put(19, 20, 's')
+        put(18, 37, 't'); put(19, 37, 's')
+
+        # 2. SW-to-Center Winding Blue Boating Lagoon, Arched Footbridge & 2 Pedal-Boats
+        draw_winding_lagoon(put)
+        draw_arched_footbridge(g, put, hline)
+        draw_pedal_boats(put)
+
+        # 3. NW Top-Down Red-and-White Striped Circus Big-Top Tent (cx=12, cy=12)
+        draw_circus_tent(g, put)
+
+        # 4. NE Frontal Giant Ferris Wheel (cx=34, cy=14)
+        draw_ferris_wheel(g, put, hline, rect)
+
+        # 5. SE Yellow-and-Blue Carousel (cx=35, cy=32) + 2 Carnival Stalls
+        draw_carousel_and_stalls(g, put, hline)
+
+        # 6. Bottom-Center Festive Carnival Entrance Arch Gate (x=18..29, y_base=43)
+        draw_carnival_arch_gate(g, put, hline, vline)
+
+        # 7. Lush Park Trees (G/g/k pixel clusters, strictly within 2..45)
+        # Trees flanking the South Carnival Arch Gate (clean green lawn margin around gate pillars!)
+        draw_tree_cluster(put, 7, 41, 'small')
+        draw_tree_cluster(put, 13, 40, 'tiny')
+        draw_tree_cluster(put, 34, 41, 'tiny')
+        draw_tree_cluster(put, 40, 41, 'small')
+
+        # Trees framing the NW tent, West lagoon bank, North central pocket, and East lawn
+        draw_tree_cluster(put, 21, 6, 'small')
+        draw_tree_cluster(put, 4, 21, 'small')
+        draw_tree_cluster(put, 43, 27, 'tiny')
+        draw_tree_cluster(put, 43, 35, 'tiny')
+
+        return g
+
+
+    def main():
+        out_dir = os.path.dirname(os.path.abspath(__file__))
+        grid = build_c()
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in grid for c in row])
+        out_png = os.path.join(out_dir, 'amusement-park-c.png')
+        save(im, out_png)
+        counts = Counter(c for row in grid for c in row)
+        used = [c for c in LETTERS if counts[c] > 0]
+        print(f'Saved {out_png} ({len(used)}/14 colours: {" ".join(f"{c}:{counts[c]}" for c in used)})')
+
+    return build_c()
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I amusement-park-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', _make_a), ('b', _make_b), ('c', _make_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'amusement-park-{letter}.png'))
+        with open(os.path.join(src_dir, f'amusement-park-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()
