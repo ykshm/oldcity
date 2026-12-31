@@ -6,7 +6,7 @@
  */
 
 import { Area, Camera } from './camera';
-import { Place } from './construction';
+import { LARGEST_AREA, Place } from './construction';
 import { byId, setText, setVisible } from './dom';
 import { Inspection } from './inspection';
 import { overlaps, placeLabel, Size } from './labelLayout';
@@ -50,7 +50,7 @@ export class MapLabels {
   }
 
   updatePlan() {
-    const {plan, tool, isBuildable, isLine, start, end} = this.placement;
+    const {plan, tool, isArea, isBuildable, isLine, start, end} = this.placement;
     setVisible(this.planLabel, plan !== null);
     this.planSize = null;
     if (plan === null || tool === null || start === null) {
@@ -70,8 +70,10 @@ export class MapLabels {
     } else if (plan.verdict === 'nothing') {
       // Roads mostly start at another one. That is no reason to complain before there is an end
       if (end !== null) {
-        notes.push(tool === 'bulldozer' ? strings.nothingToClear : strings.alreadyThere);
+        notes.push(isArea ? strings.nothingToClear : strings.alreadyThere);
       }
+    } else if (plan.verdict === 'tooLarge') {
+      notes.push(strings.areaTooLarge(LARGEST_AREA));
     } else if (plan.verdict === 'notWater') {
       notes.push(strings.gifts.landfill.waterOnly);
     } else if (plan.verdict === 'nearChannel') {
@@ -81,8 +83,11 @@ export class MapLabels {
     } else if (plan.blockedCount > 0) {
       notes.push(strings.someBlocked(plan.blockedCount));
     }
+    if (plan.buildings.length > 0) {
+      notes.push(strings.includesBuildings(plan.buildings.length));
+    }
     if (isLine && end === null) {
-      notes.push(strings.chooseEnd);
+      notes.push(isArea ? strings.chooseCorner : strings.chooseEnd);
     }
 
     setText(this.planNote, notes.join('\n'));
@@ -153,14 +158,16 @@ export class MapLabels {
 
   // Does this part of the screen hide some of what would be built, or its label?
   isPlanBehind(area: Area): boolean {
-    const {plan} = this.placement;
-    if (plan === null) {
+    const {isArea, plan} = this.placement;
+    const bounds = this.placement.getBounds();
+    if (plan === null || bounds === null) {
       return false;
     }
     const {left, top} = this.planPosition;
     const {width, height} = this.getPlanSize() as Size;
     return overlaps({bottom: top + height, left, right: left + width, top}, area) ||
-           plan.cells.some((cell) => overlaps(this.camera.mapToScreen(toArea(cell, cell)), area));
+           (isArea ? overlaps(this.camera.mapToScreen(bounds), area) :
+            plan.cells.some((cell) => overlaps(this.camera.mapToScreen(toArea(cell, cell)), area)));
   }
 
   // Call whenever the map may have moved
@@ -173,12 +180,10 @@ export class MapLabels {
     const top = {...clear, top: clear.top + NOTICE_HEIGHT};
     const obstacles = this.getObstacles();
 
-    const {plan, start, end} = this.placement;
-    if (plan !== null && start !== null) {
+    const {start, end} = this.placement;
+    const all = this.placement.getBounds();
+    if (all !== null && start !== null) {
       const size = this.getPlanSize() as Size;
-      const xs = plan.cells.map((cell) => cell.x);
-      const ys = plan.cells.map((cell) => cell.y);
-      const all = toArea({x: Math.min(...xs), y: Math.min(...ys)}, {x: Math.max(...xs), y: Math.max(...ys)});
       const last = end || start;
       const targets = this.placement.isLine ? [all, toArea(last, last)] : [all];
       this.planPosition = placeLabel(size, targets.map((t) => this.camera.mapToScreen(t)), top, obstacles);

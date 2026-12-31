@@ -5,7 +5,7 @@
  *
  */
 
-import { Construction, findBulldozerTarget, findPath, Place, ToolName } from "../src/ui/construction";
+import { Construction, findArea, findBulldozerTarget, findPath, LARGEST_AREA, Place, ToolName } from "../src/ui/construction";
 import { Placement } from "../src/ui/placement";
 const { BaseTool } = require("../src/baseTool.js");
 const { Budget } = require("../src/budget.js");
@@ -73,7 +73,7 @@ describe("finding out what construction would do", () => {
         for (let i = 0; i < 400; i++) {
             const x = (i * 53) % 108 + 3;
             const y = (i * 31) % 88 + 3;
-            const places = isLine ? findPath({x, y}, {x: (x + i) % 120, y: (y + 3 * i) % 100}, i % 2 === 0) :
+            const places = tool === "bulldozer" ? findArea({x, y}, {x: (x + i) % 60, y: y + i % 11}) : isLine ? findPath({x, y}, {x: (x + i) % 120, y: (y + 3 * i) % 100}, i % 2 === 0) :
                 [construction.clampPlace(tool, {x, y})];
 
             const random = jest.spyOn(Math, "random");
@@ -89,7 +89,14 @@ describe("finding out what construction would do", () => {
             expect(spent).toBe(plan.cost);
             expect(spent).toBe(fundsBefore - budget.totalFunds);
             expect(spent > 0).toBe(plan.verdict === "ok");
-            expect(plan.cells.length).toBeGreaterThanOrEqual(isLine ? places.length : size * size);
+            if (tool === "bulldozer") {
+                // Only what gets cleared. All else is skipped
+                expect(plan).toMatchObject({blockedCount: 0, buildCount: plan.cells.length});
+                expect(new Set(plan.cells.map((cell) => `${cell.x},${cell.y}`)).size).toBe(plan.cells.length);
+            } else {
+                expect(plan.cells.length).toBe(isLine ? places.length : size * size);
+                expect(plan.buildings).toEqual([]);
+            }
 
             if (spent > 0) {
                 successes++;
@@ -209,6 +216,78 @@ describe("finding out what construction would do", () => {
         expect(construction.preview("bulldozer", line(3, 3, 6, 3)).verdict).toBe("nothing");
     });
 
+    const area = (x1: number, y1: number, x2: number, y2: number) => findArea({x: x1, y: y1}, {x: x2, y: y2});
+
+    it("should bulldoze everything in an area, and skip what can't be", () => {
+        const {construction, map} = setUp();
+        fill(map, 5, 5, 6, 6, TREE, BULLDOZABLE | BURNABLE);
+        fill(map, 7, 0, 8, 29, RIVER, 0);
+        construction.build("road", line(4, 8, 10, 8));
+        construction.build("wire", line(4, 9, 6, 9));
+        construction.build("rail", line(4, 10, 6, 10));
+
+        const places = area(4, 4, 10, 12);
+        const plan = construction.preview("bulldozer", places);
+        expect(plan).toMatchObject({blockedCount: 0, buildCount: 4 + 7 + 3 + 3, buildings: [], cost: 17, verdict: "ok"});
+        expect(construction.build("bulldozer", places)).toBe(17);
+        // The river is still there, also where the bridge was
+        for (let y = 4; y <= 12; y++) {
+            for (let x = 4; x <= 10; x++) {
+                expect(map.getTileValue(x, y)).toBe(x === 7 || x === 8 ? RIVER : 0);
+            }
+        }
+        expect(construction.preview("bulldozer", places).verdict).toBe("nothing");
+    });
+
+    it("should bring down all of a building that is partly in the area, and count it", () => {
+        const {construction, map} = setUp();
+        construction.build("residential", [{x: 11, y: 11}]);
+        construction.build("coal", [{x: 21, y: 11}]);
+        construction.build("residential", [{x: 11, y: 20}]);
+
+        // The right column of the house, the bare land in between, and the left column of the power plant
+        const places = area(12, 5, 20, 15);
+        const plan = construction.preview("bulldozer", places);
+        expect(plan.buildings).toEqual([{size: 3, x: 10, y: 10}, {size: 4, x: 20, y: 10}]);
+        // Each costs $1 to blow up, by the first of its tiles. The rubble on the others in the area is cleared as well
+        expect(plan).toMatchObject({buildCount: 9 + 16, cost: 1 + 2 + 1 + 3, verdict: "ok"});
+        expect(construction.build("bulldozer", places)).toBe(7);
+        expect([10, 11, 12].map((x) => map.getTileValue(x, 11) >= 860)).toEqual([true, true, false]);
+        expect(map.getTileValue(12, 11)).toBe(0);
+        expect(map.getTileValue(23, 13)).toBeGreaterThanOrEqual(860);
+        expect(map.getTileValue(11, 20)).toBe(244);
+    });
+
+    it("should count every kind of building once", () => {
+        for (const tool of BUILDINGS.filter((name) => name !== "park").concat("casino")) {
+            const {construction} = setUp();
+            const size = construction.getSize(tool);
+            construction.build(tool, [{x: 20, y: 15}]);
+            expect(construction.preview("bulldozer", area(10, 10, 30, 25)).buildings).toEqual([{size, x: 19, y: 14}]);
+        }
+    });
+
+    it("should tell when there isn't enough money for all of the area", () => {
+        const {budget, construction, map} = setUp(9);
+        fill(map, 5, 5, 6, 9, TREE, BULLDOZABLE | BURNABLE);
+        expect(construction.preview("bulldozer", area(5, 5, 6, 9))).toMatchObject({cost: 10, verdict: "noMoney"});
+        budget.totalFunds = 10;
+        expect(construction.preview("bulldozer", area(5, 5, 6, 9)).verdict).toBe("ok");
+    });
+
+    it("should refuse areas that take too long to work out", () => {
+        const {construction, map} = setUp();
+        fill(map, 0, 0, 39, 29, TREE, BULLDOZABLE | BURNABLE);
+        const rows = LARGEST_AREA / 40;
+        expect(construction.preview("bulldozer", area(0, 0, 39, rows - 1)))
+            .toMatchObject({cost: LARGEST_AREA, verdict: "ok"});
+        expect(construction.preview("bulldozer", area(0, 0, 39, rows)))
+            .toMatchObject({buildCount: 0, buildings: [], cells: [], cost: 0, verdict: "tooLarge"});
+        // Others aren't affected
+        fill(map, 1, 28, 1, 28, 0, 0);
+        expect(construction.preview("road", new Array(LARGEST_AREA + 1).fill({x: 1, y: 28})).verdict).toBe("ok");
+    });
+
     it("should keep buildings on the map", () => {
         const {construction} = setUp();
         expect(construction.clampPlace("airport", {x: 0, y: 0})).toEqual({x: 1, y: 1});
@@ -226,6 +305,16 @@ describe("paths", () => {
         expect(show(findPath({x: 1, y: 1}, {x: 4, y: 1}, false))).toBe("11 21 31 41");
         expect(show(findPath({x: 3, y: 3}, {x: 1, y: 1}, true))).toBe("33 23 13 12 11");
         expect(show(findPath({x: 3, y: 3}, {x: 1, y: 1}, false))).toBe("33 32 31 21 11");
+    });
+});
+
+describe("areas", () => {
+    it("should be the same from whichever corner", () => {
+        const expected = [[1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]].map(([x, y]) => ({x, y}));
+        expect(findArea({x: 1, y: 2}, {x: 3, y: 3})).toEqual(expected);
+        expect(findArea({x: 3, y: 3}, {x: 1, y: 2})).toEqual(expected);
+        expect(findArea({x: 3, y: 2}, {x: 1, y: 3})).toEqual(expected);
+        expect(findArea({x: 5, y: 5}, {x: 5, y: 5})).toEqual([{x: 5, y: 5}]);
     });
 });
 
@@ -290,6 +379,44 @@ describe("what is marked on the map", () => {
         expect(corner()).toMatchObject({x: 5, y: 7});
         placement.setEnd({x: 5, y: 12}, 0);
         expect(placement.hasCorner).toBe(false);
+    });
+
+    it("should bulldoze the area between two corners, but never by pressing the map", () => {
+        const {map, placement} = setUpPlacement("bulldozer");
+        fill(map, 5, 5, 8, 9, TREE, BULLDOZABLE | BURNABLE);
+        placement.press({x: 8, y: 9}, 0, "build");
+        expect(placement.plan).toMatchObject({buildCount: 1, cost: 1});
+        expect(placement.press({x: 8, y: 9}, 1000, "build")).toBe("marked");
+        expect(placement.press({x: 6, y: 7}, 2000, "build")).toBe("marked");
+        expect(placement).toMatchObject({hasCorner: false, isArea: true, plan: {buildCount: 9, cost: 9}});
+        // Another place moves the corner
+        placement.press({x: 4, y: 8}, 3000, "build");
+        expect(placement.isGuarded(3299)).toBe(true);
+        expect(placement.plan).toMatchObject({buildCount: 8, cost: 8});
+        expect(placement.getBounds()).toEqual({bottom: 10, left: 4, right: 9, top: 8});
+        expect(placement.build()).toMatchObject({cost: 8, tool: "bulldozer"});
+        expect(map.getTileValue(5, 7)).toBe(TREE);
+        expect(map.getTileValue(5, 8)).toBe(0);
+    });
+
+    it("should include the outer parts of buildings in the bounds of an area", () => {
+        const {construction, placement} = setUpPlacement("bulldozer");
+        construction.build("coal", [{x: 11, y: 11}]);
+        placement.press({x: 12, y: 12}, 0, "build");
+        placement.press({x: 20, y: 12}, 1000, "build");
+        expect(placement.getBounds()).toEqual({bottom: 14, left: 10, right: 21, top: 10});
+    });
+
+    it("should notice when a building in the area burns down, even at the same cost", () => {
+        const {construction, map, placement} = setUpPlacement("bulldozer");
+        construction.build("residential", [{x: 11, y: 11}]);
+        placement.press({x: 10, y: 10}, 0, "build");
+        placement.press({x: 12, y: 12}, 1000, "build");
+        const cost = (placement.plan as any).cost;
+        fill(map, 10, 10, 12, 12, 44, BULLDOZABLE);
+        expect(placement.build()).toBeNull();
+        expect(placement.plan).toMatchObject({buildings: [], cost});
+        expect(placement.build()).toMatchObject({cost});
     });
 
     it("should refuse to build anything but what was shown", () => {

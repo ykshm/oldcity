@@ -5,12 +5,14 @@
  *
  */
 
-import { Cell, Construction, findPath, isLineTool, Place, Plan, ToolName } from './construction';
+import { Area } from './camera';
+import { Cell, Construction, findArea, findPath, isAreaTool, isLineTool, Place, Plan, ToolName } from './construction';
 
 /*
  * What the player has marked on the map but not built yet, from choosing a tool to building.
  *
- * Buildings have one place. Roads etc. run from a start to an end; until the end is chosen, they are one tile long.
+ * Buildings have one place. Roads etc. run from a start to an end; until the end is chosen, they are one tile long. The
+ * bulldozer has a start and an end too, but clears the whole rectangle with those at its corners.
  */
 
 // A second press this soon after the outline appeared or moved is an accidental double tap. It must not build
@@ -43,9 +45,31 @@ export class Placement {
     return this.tool !== null && isLineTool(this.tool);
   }
 
+  get isArea(): boolean {
+    return this.tool !== null && isAreaTool(this.tool);
+  }
+
+  // Everything that is marked, and what goes with it. The right and bottom edges are not part of it
+  getBounds(): Area | null {
+    const {plan, start} = this;
+    if (plan === null || start === null) {
+      return null;
+    }
+
+    const places = (plan.cells as Place[]).concat(start, this.end || start);
+    const bounds = {bottom: start.y + 1, left: start.x, right: start.x + 1, top: start.y};
+    places.forEach(({x, y}) => {
+      bounds.left = Math.min(bounds.left, x);
+      bounds.top = Math.min(bounds.top, y);
+      bounds.right = Math.max(bounds.right, x + 1);
+      bounds.bottom = Math.max(bounds.bottom, y + 1);
+    });
+    return bounds;
+  }
+
   get hasCorner(): boolean {
     const {start, end} = this;
-    return start !== null && end !== null && start.x !== end.x && start.y !== end.y;
+    return !this.isArea && start !== null && end !== null && start.x !== end.x && start.y !== end.y;
   }
 
   selectTool(tool: ToolName | null) {
@@ -156,12 +180,17 @@ export class Placement {
 
   private getPlaces(): Place[] {
     const start = this.start as Place;
-    return this.end === null ? [start] : findPath(start, this.end, this.isHorizontalFirst);
+    if (this.end === null) {
+      return [start];
+    }
+    return this.isArea ? findArea(start, this.end) : findPath(start, this.end, this.isHorizontalFirst);
   }
 }
 
 
 function isSamePlan(a: Plan, b: Plan): boolean {
   return a.verdict === b.verdict && a.cost === b.cost && a.cells.length === b.cells.length &&
+         a.buildings.length === b.buildings.length &&
+         a.buildings.every(({x, y}, i) => x === b.buildings[i].x && y === b.buildings[i].y) &&
          a.cells.every((cell, i) => cell.state === b.cells[i].state && cell.x === b.cells[i].x && cell.y === b.cells[i].y);
 }

@@ -41,14 +41,23 @@ export interface Cell extends Place {
 }
 
 // notWater: this only works on water. nearChannel: there is water, but it is too close to where the ships go
-export type Verdict = 'ok' | 'noMoney' | 'needsClearing' | 'blocked' | 'nothing' | 'notWater' | 'nearChannel';
+// tooLarge: more places at once than can be worked out in good time
+export type Verdict = 'ok' | 'noMoney' | 'needsClearing' | 'blocked' | 'nothing' | 'notWater' | 'nearChannel' |
+                      'tooLarge';
+
+// Something with a zone in the middle: its top left tile, and the number of tiles along each side
+export interface Building extends Place {
+  size: number;
+}
 
 export interface Plan {
   verdict: Verdict;
   cost: number;
-  // What to outline: for a building all the tiles it covers, otherwise the places the tool is applied to, and any more
-  // that get destroyed along with them
+  // What to outline: for a building all the tiles it covers, for a road the places on its way. For the bulldozer only what
+  // it clears, which may be more than the places it is applied to
   cells: Cell[];
+  // Those that the bulldozer brings down
+  buildings: Building[];
   buildCount: number;
   blockedCount: number;
 }
@@ -77,6 +86,12 @@ const LINE_TOOLS: ToolName[] = ['road', 'rail', 'wire', 'bulldozer'];
 
 // Those are applied from one place to another, the others to one place
 export const isLineTool = (tool: ToolName) => LINE_TOOLS.indexOf(tool) !== -1;
+
+// Of those, this one clears everything in the rectangle between the two places
+export const isAreaTool = (tool: ToolName) => tool === 'bulldozer';
+
+// The most places to bulldoze at once. More would make the marks lag behind the finger. See docs/ui-area-bulldoze.md
+export const LARGEST_AREA = 1000;
 
 
 // The parts of GameMap that the tools use
@@ -169,6 +184,16 @@ export function findBulldozerTarget(map: TileMap, place: Place): Place {
 }
 
 
+// Finds the building that comes down when the bulldozer is applied right here. Null if there is none
+function findBuilding(map: TileMap, place: Place): Building | null {
+  const tile = map.getTile(place.x, place.y);
+  const value = tile.getValue();
+  const {zoneSize, deltaX, deltaY} = tile.isZone() ?
+    {deltaX: 0, deltaY: 0, zoneSize: ZoneUtils.checkZoneSize(value)} : ZoneUtils.checkBigZone(value);
+  return zoneSize === 0 ? null : {size: zoneSize, x: place.x + deltaX - 1, y: place.y + deltaY - 1};
+}
+
+
 export class Construction {
   // Called with the message for a sound when a building is blown up
   onSound: (message: string) => void = () => undefined;
@@ -176,6 +201,8 @@ export class Construction {
   private overlay: OverlayMap;
   private tools: any;
   private previewTools: any;
+  // What the bulldozer brought down since this was last emptied
+  private buildings: Building[] = [];
   // The sounds asked for by the bulldozer, which doesn't know yet whether there is money for it
   private explosions: string[] = [];
 
@@ -210,17 +237,24 @@ export class Construction {
 
   // What would happen? Changes nothing
   preview(tool: ToolName, places: Place[]): Plan {
+    if (isAreaTool(tool) && places.length > LARGEST_AREA) {
+      return {blockedCount: 0, buildCount: 0, buildings: [], cells: [], cost: 0, verdict: 'tooLarge'};
+    }
+
     let cost = 0;
     const budget = {totalFunds: Infinity, spend: (amount: number) => { cost += amount; }};
 
     this.overlay.clear();
     const states = withoutRandomness(() => this.apply(tool, places, this.overlay, this.previewTools[tool], budget));
-    const cells = isLineTool(tool) ? this.getLineCells(tool, places, states) : this.getBuildingCells(tool, places[0], states[0]);
+    const cells = isAreaTool(tool) ? this.getClearedCells(places, states) :
+      isLineTool(tool) ? places.map(({x, y}, i) => ({state: states[i], x, y})) :
+      this.getBuildingCells(tool, places[0], states[0]);
     const count = (state: CellState) => states.filter((s) => s === state).length;
-    const plan: Plan = {blockedCount: count('blocked'), buildCount: count('build'), cells, cost, verdict: 'ok'};
+    const plan: Plan = {blockedCount: count('blocked'), buildCount: count('build'), buildings: this.buildings, cells, cost,
+                        verdict: 'ok'};
 
-    if (tool === 'bulldozer') {
-      plan.buildCount = cells.filter((cell) => cell.state === 'build').length;
+    if (isAreaTool(tool)) {
+      plan.buildCount = cells.length;
     }
 
     if (plan.buildCount === 0) {
@@ -242,8 +276,19 @@ export class Construction {
 
   // Uses a tool on each of the places in turn, like dragging the mouse did in the original
   private apply(name: ToolName, places: Place[], map: TileMap, tool: any, budget: Budget): CellState[] {
+    const isBulldozer = name === 'bulldozer';
+    this.buildings = [];
     return places.map((place) => {
-      const target = name === 'bulldozer' ? findBulldozerTarget(map, place) : place;
+      if (isBulldozer) {
+        // Most of a large area may be bare land or water, where it is known to have no effect
+        const tile = map.getTile(place.x, place.y);
+        if (!tile.isBulldozable() && !tile.isZone() && tile.getValue() < RESBASE) {
+          return 'present';
+        }
+      }
+
+      const target = isBulldozer ? findBulldozerTarget(map, place) : place;
+      const building = isBulldozer ? findBuilding(map, target) : null;
       const state = this.isPresent(name, map, target) ? 'present' : 'blocked';
       this.explosions = [];
       tool.doTool(target.x, target.y);
@@ -251,6 +296,9 @@ export class Construction {
         return state;
       }
       this.explosions.forEach((message) => this.onSound(message));
+      if (building !== null) {
+        this.buildings.push(building);
+      }
       return 'build';
     });
   }
@@ -287,21 +335,18 @@ export class Construction {
     return cells;
   }
 
-  private getLineCells(tool: ToolName, places: Place[], states: CellState[]): Cell[] {
-    const cells: Cell[] = places.map(({x, y}, i) => ({state: states[i], x, y}));
+  // Along with the places that get cleared, the rest of any building there explodes too
+  private getClearedCells(places: Place[], states: CellState[]): Cell[] {
+    const cells: Cell[] = places.filter((_, i) => states[i] === 'build').map(({x, y}) => ({state: 'build', x, y}));
+    const toKey = ({x, y}: Place) => y * this.map.width + x;
+    const known: {[key: number]: boolean} = {};
+    cells.forEach((cell) => { known[toKey(cell)] = true; });
 
-    if (tool === 'bulldozer') {
-      // Buildings explode
-      this.overlay.getChanges().filter(({value}) => value >= TINYEXP && value < SOMETINYEXP).forEach(({x, y}) => {
-        const known = cells.filter((cell) => cell.x === x && cell.y === y)[0];
-        if (known) {
-          known.state = 'build';
-        } else {
-          cells.push({state: 'build', x, y});
-        }
-      });
-    }
-
+    this.overlay.getChanges().filter(({value}) => value >= TINYEXP && value < SOMETINYEXP).forEach((change) => {
+      if (!known[toKey(change)]) {
+        cells.push({state: 'build', x: change.x, y: change.y});
+      }
+    });
     return cells;
   }
 
@@ -338,4 +383,19 @@ export function findPath(start: Place, end: Place, isHorizontalFirst: boolean): 
   });
 
   return path;
+}
+
+
+// All the places in the rectangle with these two at opposite corners. In the same order whichever way it was drawn, as the
+// order decides what remains of the buildings
+export function findArea(start: Place, end: Place): Place[] {
+  const left = Math.min(start.x, end.x);
+  const right = Math.max(start.x, end.x);
+  const places: Place[] = [];
+  for (let y = Math.min(start.y, end.y); y <= Math.max(start.y, end.y); y++) {
+    for (let x = left; x <= right; x++) {
+      places.push({x, y});
+    }
+  }
+  return places;
 }

@@ -127,6 +127,7 @@ export const strings = {
   lineStart: '始',
   lineEnd: '終',
   chooseEnd: '終点を押してください',
+  chooseCorner: '対角の角を押してください',
   spent: (cost: number) => `−$${groupDigits(cost)}`,
   planTitle: (name: string, cost: number) => `${name} $${groupDigits(cost)}`,
   linePlanTitle: (name: string, count: number, cost: number) => `${name} ${count}マス $${groupDigits(cost)}`,
@@ -136,6 +137,8 @@ export const strings = {
   someBlocked: (count: number) => `${count}マスは建てられません`,
   alreadyThere: 'すでにあります',
   nothingToClear: '撤去できるものがありません',
+  includesBuildings: (count: number) => `建物${count}${count < 10 ? 'つ' : '個'}を含む`,
+  areaTooLarge: (limit: number) => `範囲が広すぎます(${groupDigits(limit)}マスまで)`,
   planChanged: '街の様子が変わりました。もう一度確かめてください',
 
   // What a place on the map is

@@ -200,16 +200,21 @@ async function checkEveryTool(browser, url) {
   await chooseTool(page, 'bulldozer');
   await tapTile(s, 14, 74);
   await picture(page, 'bulldoze-building');
-  check('bulldozer: marks the whole building', (await label(page)).includes('9マス'), await label(page));
+  check('bulldozer: marks the whole building, and says so', (await label(page)).includes('9マス') &&
+        (await label(page)).includes('建物1つを含む'), await label(page));
   checkBuilt('bulldozer: a building', await build(page), 1);
   check('bulldozer: nothing remains', await page.evaluate(() => {
     const {map} = window.oldCity.city;
     return [12, 13, 14].every((x) => [72, 73, 74].every((y) => map.getTileValue(x, y) >= 860));
   }));
   await lookAt(page, 10, 70);
+  // One tile, by pressing it once or twice
   await tapTile(s, 10, 67);
-  await tapTile(s, 10, 69);
-  checkBuilt('bulldozer: some road', await build(page), 3);
+  check('bulldozer: asks for the opposite corner', (await label(page)).includes('対角の角を押してください'));
+  checkBuilt('bulldozer: one tile', await build(page), 1);
+  await tapTile(s, 10, 68);
+  await tapTile(s, 10, 68);
+  checkBuilt('bulldozer: one tile, pressed twice', await build(page), 1);
   await tapTile(s, 5, 66);
   check('bulldozer: empty land has nothing to clear', !await isBuildEnabled(page));
   await cancel(page);
@@ -437,6 +442,145 @@ async function checkLines(browser, url) {
 
   check('line: nothing else was paid for', before.funds - (await state(page)).funds === 370 + 100 + 70);
   await finish(s, 'lines');
+}
+
+
+// The bulldozer clears a rectangle
+async function checkAreas(browser, url) {
+  const s = await open(browser, url, DEVICES.iphone14);
+  const {page, touch} = s;
+  await newCity(page);
+  await prepareMap(page);
+  const marked = () => page.evaluate(() => {
+    const {start, end, plan} = window.oldCity.placement;
+    return {start, end, verdict: plan && plan.verdict, buildings: plan && plan.buildings.length};
+  });
+  const values = (left, top, right, bottom) => page.evaluate(([x1, y1, x2, y2]) => {
+    const result = [];
+    for (let y = y1; y <= y2; y++)
+      for (let x = x1; x <= x2; x++)
+        result.push(window.oldCity.city.map.getTileValue(x, y));
+    return result;
+  }, [left, top, right, bottom]);
+  await page.evaluate(() => {
+    const {map} = window.oldCity.city;
+    map.putZone(56, 26, 244, 3);
+    map.putZone(52, 30, 750, 4);
+    map.putZone(56, 40, 716, 6);
+  });
+  await chooseTool(page, 'bulldozer');
+
+  // Trees and bare land
+  await lookAt(page, 50, 20);
+  let before = await state(page);
+  await tapTile(s, 47, 16);
+  await tapTile(s, 52, 21);
+  check('area: only counts what can be cleared', (await label(page)).includes('18マス $18') &&
+        !(await label(page)).includes('建物'), await label(page));
+  check('area: has no corner to turn', !await page.locator('#turnButton').isVisible());
+  check('area: marking changes nothing', isSame(before, await state(page)));
+  await picture(page, 'area');
+
+  // Pressing the map moves the corner, wherever it is
+  await tapTile(s, 48, 18);
+  check('area: pressing inside moves the corner', (await label(page)).includes('6マス $6') &&
+        isSame(before, await state(page)), await label(page));
+  await tapTile(s, 45, 14);
+  check('area: the corner can be on any side', (await label(page)).includes('9マス $9'), await label(page));
+  const from = await screenPoint(page, 45, 14);
+  const to = await screenPoint(page, 49, 19);
+  await touch.gesture([from], [to]);
+  await pause(GUARD);
+  check('area: the corner can be dragged', (await label(page)).includes('12マス $12'), await label(page));
+  await cancel(page);
+  check('area: cancelling changes nothing', isSame(before, await state(page)) && (await marked()).start === null);
+
+  // Dragging from the first corner
+  await tapTile(s, 47, 16);
+  await touch.gesture([await screenPoint(page, 47, 16)], [await screenPoint(page, 49, 18)]);
+  await pause(GUARD);
+  checkBuilt('area: dragging from the first corner draws it', await build(page), 9);
+  check('area: clears exactly that', (await values(46, 15, 50, 19)).join() ===
+        [37, 37, 37, 37, 0, 37, 0, 0, 0, 0, 37, 0, 0, 0, 0, 37, 0, 0, 0, 0, 37, 37, 37, 37, 0].join());
+
+  // Buildings, of which some are only partly in the area
+  await lookAt(page, 53, 27);
+  before = await state(page);
+  await tapTile(s, 48, 24);
+  await tapTile(s, 56, 29);
+  const shown = await label(page);
+  check('area: tells how many buildings are in it', shown.includes('建物2つを含む') && (await marked()).buildings === 2,
+        shown.replace(/\n/g, ' / '));
+  await picture(page, 'area-buildings');
+  await tapTile(s, 56, 26);
+  await tapTile(s, 56, 29);
+  check('area: with buildings, pressing the map never clears it', isSame(before, await state(page)));
+  // 12 trees, 6 tiles of the house, and 4 of the power plant
+  checkBuilt('area: with buildings, the button does', await build(page), 22);
+  const isRubble = (value) => value >= 860 && value < 868;
+  check('area: buildings partly in it come down altogether', (await values(57, 25, 57, 27)).every(isRubble) &&
+        (await values(51, 30, 54, 32)).every(isRubble));
+  // The first tile of each is used up for blowing it up
+  check('area: the rubble in it is cleared, but for one tile per building',
+        (await values(51, 29, 54, 29)).filter(isRubble).length === 1 &&
+        (await values(55, 25, 56, 27)).filter(isRubble).length === 1);
+  check('area: others stay', (await values(56, 40, 56, 40))[0] === 716);
+
+  // Land and river
+  await lookAt(page, 62, 70);
+  await tapTile(s, 57, 68);
+  await tapTile(s, 64, 72);
+  checkBuilt('area: skips bare land and water', await build(page), 3);
+  await tapTile(s, 57, 66);
+  await tapTile(s, 60, 68);
+  check('area: may have nothing to clear', (await label(page)).includes('撤去できるものがありません') &&
+        !await isBuildEnabled(page));
+  await cancel(page);
+
+  // Without money
+  await setFunds(page, 5);
+  await lookAt(page, 44, 50);
+  before = await state(page);
+  await tapTile(s, 42, 50);
+  await tapTile(s, 44, 51);
+  check('area: without enough money, says so and refuses', (await label(page)).includes('資金が足りません') &&
+        price(await label(page)) === 6 && !await isBuildEnabled(page));
+  await picture(page, 'area-no-money');
+  await tapTile(s, 43, 51);
+  check('area: a smaller one can be paid for', await isBuildEnabled(page));
+  await cancel(page);
+  check('area: none of this costs anything', isSame(before, await state(page)));
+
+  // All of the map
+  await setFunds(page, 1000000);
+  await page.evaluate(() => {
+    const c = window.oldCity.camera;
+    c.tileSize = c.minTileSize;
+    c.centreOn(60, 50);
+    window.oldCity.needsRender = true;
+  });
+  await pause(200);
+  before = await state(page);
+  await tapTile(s, 50, 45);
+  const longest = await page.evaluate(() => {
+    const g = window.oldCity;
+    window.longest = 0;
+    g.onFrame = (duration) => { window.longest = Math.max(window.longest, duration); };
+    const start = performance.now();
+    g.placement.start = {x: 0, y: 0};
+    g.placement.setEnd({x: 119, y: 99}, performance.now());
+    g.updatePlan();
+    return performance.now() - start;
+  });
+  await pause(1000);
+  check('area: all of the map is refused, with the reason', (await label(page)).includes('範囲が広すぎます(1,000マスまで)') &&
+        !await isBuildEnabled(page) && isSame(before, await state(page)), await label(page));
+  const frame = await page.evaluate(() => window.longest);
+  check('area: all of the map does not freeze the game', longest < 100 && frame < 100,
+        `${longest.toFixed(1)}ms, longest frame ${frame.toFixed(1)}ms`);
+  await picture(page, 'area-too-large');
+  await cancel(page);
+  await finish(s, 'areas');
 }
 
 
@@ -770,6 +914,33 @@ async function measurePlans(browser, url) {
   });
   check('speed: planning the longest possible road, on a processor slowed down 4 times', times[20] < 16,
         `median ${times[20].toFixed(1)}ms, longest ${times[39].toFixed(1)}ms`);
+
+  // The largest area, full of trees or of buildings
+  for (const kind of ['trees', 'houses']) {
+    const areaTimes = await page.evaluate((what) => {
+      const {city, placement} = window.oldCity;
+      for (let y = 0; y < 100; y++)
+        for (let x = 0; x < 120; x++)
+          city.map.setTile(x, y, what === 'trees' ? 37 : 0, what === 'trees' ? 0x3000 : 0);
+      for (let y = 1; what === 'houses' && y < 99; y += 3)
+        for (let x = 1; x < 119; x += 3)
+          city.map.putZone(x, y, 244, 3);
+      placement.selectTool('bulldozer');
+      placement.press({x: 0, y: 0}, 0, 'none');
+      placement.setEnd({x: 39, y: 24}, 0);
+      const result = [];
+      for (let i = 0; i < 40; i++) {
+        const start = performance.now();
+        placement.refresh();
+        result.push(performance.now() - start);
+      }
+      const isPlanned = placement.plan.buildCount >= 1000;
+      placement.selectTool(null);
+      return isPlanned ? result.sort((a, b) => a - b) : null;
+    }, kind);
+    check(`speed: planning the largest area full of ${kind}, slowed down 4 times`, areaTimes !== null && areaTimes[20] < 25,
+          areaTimes && `median ${areaTimes[20].toFixed(1)}ms, longest ${areaTimes[39].toFixed(1)}ms`);
+  }
   await finish(s, 'speed');
 }
 
@@ -871,6 +1042,14 @@ async function checkScreens(browser, url) {
     await tapTile(s, 82, 40);
     await report('road with a corner');
     await cancel(page);
+    await chooseTool(page, 'bulldozer');
+    await lookAt(page, 24, 24);
+    await tapTile(s, 22, 24 - across);
+    await tapTile(s, 27, 24);
+    await report('area');
+    await cancel(page);
+    await chooseTool(page, 'road');
+    await lookAt(page, 80, 40);
     await setFunds(page, 5);
     await tapTile(s, 78, 39);
     await report('no money');
@@ -884,6 +1063,7 @@ run(async (browser, url) => {
   await checkEveryTool(browser, url);
   await checkHandling(browser, url);
   await checkLines(browser, url);
+  await checkAreas(browser, url);
   await checkInspection(browser, url);
   await checkAnnouncements(browser, url);
   await checkLiving(browser, url);

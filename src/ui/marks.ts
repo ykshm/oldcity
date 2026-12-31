@@ -5,7 +5,7 @@
  *
  */
 
-import { Place } from './construction';
+import { Cell, Place, Plan } from './construction';
 import { prepareText } from './fonts';
 import { Frame } from './mapView';
 import { Built, Placement } from './placement';
@@ -75,7 +75,7 @@ export class Marks {
   }
 
   private paintPlan(context: CanvasRenderingContext2D, frame: Frame) {
-    const {isBuildable, isLine, plan, start, end} = this.placement;
+    const {isArea, isBuildable, isLine, plan, start, end} = this.placement;
     const ratio = frame.pixelRatio;
     if (plan === null || start === null) {
       return;
@@ -92,13 +92,18 @@ export class Marks {
       return;
     }
 
+    if (isArea) {
+      this.paintArea(context, frame, plan, start, end || start);
+      this.paintEnds(context, frame, isBuildable || plan.verdict === 'nothing' ? BLUE : RED);
+      return;
+    }
+
     // Far away, only the colours fit
     const isLarge = frame.tileSize >= 8 * ratio;
     const isAffordable = plan.verdict !== 'noMoney';
     for (const cell of plan.cells) {
       const box = getBox(frame, cell, cell);
-      if (box.x > context.canvas.width || box.y > context.canvas.height || box.x + box.width < 0 ||
-          box.y + box.height < 0) {
+      if (!isOnCanvas(context, box)) {
         continue;
       }
 
@@ -113,11 +118,41 @@ export class Marks {
       }
     }
 
-    const colour = isBuildable || plan.verdict === 'nothing' ? BLUE : RED;
+    this.paintEnds(context, frame, isBuildable || plan.verdict === 'nothing' ? BLUE : RED);
+  }
+
+  private paintEnds(context: CanvasRenderingContext2D, frame: Frame, colour: string) {
+    const {start, end} = this.placement;
     if (end !== null) {
-      paintEnd(context, getBox(frame, end, end), strings.lineEnd, colour, ratio);
+      paintEnd(context, getBox(frame, end, end), strings.lineEnd, colour, frame.pixelRatio);
     }
-    paintEnd(context, getBox(frame, start, start), strings.lineStart, colour, ratio);
+    if (start !== null) {
+      paintEnd(context, getBox(frame, start, start), strings.lineStart, colour, frame.pixelRatio);
+    }
+  }
+
+  // The rectangle, what gets cleared in it, and the outline of every building that comes down, parts of which may be
+  // outside. There can be far too many tiles to outline each of them
+  private paintArea(context: CanvasRenderingContext2D, frame: Frame, plan: Plan, start: Place, end: Place) {
+    const ratio = frame.pixelRatio;
+    const isRed = plan.verdict === 'noMoney' || plan.verdict === 'tooLarge';
+    const colour = isRed ? RED : BLUE;
+    const box = getBox(frame, {x: Math.min(start.x, end.x), y: Math.min(start.y, end.y)},
+                       {x: Math.max(start.x, end.x), y: Math.max(start.y, end.y)});
+
+    fillCells(context, frame, plan.cells, isRed ? RED_FILL : BLUE_FILL);
+    if (isRed) {
+      hatch(context, clip(context, box), ratio);
+    }
+    for (const {x, y, size} of plan.buildings) {
+      const outline = getBox(frame, {x, y}, {x: x + size - 1, y: y + size - 1});
+      if (isOnCanvas(context, outline)) {
+        strokeInside(context, outline, WHITE, ratio, 0);
+        strokeInside(context, outline, colour, 2 * ratio, ratio);
+      }
+    }
+    strokeInside(context, box, WHITE, 1.5 * ratio, -1.5 * ratio);
+    strokeInside(context, box, colour, 3 * ratio, 0);
   }
 
   private paintBuilt(context: CanvasRenderingContext2D, frame: Frame, built: Built, elapsed: number) {
@@ -126,16 +161,17 @@ export class Marks {
 
     if (elapsed < FLASH_TIME) {
       context.globalAlpha = 0.85 * (1 - elapsed / FLASH_TIME);
-      cells.forEach((cell) => fill(context, getBox(frame, cell, cell), WHITE));
+      fillCells(context, frame, cells, WHITE);
     }
 
     if (built.cost === 0) {
       return;
     }
 
-    // What it cost floats up from the last tile of a road, or the middle of a building
+    // What it cost floats up from the last tile of a road, or the middle of a building or of what can be seen of an area
     const last = cells[cells.length - 1];
-    const box = this.isLine(built) ? getBox(frame, last, last) : getBox(frame, cells[0], last);
+    const box = this.isLine(built) ? getBox(frame, last, last) :
+      built.tool === 'bulldozer' ? clip(context, getOuterBox(frame, cells)) : getBox(frame, cells[0], last);
     const share = Math.min(elapsed / SPENT_TIME, 1);
     const x = box.x + box.width / 2;
     const y = box.y + (this.isLine(built) ? 0 : box.height / 2) - SPENT_RISE * share * ratio;
@@ -163,6 +199,45 @@ function getBox({tileSize, originX, originY}: Frame, first: Place, last: Place):
   const y = Math.round(first.y * tileSize) - originY;
   return {x, y, width: Math.round((last.x + 1) * tileSize) - originX - x,
           height: Math.round((last.y + 1) * tileSize) - originY - y};
+}
+
+
+// The smallest box around all of the cells
+function getOuterBox(frame: Frame, cells: Cell[]): Box {
+  const xs = cells.map(({x}) => x);
+  const ys = cells.map(({y}) => y);
+  return getBox(frame, {x: Math.min(...xs), y: Math.min(...ys)}, {x: Math.max(...xs), y: Math.max(...ys)});
+}
+
+
+function isOnCanvas({canvas}: CanvasRenderingContext2D, box: Box): boolean {
+  return box.x <= canvas.width && box.y <= canvas.height && box.x + box.width >= 0 && box.y + box.height >= 0;
+}
+
+
+// The part of the box on the canvas, or the box itself if it is elsewhere
+function clip(context: CanvasRenderingContext2D, box: Box): Box {
+  if (!isOnCanvas(context, box)) {
+    return box;
+  }
+  const x = Math.max(box.x, 0);
+  const y = Math.max(box.y, 0);
+  return {x, y, width: Math.min(box.x + box.width, context.canvas.width) - x,
+          height: Math.min(box.y + box.height, context.canvas.height) - y};
+}
+
+
+// All in one go, as there can be many
+function fillCells(context: CanvasRenderingContext2D, frame: Frame, cells: Cell[], colour: string) {
+  context.beginPath();
+  for (const cell of cells) {
+    const box = getBox(frame, cell, cell);
+    if (isOnCanvas(context, box)) {
+      context.rect(box.x, box.y, box.width, box.height);
+    }
+  }
+  context.fillStyle = colour;
+  context.fill();
 }
 
 
