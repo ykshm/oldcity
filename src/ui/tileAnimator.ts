@@ -6,7 +6,7 @@
  */
 
 import { AnimationManager } from '../animationManager';
-import { ANIMBIT, BIT_MASK, POWERBIT, ZONEBIT } from '../tileFlags';
+import { ANIMBIT, POWERBIT, unpackValue, ZONEBIT } from '../tileFlags';
 import { LASTTINYEXP, LIGHTNINGBOLT, TILE_COUNT, TINYEXP } from '../tileValues';
 import { TileUtils } from '../tileUtils';
 
@@ -84,14 +84,14 @@ export class TileAnimator {
   // Returns the picture for the tile at the given place. The value includes the tile's flags
   getFrame(rawValue: number, x: number, y: number): number {
     if ((rawValue & (ANIMBIT | ZONEBIT)) === 0) {
-      return rawValue & BIT_MASK;
+      return unpackValue(rawValue);
     }
 
     if (this.isBlinking && (rawValue & ZONEBIT) !== 0 && (rawValue & POWERBIT) === 0) {
       return LIGHTNINGBOLT;
     }
 
-    const value = rawValue & BIT_MASK;
+    const value = unpackValue(rawValue);
     if ((rawValue & ANIMBIT) === 0) {
       return value;
     }

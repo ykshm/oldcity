@@ -29,3 +29,16 @@ export const ALLBITS   = POWERBIT | CONDBIT | BURNBIT | BULLBIT | ANIMBIT | ZONE
 export const BIT_START = 0x400;
 export const BIT_END = 0x8000;
 export const BIT_MASK = BIT_START - 1;
+
+// A tile's value and its flags are kept in one number. The flags start at bit 10, so of a value of 1024 or more (up to
+// 2047) the highest bit goes above them, to bit 16. Smaller values are kept as they are, and so is TILE_INVALID
+const HIGH_VALUE_BIT = 0x400;
+const HIGH_VALUE_SHIFT = 6;
+
+export const packValue = (value: number): number =>
+  value < 0 ? value : (value & BIT_MASK) | ((value & HIGH_VALUE_BIT) << HIGH_VALUE_SHIFT);
+
+// The value alone, of a number that may include flags
+export const unpackValue = (combined: number): number =>
+  combined < 0 ? combined & BIT_MASK :
+                 (combined & BIT_MASK) | ((combined >>> HIGH_VALUE_SHIFT) & HIGH_VALUE_BIT);

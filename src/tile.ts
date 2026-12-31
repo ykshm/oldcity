@@ -32,7 +32,7 @@ export class Tile {
 
   constructor(value: number = DIRT, flags: number = 0) {
     this.validateArguments(value, flags, "Tile constructor");
-    this.value = value | flags;
+    this.value = TileFlags.packValue(value) | flags;
   }
 
   getValue(): number {
@@ -58,6 +58,8 @@ export class Tile {
     this.value |= flags;
   }
 
+  // Takes either a value alone, or one with flags as from getRawValue. In the latter form, 1024 and up look different (see
+  // packValue), so those can't be given alone: 1028 would be taken for tile 4 with the flag of a zone. Use set for them
   setValue(desiredValue: number) {
     if (desiredValue < TILE_INVALID) {
       throw new Error(`setValue called with out-of-range value ${desiredValue}`);
@@ -93,7 +95,7 @@ export class Tile {
   set(value: number, flags: number) {
     this.validateArguments(value, flags, "set");
 
-    this.value = value | flags;
+    this.value = TileFlags.packValue(value) | flags;
   }
 
   isAnimated(): boolean {
@@ -143,7 +145,7 @@ export class Tile {
   }
 
   private valueFromCombinedValue(value: number): number {
-    return value & TileFlags.BIT_MASK;
+    return TileFlags.unpackValue(value);
   }
 
   private flagsFromCombinedValue(value: number): number {

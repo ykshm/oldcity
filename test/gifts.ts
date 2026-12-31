@@ -231,9 +231,8 @@ describe("the buildings", () => {
 
         for (let i = 0; i < 9; i++) {
             const [x, y] = [X - 1 + i % 3, Y - 1 + Math.floor(i / 3)];
-            const value = map.getTile(x, y).getRawValue();
-            expect(value & F.BIT_MASK).toBe(giftOf(id).firstTile + i);
-            expect(value & ~F.BIT_MASK).toBe(map.getTile(x + 10, y).getRawValue() & ~F.BIT_MASK);
+            expect(map.getTileValue(x, y)).toBe(giftOf(id).firstTile + i);
+            expect(map.getTileFlags(x, y)).toBe(map.getTileFlags(x + 10, y));
         }
         expect(findGiftsOnMap(map)).toEqual([{id, isPowered: false, x: X, y: Y}]);
 

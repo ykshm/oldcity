@@ -25,6 +25,10 @@ describe("tile animation on the new screen", () => {
         map.setTile(5, 0, 80, 0);                     // Would be animated, but isn't
         map.setTile(6, 0, 244, ZONE);                 // Without power
         map.setTile(7, 0, 244, ZONE | POWERED);
+        map.setTile(0, 1, 1024, 0);                   // From here on, the values are above the flags
+        map.setTile(1, 1, 1028, ZONE);
+        map.setTile(2, 1, 1028, ZONE | POWERED);
+        map.setTile(3, 1, 1087, ANIMATED);
         return map;
     };
 
@@ -50,6 +54,20 @@ describe("tile animation on the new screen", () => {
 
             expect(frames).toEqual(expected);
         }
+    });
+
+    it("should show the pictures of values that don't fit below the flags", () => {
+        const map = makeMap();
+        const animator = new TileAnimator(map);
+        const show = (now: number) => {
+            animator.advance(now, false);
+            return [0, 1, 2, 3].map((x) => animator.getFrame(map.getTile(x, 1).getRawValue(), x, 1));
+        };
+        // The one without power blinks
+        const LIGHTNING = 827;
+        expect(show(1000)).toEqual([1024, LIGHTNING, 1028, 1087]);
+        expect(show(1600)).toEqual([1024, 1028, 1028, 1087]);
+        expect(show(2200)).toEqual([1024, LIGHTNING, 1028, 1087]);
     });
 
     const expectFiveFramesASecond = (Animator: typeof TileAnimator, rate: number) => {
