@@ -153,6 +153,18 @@
   - 着手のときに決める点: 入れる建物と条件と効果、保存の形式、回帰テストの扱い(プレゼントを使わない筋書きの値は変えない)。
   - 絵の条件: SFC版の絵や、SFC版に固有の建物やキャラクターの見た目をまねない。生成に使うサービスの利用条件が、GPLv3 での配布を妨げないことを確かめ、出所を `docs/UPSTREAM.md` に記録する。タイルは16px の格子で、今のタイル画像の色数と描き方に合わせる。
 
+### 持ち主の決定と作業(2026-12-31)
+
+- タイルの動きは1秒5枚でよい(固定済み、84adfb6)。
+- 絵: Gemini が `art/gifts-1` に市長公邸3案と図書館3案を置いた。6枚とも `scripts/art/check.py` に合格。持ち主の決定: 市長公邸は案 c を採用。図書館は作り直させている。絵のライセンスは問題ない(持ち主が確認)。
+  - 市長公邸の案 c を `images/tiles.png` のタイル 956〜964 に組み込んだ(4cddec3)。変わったのは9枚だけ(`install.py --compare`)。出所は `docs/UPSTREAM.md` に記録。`art/gifts/incoming/mayor-house/` も作業ブランチに取り込んだ。残りの8種類は仮の絵のまま。
+  - 絵が届いたときの手順: `git fetch origin art/gifts-1`、`git archive` でスクラッチに取り出す、`check.py`、`preview.py` で見本を作り持ち主に見せる、採用が決まったら `accepted/<ID>.png` に写し、`install.py` で写しを作って `images/tiles.png` を置き換え、`docs/UPSTREAM.md` に1行足す。
+- `tsconfig.json` に `exclude`(`tools` など)を足した(82ce26f)。`tools/` に取得した他のソースが型の検査に入り、ビルドが失敗したため。
+- 効果音: 持ち主が「欲しい、先に付けたい」と言った。調査は済み(164ed49、`docs/sound-survey.md`)。元のゲームの GPL 公開版(SimHacker/micropolis)の WAV を使える(同じ GPLv3 と追加条件。EA の著作権表示の追記が要る)。一番の制約は、iPhone の消音が入っていると鳴らないこと。
+  - 主の会話が仮に決めた点(持ち主の確認は未了): 道具の音は元と同じ声「O」「A」「E」、設定「効果音」の最初の値は入、消音スイッチに従う(他のアプリの音楽を止めない)。
+  - 区切り1(音の部品、設定、道具と画面の操作の音)を実装中。詳細は `docs/sound-implementation.md` の予定。区切り2(災害、乗り物、お知らせの音。`src/messages.ts` と `src/spriteManager.js` の小さい変更が要る)は、区切り1の実機確認の後。
+- PC で開くと、マウスで移動と建設はできるが、拡大縮小の手段が無い(ホイールにもボタンにも対応していない)。対象外としている。
+
 ## Cloudflare Pages(2026-12-30 に持ち主が別のチャットで設定)
 
 - プロジェクト名 `oldcity`、アドレス https://oldcity.pages.dev 。種類は Pages(作成画面の「Continue to Pages」から作った)。
