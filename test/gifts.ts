@@ -860,18 +860,17 @@ describe("the landfill", () => {
         for (let bank = T.FIRSTRIVEDGE; bank <= T.LASTRIVEDGE; bank++) {
             expect(tryOn((map) => map.setTile(X, Y, bank, F.BULLBIT))).toEqual(DONE);
         }
-        // Next to a road, which must not try to connect, banks and the channel
+        // Next to a road, which must not try to connect, and banks
         expect(tryOn((map) => {
             fill(map, X - 2, Y - 2, X - 2, Y + 2, T.ROADS + 1, F.BULLBIT | F.BURNBIT);
             fill(map, X - 1, Y - 2, X + 2, Y - 2, 13, F.BULLBIT);
-            fill(map, X + 2, Y - 1, X + 2, Y + 2, T.CHANNEL);
         })).toEqual(DONE);
         // Whether the bulldozer works by itself doesn't matter
         BaseTool.setAutoBulldoze(false);
         expect(tryOn((map) => map.setTile(X, Y, 9, F.BULLBIT))).toEqual(DONE);
     });
 
-    it.each([["land", T.DIRT], ["trees", 37], ["rubble", T.RUBBLE], ["a channel", T.CHANNEL], ["a bridge", T.HBRIDGE],
+    it.each([["land", T.DIRT], ["trees", 37], ["rubble", T.RUBBLE], ["a bridge", T.HBRIDGE],
              ["another bridge", T.VBRIDGE], ["an open bridge", T.BRWV], ["a railway", T.HRAIL], ["another railway", T.VRAIL],
              ["a wire", T.HPOWER], ["another wire", T.VPOWER], ["a road", T.ROADS], ["a flood", T.FLOOD],
              ["a building", 1028]] as Array<[string, number]>)("should not work with %s among it", (_, tile) => {
@@ -880,6 +879,24 @@ describe("the landfill", () => {
         }
         // Next to it, it is no obstacle
         expect(tryOn((map) => map.setTile(X + 2, Y, tile, 0))).toEqual(DONE);
+    });
+
+    it("should keep away from the channel, by one tile on all sides", () => {
+        for (let dx = -4; dx <= 4; dx++) {
+            for (let dy = -4; dy <= 4; dy++) {
+                const isNear = Math.max(Math.abs(dx), Math.abs(dy)) <= 2;
+                expect([dx, dy, tryOn((map) => map.setTile(X + dx, Y + dy, T.CHANNEL, 0))])
+                    .toEqual([dx, dy, isNear ? {...REFUSED, verdict: "nearChannel"} : DONE]);
+            }
+        }
+        // Land is the better reason, as moving away from the channel isn't enough
+        expect(tryOn((map) => {
+            map.setTile(X + 2, Y, T.CHANNEL, 0);
+            map.setTile(X - 1, Y, T.DIRT, 0);
+        })).toEqual(REFUSED);
+        // At the edge of the map
+        expect(tryOn((map) => map.setTile(3, 3, T.CHANNEL, 0), {x: 1, y: 1}).verdict).toBe("nearChannel");
+        expect(tryOn((map) => map.setTile(4, 4, T.CHANNEL, 0), {x: 1, y: 1})).toEqual(DONE);
     });
 
     it("should not reach beyond the map", () => {
@@ -901,7 +918,7 @@ describe("the landfill", () => {
             fill(map, 60, 70, 119, 70, T.CHANNEL);
             if (hasLandfill) {
                 const {landfill} = GameTools(map);
-                for (const [x, y] of [[20, 18], [23, 22], [40, 18], [58, 40], [62, 43], [80, 68], [90, 72]]) {
+                for (const [x, y] of [[20, 17], [23, 23], [40, 17], [57, 40], [63, 43], [80, 67], [90, 73]]) {
                     landfill.doTool(x, y);
                     expect(landfill.modifyIfEnoughFunding({spend: () => undefined, totalFunds: 0})).toBe(true);
                 }

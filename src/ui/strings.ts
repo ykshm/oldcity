@@ -378,10 +378,11 @@ export const strings = {
       requirement: (stages: number[], places: number, freeLand: number | null) => [
         `空き地が${stages.map(groupDigits).join('、')}マスを下回るごとに、${places}区画`,
       ].concat(freeLand === null ? [] : `今の空き地 ${groupDigits(freeLand)}マス`),
-      effects: ['水を3×3マスずつ平地にする', '船の通る水路は埋められない'],
+      effects: ['水を3×3マスずつ平地にする', '船の通り道と、そのそばは埋められない'],
       build: '埋め立てる',
       placeHint: '水の上で場所を選んで「埋め立てる」を押してください',
       waterOnly: '水の上だけに置けます',
+      nearChannel: '船の通り道のそばには置けません',
     },
   },
 

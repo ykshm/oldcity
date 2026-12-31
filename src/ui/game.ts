@@ -454,7 +454,7 @@ export class Game {
     }
     if (plan.verdict === 'noMoney') {
       sounds.play(NO_MONEY_CUE);
-    } else if (plan.verdict === 'needsClearing' || plan.verdict === 'blocked' || plan.verdict === 'notWater') {
+    } else if (['needsClearing', 'blocked', 'notWater', 'nearChannel'].indexOf(plan.verdict) !== -1) {
       sounds.play(CLEAR_FIRST_CUE);
     }
   }

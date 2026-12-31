@@ -10,7 +10,7 @@ import { PresentId } from '../giftTable';
 import { Random } from '../random';
 import { TileUtils } from '../tileUtils';
 import { AIRPORT, BRWH, DIRT, HRAILROAD, HROADPOWER, LASTPOWER, LASTRAIL, POWERBASE, RAILBASE, RAILHPOWERV, RAILVPOWERH,
-         RESBASE, ROADBASE, SOMETINYEXP, TINYEXP, VRAILROAD, VROADPOWER } from '../tileValues';
+         RESBASE, ROADBASE, SOMETINYEXP, TINYEXP, VRAILROAD, VROADPOWER, WATER_HIGH, WATER_LOW } from '../tileValues';
 import { ZoneUtils } from '../zoneUtils';
 
 /*
@@ -39,8 +39,8 @@ export interface Cell extends Place {
   state: CellState;
 }
 
-// notWater: this only works on water
-export type Verdict = 'ok' | 'noMoney' | 'needsClearing' | 'blocked' | 'nothing' | 'notWater';
+// notWater: this only works on water. nearChannel: there is water, but it is too close to where the ships go
+export type Verdict = 'ok' | 'noMoney' | 'needsClearing' | 'blocked' | 'nothing' | 'notWater' | 'nearChannel';
 
 export interface Plan {
   verdict: Verdict;
@@ -297,7 +297,9 @@ export class Construction {
     }
 
     if (tool === 'landfill') {
-      return 'notWater';
+      const isWater = plan.cells.map(({x, y}) => this.map.getTileValue(x, y))
+        .every((value) => value >= WATER_LOW && value <= WATER_HIGH);
+      return isWater ? 'nearChannel' : 'notWater';
     }
 
     // Only things that the bulldozer can clear are in the way

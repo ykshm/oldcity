@@ -639,7 +639,16 @@ async function checkLandfill(browser, url) {
   check('landfill: on land, it is refused', await isRefused());
   await lookAt(page, 28, 50);
   await pressMap(page, 29, 50);
-  check('landfill: on the channel, it is refused', await isRefused());
+  const isTooClose = async () => await text(page, 'planNote') === '船の通り道のそばには置けません' &&
+    await page.locator('#buildButton').isDisabled();
+  check('landfill: on the channel, it is refused', await isTooClose(), await text(page, 'planNote'));
+  await pressMap(page, 28, 53);
+  check('landfill: next to the channel, it is refused', await isTooClose(), await text(page, 'planNote'));
+  faults = await checkLayout(page);
+  check('landfill: the reason fits', faults.length === 0, faults.join('; '));
+  await picture(page, 'show/landfill-near-channel');
+  await pressMap(page, 27, 56);
+  check('landfill: one tile away from it, it is not', await page.locator('#buildButton').isEnabled());
 
   await lookAt(page, 20, 50);
   await pressMap(page, 18, 50);
@@ -732,9 +741,10 @@ async function checkTown(browser, url) {
   await pause(2500);
   check('town: is built', JSON.stringify(await find(page, 960)) === JSON.stringify({x: 61, y: 22}));
   // Next to the other buildings, it gets power within two months, as that isn't looked at every time
+  // By then there might be another gift, and its sheet could open before anything here can prevent it
+  await page.evaluate(() => { window.oldCity.city.hasGifts = false; });
   await passMonths(page, 3);
-  // By then there may be another gift, which would open its sheet
-  await page.evaluate(() => { window.oldCity.newGifts = []; });
+  await page.evaluate(() => { window.oldCity.city.hasGifts = true; });
   await pause(1000);
   check('town: has power', await page.evaluate(() => window.oldCity.city.simulation.gifts.isPowered('mayor-house')));
   await page.evaluate(() => {

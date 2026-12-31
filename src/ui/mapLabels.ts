@@ -74,6 +74,8 @@ export class MapLabels {
       }
     } else if (plan.verdict === 'notWater') {
       notes.push(strings.gifts.landfill.waterOnly);
+    } else if (plan.verdict === 'nearChannel') {
+      notes.push(strings.gifts.landfill.nearChannel);
     } else if (plan.verdict === 'blocked') {
       notes.push(strings.cannotBuild);
     } else if (plan.blockedCount > 0) {
