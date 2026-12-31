@@ -1,0 +1,390 @@
+# Programmatic pixel-art generator for library proposals a, b, and c (48x48, 14-colour palette).
+# Uses strict 1:1 (45-degree down-left) oblique cabinet projection and 1990s Micropolis pixel conventions.
+# usage: python3 -I art/gifts/incoming/library/source/library-draw.txt art/gifts/incoming/library
+
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+
+def make_canvas():
+    g = [['g'] * SIZE for _ in range(SIZE)]
+
+    def put(x, y, c):
+        if 0 <= x < SIZE and 0 <= y < SIZE:
+            g[y][x] = c
+
+    def hline(x0, x1, y, c):
+        for x in range(x0, x1 + 1):
+            put(x, y, c)
+
+    def vline(x, y0, y1, c):
+        for y in range(y0, y1 + 1):
+            put(x, y, c)
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            hline(x0, x1, y, c)
+
+    return g, put, hline, vline, rect
+
+
+def render_flat_block(g, put, hline, vline, rect, rx0, ry0, rx1, ry1, H,
+                      roof_col='d', parapet_lit='w', parapet_top='l', parapet_east='m',
+                      left_wall='w', left_win='m', front_wall='l', cast_shadow=True, left_wall_y0=None):
+    if cast_shadow:
+        for dy in range(1, 4):
+            for sx in range(rx0 - H + dy, min(45, rx1 + 3)):
+                sy = ry1 + H + dy
+                if 2 <= sx <= 45 and 2 <= sy <= 45:
+                    if g[sy][sx] == 'g':
+                        g[sy][sx] = 'G'
+                    elif g[sy][sx] == 'm':
+                        g[sy][sx] = 'd'
+        for k in range(0, H + 1):
+            sy = ry1 + k
+            for sx in range(rx1 - k + 1, min(45, rx1 + 3)):
+                if 2 <= sx <= 45 and 2 <= sy <= 45:
+                    if g[sy][sx] == 'g':
+                        g[sy][sx] = 'G'
+                    elif g[sy][sx] == 'm':
+                        g[sy][sx] = 'd'
+        for sy in range(ry0 + 2, ry1 + 1):
+            for sx in range(rx1 + 1, min(45, rx1 + 3)):
+                if 2 <= sx <= 45 and 2 <= sy <= 45:
+                    if g[sy][sx] == 'g':
+                        g[sy][sx] = 'G'
+                    elif g[sy][sx] == 'm':
+                        g[sy][sx] = 'd'
+
+    wy0 = ry0 if left_wall_y0 is None else left_wall_y0
+    win_ks = (2, 4) if H >= 5 else (2,)
+    for k in range(1, H + 1):
+        x = rx0 - k
+        for y_base in range(wy0, ry1 + 1):
+            dy = y_base - wy0
+            y = y_base + k
+            c = left_wall
+            if left_win and k in win_ks and 2 <= dy <= (ry1 - wy0 - 2) and (dy - 2) % 3 == 0:
+                c = left_win
+            put(x, y, c)
+
+    for k in range(1, H + 1):
+        y = ry1 + k
+        c = 'd' if k == 1 else front_wall
+        hline(rx0 - k + 1, rx1 - k, y, c)
+
+    rect(rx0, ry0, rx1, ry1, roof_col)
+    hline(rx0, rx1, ry0, parapet_top)
+    vline(rx0, wy0, ry1, parapet_lit)
+    vline(rx1, ry0, ry1, parapet_east)
+    hline(rx0 + 1, rx1, ry1, 'l')
+    if rx1 - rx0 >= 4 and ry1 - ry0 >= 4:
+        hline(rx0 + 1, rx1 - 1, ry0 + 1, 'k')
+        vline(rx1 - 1, ry0 + 1, ry1 - 1, 'k')
+
+
+def draw_skylight(put, hline, vline, rect, x0, y0, x1, y1):
+    rect(x0, y0, x1, y1, 'l')
+    hline(x0, x1, y0, 'w')
+    vline(x0, y0, y1, 'w')
+    vline(x1 + 1, y0 + 1, y1 + 1, 'k')
+    hline(x0 + 1, x1 + 1, y1 + 1, 'k')
+    if x1 - x0 >= 3 and y1 - y0 >= 2:
+        rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, 'b')
+        hline(x0 + 1, x1 - 1, y0 + 1, 'B')
+        put(x0 + 1, y1 - 1, 'w')
+        put(x0 + 2, y0 + 1, 'w')
+
+
+def draw_open_book_emblem(put, hline, vline, rect, cx, cy):
+    rect(cx - 5, cy + 1, cx + 6, cy + 6, 'k')
+    rect(cx - 5, cy + 1, cx - 1, cy + 5, 'w')
+    rect(cx + 1, cy + 1, cx + 5, cy + 5, 'w')
+    hline(cx - 4, cx - 1, cy, 'w')
+    hline(cx + 1, cx + 4, cy, 'w')
+    hline(cx - 5, cx - 2, cy + 5, 'l')
+    hline(cx + 2, cx + 5, cy + 5, 'l')
+    vline(cx, cy + 1, cy + 5, 'd')
+    put(cx, cy + 6, 'k')
+    hline(cx - 4, cx - 2, cy + 2, 'm')
+    hline(cx - 4, cx - 2, cy + 4, 'm')
+    hline(cx + 2, cx + 4, cy + 2, 'm')
+    hline(cx + 2, cx + 4, cy + 4, 'm')
+
+
+def draw_pediment_span(put, hline, x0, x1, y_base):
+    """
+    Classical triangular pediment ('三角の破風') spanning exactly [x0..x1] at y_base,
+    supporting both odd and even widths so its peak aligns to the exact pixel center of the colonnade!
+    """
+    hline(x0, x1, y_base, 'w')
+    cur_x0, cur_x1 = x0 + 1, x1 - 1
+    y = y_base - 1
+    row_idx = 0
+    while cur_x0 <= cur_x1:
+        hline(cur_x0, cur_x1, y, 'l')
+        put(cur_x0, y, 'w')
+        if cur_x0 + 1 <= cur_x1:
+            put(cur_x0 + 1, y, 'w')
+        if row_idx == 0 and cur_x1 - cur_x0 >= 5:
+            hline(cur_x0 + 2, cur_x1 - 2, y, 'd')
+        # Taper by 2px on each side per row for a dignified classical low-pitched gable
+        if cur_x1 - cur_x0 <= 3 and cur_x1 - cur_x0 >= 2:
+            cur_x0 += 1
+            cur_x1 -= 1
+        else:
+            cur_x0 += 2
+            cur_x1 -= 2
+        y -= 1
+        row_idx += 1
+
+
+def draw_colonnade(vline, rect, col_xs, y_top, y_bot, door_x0, door_x1):
+    x0, x1 = col_xs[0], col_xs[-1]
+    rect(x0, y_top, x1, y_bot, 'd')
+    rect(door_x0, y_top + 1, door_x1, y_bot, 'k')
+    for cx in col_xs:
+        vline(cx, y_top, y_bot, 'w')
+
+
+def draw_wide_steps(put, hline, x0, x1, y_top, num_steps=4):
+    for i in range(num_steps):
+        y = y_top + i
+        c = 'l' if (i % 2 == 0) else 'm'
+        hline(x0, x1, y, c)
+        put(x0 - 1, y, 'w')
+        put(x1 + 1, y, 'd')
+
+
+def draw_tree_cluster(put, cx, cy, kind='large'):
+    if kind == 'small':
+        for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx, cy, 'g')
+        put(cx + 1, cy + 2, 'k')
+    else:
+        pts = [
+            (-1, -2), (0, -2), (1, -2),
+            (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+            (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (3, 0),
+            (-1, 1), (0, 1), (1, 1), (2, 1), (3, 1),
+            (0, 2), (1, 2), (2, 2),
+        ]
+        for dx, dy in pts:
+            put(cx + dx, cy + dy, 'G')
+        for dx, dy in [(-1, -1), (0, -1), (-1, 0), (0, -2)]:
+            put(cx + dx, cy + dy, 'g')
+        put(cx + 2, cy + 1, 'k')
+        put(cx + 1, cy + 2, 'k')
+
+
+def scatter_dots(g, lit_dots, shade_dots=()):
+    for x, y, c in lit_dots:
+        if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == 'g':
+            g[y][x] = c
+    for x, y in shade_dots:
+        if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == 'G':
+            g[y][x] = 's'
+
+
+# ==============================================================================
+# PROPOSAL A: 王道ネオクラシカル大図書館（正面8本柱＋中央三角破風＋天窓2つと開いた本の印＋4段大階段）
+# ==============================================================================
+def build_a():
+    g, put, hline, vline, rect = make_canvas()
+
+    rect(13, 30, 34, 34, 'm')
+    rect(21, 33, 26, 47, 'm')
+
+    H = 6
+    render_flat_block(g, put, hline, vline, rect, 10, 7, 43, 19, H,
+                      roof_col='d', parapet_lit='w', parapet_top='l', parapet_east='m',
+                      left_wall='w', left_win='m', front_wall='l')
+
+    draw_skylight(put, hline, vline, rect, 13, 11, 18, 15)
+    draw_skylight(put, hline, vline, rect, 35, 11, 40, 15)
+    draw_open_book_emblem(put, hline, vline, rect, 26, 10)
+
+    # 8 evenly-spaced white columns (x = 13, 16, 19, 22, 25, 28, 31, 34 -> exact center 23.5!)
+    col_xs = [13, 16, 19, 22, 25, 28, 31, 34]
+    hline(12, 35, 20, 'w')
+    draw_pediment_span(put, hline, 17, 30, 20)
+    draw_colonnade(vline, rect, col_xs, 21, 25, 23, 24)
+    for wx in (8, 10, 36):
+        if g[22][wx] == 'l':
+            vline(wx, 22, 23, 'k')
+
+    draw_wide_steps(put, hline, 13, 34, 26, num_steps=4)
+    # Crisp stone lamp bollards / planters flanking the forecourt terrace
+    rect(14, 31, 15, 32, 'w'); put(16, 32, 'd')
+    rect(32, 31, 33, 32, 'w'); put(34, 32, 'd')
+    for py in (36, 40, 44):
+        put(22, py, 'd'); put(25, py, 'd')
+
+    draw_tree_cluster(put, 8, 38, 'large')
+    draw_tree_cluster(put, 38, 38, 'large')
+    draw_tree_cluster(put, 15, 41, 'small')
+    draw_tree_cluster(put, 31, 41, 'small')
+
+    scatter_dots(
+        g,
+        [(4, 4, 't'), (14, 4, 'G'), (28, 4, 't'), (41, 4, 'G'),
+         (3, 13, 'G'), (2, 21, 't'), (44, 24, 'G'),
+         (4, 31, 't'), (43, 31, 't'), (5, 44, 'G'), (17, 45, 't'), (30, 45, 'G'), (42, 44, 't')],
+        [(40, 23), (38, 26)],
+    )
+    return g
+
+
+# ==============================================================================
+# PROPOSAL B: 両翼張り出し（H/U字）市立図書館（大型ガラスアトリウム天窓＋中央6本柱と破風＋中庭大階段）
+# ==============================================================================
+def build_b():
+    g, put, hline, vline, rect = make_canvas()
+
+    rect(15, 29, 32, 34, 'm')
+    rect(21, 33, 26, 47, 'm')
+    rect(11, 36, 20, 37, 'm')
+    rect(27, 36, 36, 37, 'm')
+
+    H = 5
+    # Main horizontal reading hall: rx = 9..44 (width 36), ry = 7..18, H = 5
+    render_flat_block(g, put, hline, vline, rect, 9, 7, 44, 18, H,
+                      roof_col='m', parapet_lit='w', parapet_top='w', parapet_east='l',
+                      left_wall='w', left_win='m', front_wall='l')
+
+    # Flanking projecting reading-room wings (projecting only 3px forward ry = 18..21, rx = 9..16 and rx = 38..44!)
+    # Notice: right wing rx0 = 38 with H = 5 extrudes left wall to x = 33..37, completely clear of 6th column at x = 31!
+    # And left_wall_y0 = 19 ensures its inner left wall ONLY appears where it protrudes in front of ry1 = 18!
+    render_flat_block(g, put, hline, vline, rect, 38, 18, 44, 21, H,
+                      roof_col='m', parapet_lit='w', parapet_top='m', parapet_east='l',
+                      left_wall='w', left_win=None, front_wall='l', left_wall_y0=19)
+    render_flat_block(g, put, hline, vline, rect, 9, 18, 16, 21, H,
+                      roof_col='m', parapet_lit='w', parapet_top='m', parapet_east='l',
+                      left_wall='w', left_win=None, front_wall='l', left_wall_y0=18)
+    # Weld wing roofs seamlessly into main roof
+    rect(10, 17, 16, 20, 'm')
+    rect(38, 17, 42, 20, 'm')
+    vline(43, 8, 20, 'k')
+
+    # Large luminous central gridded glass atrium skylight on the main roof (x = 20..33, y = 10..15)
+    rect(20, 10, 33, 15, 'w')
+    vline(34, 11, 16, 'k'); hline(21, 34, 16, 'k')
+    rect(21, 11, 32, 14, 'b')
+    hline(21, 32, 11, 'B')
+    vline(24, 11, 14, 'w')
+    vline(29, 11, 14, 'w')
+    put(22, 13, 'w'); put(23, 12, 'w')
+    put(26, 13, 'w'); put(27, 12, 'w')
+    put(30, 13, 'w'); put(31, 12, 'w')
+
+    # Reading-room tall windows on left & right projecting wings (y = 23..25)
+    for wx in (7, 10, 35, 38):
+        if g[24][wx] == 'l':
+            vline(wx, 23, 25, 'k')
+
+    # Central 6-column portico (x = 16, 19, 22, 25, 28, 31 — exact center 23.5, cleanly clear of right wing x=33!)
+    col_xs = [16, 19, 22, 25, 28, 31]
+    draw_pediment_span(put, hline, 16, 31, 18)
+    hline(16, 31, 19, 'd')
+    draw_colonnade(vline, rect, col_xs, 20, 23, 23, 24)
+
+    # Wide 4-tier stone staircase nestled cleanly between the wings (y = 24..27, x = 16..31) + shadow step at y=28
+    draw_wide_steps(put, hline, 16, 31, 24, num_steps=4)
+    hline(15, 32, 28, 'd')
+
+    draw_tree_cluster(put, 7, 36, 'large')
+    draw_tree_cluster(put, 39, 36, 'large')
+    rect(13, 40, 18, 41, 'G'); put(14, 40, 'y'); put(17, 41, 'r')
+    rect(29, 40, 34, 41, 'G'); put(30, 41, 'r'); put(33, 40, 'y')
+    for py in (35, 39, 43):
+        put(23, py, 'd')
+
+    scatter_dots(
+        g,
+        [(4, 4, 'G'), (16, 4, 't'), (31, 4, 'G'), (42, 4, 't'),
+         (3, 15, 't'), (44, 24, 'G'), (4, 29, 'G'), (43, 30, 't'),
+         (5, 44, 't'), (15, 45, 'G'), (32, 45, 't'), (42, 44, 'G')],
+        [(40, 25), (37, 27)],
+    )
+    return g
+
+
+# ==============================================================================
+# PROPOSAL C: 二段屋根（クレラストーリー）と全幅8本大列柱廊・大階段の記念図書館
+# ==============================================================================
+def build_c():
+    g, put, hline, vline, rect = make_canvas()
+
+    rect(10, 29, 37, 33, 'm')
+    rect(20, 32, 27, 47, 'm')
+
+    # Lower wide gallery hall: rx = 9..44 (width 36!), ry = 8..19, H = 5
+    render_flat_block(g, put, hline, vline, rect, 9, 8, 44, 19, 5,
+                      roof_col='m', parapet_lit='w', parapet_top='l', parapet_east='m',
+                      left_wall='w', left_win='m', front_wall='l')
+
+    # Symmetrical 5x5 skylights on the left & right lower roof terraces!
+    draw_skylight(put, hline, vline, rect, 12, 11, 16, 15)
+    draw_skylight(put, hline, vline, rect, 37, 11, 41, 15)
+
+    # Raised central clerestory reading hall tier set back at ry = 5..13 (rx = 19..35, H = 2 -> front at y = 15, cleanly separated above pediment peak y = 16!)
+    render_flat_block(g, put, hline, vline, rect, 19, 5, 35, 13, 2,
+                      roof_col='d', parapet_lit='w', parapet_top='w', parapet_east='l',
+                      left_wall='w', left_win=None, front_wall='l', cast_shadow=False)
+    vline(36, 6, 14, 'k')
+
+    # Open-book emblem centered on the dark 'd' raised clerestory roof!
+    draw_open_book_emblem(put, hline, vline, rect, 27, 7)
+
+    # Monumental 8-column full-width gallery (x = 10, 14, 18, 22, 26, 30, 34, 38 -> center 24.0!)
+    col_xs = [10, 14, 18, 22, 26, 30, 34, 38]
+    hline(9, 39, 19, 'w')
+    # Central triangular pediment spanning [17..31] (center 24.0, peak at y = 16..17, zero overlap with clerestory!)
+    draw_pediment_span(put, hline, 17, 31, 19)
+    draw_colonnade(vline, rect, col_xs, 20, 24, 23, 25)
+
+    # Sweeping 28px-wide 4-step grand staircase (x = 10..37, y = 25..28)
+    draw_wide_steps(put, hline, 10, 37, 25, num_steps=4)
+    rect(11, 29, 12, 30, 'w'); put(13, 30, 'd')
+    rect(35, 29, 36, 30, 'w'); put(37, 30, 'd')
+
+    for py in (35, 39, 43):
+        put(21, py, 'd'); put(26, py, 'd')
+
+    draw_tree_cluster(put, 8, 37, 'large')
+    draw_tree_cluster(put, 38, 37, 'large')
+    draw_tree_cluster(put, 14, 42, 'small')
+    draw_tree_cluster(put, 32, 42, 'small')
+
+    scatter_dots(
+        g,
+        [(4, 4, 't'), (13, 4, 'G'), (29, 3, 't'), (41, 4, 'G'),
+         (3, 14, 'G'), (2, 22, 't'), (44, 25, 't'),
+         (4, 31, 'G'), (43, 31, 'G'), (5, 44, 't'), (16, 45, 'G'), (31, 45, 't'), (42, 44, 'G')],
+        [(41, 22), (40, 26)],
+    )
+    return g
+
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I library-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', build_a), ('b', build_b), ('c', build_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'library-{letter}.png'))
+        with open(os.path.join(src_dir, f'library-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()
