@@ -22,6 +22,7 @@
 | `images/icon-32.png`、`icon-180.png`、`icon-192.png`、`icon-512.png`(アプリのアイコン) | このリポジトリの `images/tiles.png`(上流の画像)から作った。外の素材は使っていない | 上流と同じ(GPLv3 と追加条件) | 2026-12-30 |
 | `fonts/PixelMplus12-OldCity-Regular.woff2`、`PixelMplus12-OldCity-Bold.woff2`(ドットの字体) | PixelMplus12 2013.0602 の Regular と Bold。https://github.com/itouhiro/PixelMplus のコミット d89b95f04eeb95bf98bb09cb9234a2f99d186df5。Copyright (C) 2013 itouhiro、Copyright (C) 2002-2013 M+ FONTS PROJECT | M+ FONT LICENSE。全文は `fonts/PixelMplus-LICENSE.txt` | 2026-12-30 |
 | `art/gifts/placeholder/` の9枚と、それを組み込んだ `images/tiles.png` のタイル 414〜422、870〜878、956〜1018(プレゼントの建物の仮の絵) | `scripts/art/build_placeholders.py` が描いた。外の素材は使っていない。上書きした番号には、上流の、どこからも使われていない絵(教会と古い爆発)があった | GPLv3 と追加条件(このリポジトリと同じ) | 2026-12-30 |
+| `art/gifts/accepted/mayor-house.png` と、それを組み込んだ `images/tiles.png` のタイル 956〜964(プレゼントの建物「市長公邸」の絵。仮の絵を置き換えた) | 持ち主が Antigravity 経由で Gemini に依頼して作った絵の案 c。ブランチ `art/gifts-1` のコミット 0888219。記録は `art/gifts/incoming/mayor-house/NOTES.md`(描画プログラムと文字の並びから作り、画像生成モデルと外部の画像素材は使っていない、との記載)。縁取りは `scripts/art/install.py` が描いた | GPLv3 と追加条件(このリポジトリと同じ)。利用条件に問題が無いことは、持ち主が2026-12-31に確認した | 2026-12-31 |
 
 ### ドットの字体の加工とライセンス
 
