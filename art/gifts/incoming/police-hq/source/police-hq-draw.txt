@@ -424,15 +424,31 @@ def build_c():
     draw_swat_van(put, rect, 10, 36)
     draw_patrol_car(put, 18, 42, vertical=True)
 
+    # SE Manicured Dark-Green Lawn Emblem ('G' topiary/hedge bed + crisp yellow 'PD' with 'k' shadow!)
+    rect(28, 36, 41, 44, 'G')
+    pd_pts = []
+    for dy in range(7):
+        pd_pts.extend([(29, 37 + dy), (30, 37 + dy), (35, 37 + dy), (36, 37 + dy)])
+    for dx in (2, 3):
+        pd_pts.extend([(29 + dx, 37), (29 + dx, 40), (35 + dx, 37), (35 + dx, 43)])
+    pd_pts.extend([(33, 38), (33, 39)])
+    for dy in range(1, 6):
+        pd_pts.append((39, 37 + dy))
+    for px, py in pd_pts:
+        put(px - 1, py, 'k')
+        put(px, py + 1, 'k')
+    for px, py in pd_pts:
+        put(px, py, 'y')
+
     # Perimeter trees & security hedge along SW corner
     rect(4, 35, 6, 36, 'G')
     draw_tree_cluster(put, 6, 41, 'small')
-    draw_tree_cluster(put, 34, 42, 'large')
+    draw_tree_cluster(put, 41, 29, 'small')
     scatter_dots(
         g,
         [(4, 4, 't'), (25, 4, 'G'), (3, 12, 'G'), (4, 24, 't'),
-         (44, 28, 't'), (42, 36, 'G'), (11, 45, 't'), (27, 45, 'G')],
-        [(33, 36), (38, 30)],
+         (44, 25, 't'), (11, 45, 't'), (25, 45, 'G')],
+        [(33, 35), (38, 30)],
     )
     return g
 

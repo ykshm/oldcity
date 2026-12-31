@@ -1,11 +1,12 @@
 # library
 
+- 採用案: **a**（`library-a.png`）
 - 日付: 2026-12-31
 - 使ったモデルやサービスの名前と版:
   - Python 3.12、Pillow 13.0.0（Zバッファつき 1:1 左下斜投影ボクセル描画スクリプト `source/library-draw.txt` および文字配列 `source/library-a.txt`、`source/library-b.txt`、`source/library-c.txt`）
   - 外部の画像生成モデルや外部画像素材は一切使用していない。このリポジトリのライセンス（GPLv3・追加条件つき）でそのまま使用・改変・再配布できる。
 
-## a
+## a（採用案）
 - 方法: C（`source/library-draw.txt` による Zバッファつき 1:1 斜投影 3D ボクセル描画。文字配列の控えは `source/library-a.txt`）
 - 使った指示文(プロンプト)の全文:
   なし（画像生成モデルは使っていない）。
