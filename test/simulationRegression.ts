@@ -277,7 +277,8 @@ const EXPECTED_MAPS: {[seed: number]: string} = {
     12: "b2f88f3e",
 };
 
-// The last line of the years with random disasters was recorded again on 2026-12-31: woods no longer catch random fires
+// The lines from the crash on were recorded again on 2026-12-31: planes come down where they do in the original. Before
+// that, the same was done for the last one: woods no longer catch random fires
 const EXPECTED_SCENARIO: string[] = [
     "new map: 1900/1, funds 20000, pop 0, score 500, traffic 0, tiles 7c473cd0, state ac1d2b80",
     "zones built: 1900/1, funds 216702, pop 0, score 500, traffic 0, tiles da124024, state 07eadfe2",
@@ -294,16 +295,16 @@ const EXPECTED_SCENARIO: string[] = [
     "tornado: 1913/1, funds 199018, pop 19060, score 374, traffic 352, tiles 7cdf199c, state 567d6a2e",
     "fire: 1913/7, funds 199018, pop 21860, score 374, traffic 512, tiles e5ebcb6f, state 90783a7a",
     "flood: 1914/1, funds 199263, pop 21660, score 343, traffic 266, tiles b5d54332, state 57513971",
-    "crash: 1914/7, funds 199263, pop 22000, score 343, traffic 502, tiles 5b708255, state cb13b61c",
-    "meltdown: 1915/1, funds 199556, pop 24440, score 177, traffic 464, tiles e17a08ee, state 617d5052",
-    "random disasters 1: 1920/1, funds 200336, pop 10400, score 9, traffic 316, tiles f667b1af, state f6bf5f0e",
-    "random disasters 2: 1925/1, funds 199573, pop 3020, score 1, traffic 156, tiles 44a54740, state 2feaba94",
-    "random disasters 3: 1930/1, funds 198404, pop 1020, score 3, traffic 0, tiles 20d1737a, state e29a1aa0",
+    "crash: 1914/7, funds 199263, pop 21700, score 343, traffic 358, tiles bbf5ffe3, state d4fd2a4b",
+    "meltdown: 1915/1, funds 199398, pop 19020, score 175, traffic 26, tiles 383ac58f, state 03e1fe0f",
+    "random disasters 1: 1920/1, funds 199133, pop 5800, score 26, traffic 0, tiles fddd10f5, state ef66d36e",
+    "random disasters 2: 1925/1, funds 198081, pop 2560, score 28, traffic 0, tiles 1610843e, state 81e93eaa",
+    "random disasters 3: 1930/1, funds 196985, pop 2080, score 35, traffic 0, tiles 2d11a133, state adc38b84",
     'built: {"coal":1,"nuclear":3,"road":342,"residential":98,"commercial":36,"industrial":56,"rail":144,' +
     '"wire":98,"police":1,"fire":1,"stadium":1,"port":1,"airport":1,"park":20,"bulldozer":2}',
     'messages: Blackouts reported; Fire station needed; Fire station needs funding; Fire!;' +
-    ' Flooding reported; High crime; High pollution; Monster sighted; More railways needed; Now a city;' +
-    ' Now a town; Nuclear Meltdown; Plane crashed; Police need funding; Police station needed;' +
+    ' Flooding reported; High crime; High pollution; Monster sighted; More railways needed; More roads needed;' +
+    ' Now a city; Now a town; Nuclear Meltdown; Plane crashed; Police need funding; Police station needed;' +
     ' Roads need funding; Tax too high; Tornado sighted',
 ];
 

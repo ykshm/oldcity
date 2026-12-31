@@ -17,6 +17,7 @@ import * as Messages from './messages.ts';
 import { MiscUtils } from './miscUtils.js';
 import { Random } from './random.ts';
 import { SPRITE_AIRPLANE } from './spriteConstants.ts';
+import { SpriteUtils } from './spriteUtils.js';
 import { TileUtils } from './tileUtils.js';
 import * as TileValues from "./tileValues.ts";
 import { ZoneUtils } from './zoneUtils.js';
@@ -170,18 +171,31 @@ DisasterManager.prototype.setFire = function() {
 };
 
 
-// User initiated plane crash
+// Where a new plane comes down, in pixels, if it is made for the given tile. The original keeps the corner of a sprite,
+// and moves a plane near the eastern edge to the west before its flight. Sprites have their centre here, which is the
+// "hot spot" of the original, where the explosion is
+var getCrashSite = function(map, x, y) {
+  var left = SpriteUtils.worldToPix(x) + 48;
+  var top = SpriteUtils.worldToPix(y) + 12;
+
+  if (left > SpriteUtils.worldToPix(map.width - 20))
+    left -= 100 + 48;
+
+  return {x: left + 48, y: top + 16};
+};
+
+
+// User initiated plane crash. A plane that is in the air comes down where it is
 DisasterManager.prototype.makeCrash = function() {
   var s = this._spriteManager.getSprite(SPRITE_AIRPLANE);
-  if (s !== null) {
-    s.explodeSprite();
-    return;
+
+  if (s === null) {
+    var x = Random.getRandom(this._map.width - 20) + 10;
+    var y = Random.getRandom(this._map.height - 10) + 5;
+    var site = getCrashSite(this._map, x, y);
+    s = this._spriteManager.makeSprite(SPRITE_AIRPLANE, site.x, site.y);
   }
 
-  var x = Random.getRandom(this._map.width - 1);
-  var y = Random.getRandom(this._map.height - 1);
-  this._spriteManager.generatePlane(x, y);
-  s = this._spriteManager.getSprite(SPRITE_AIRPLANE);
   s.explodeSprite();
 };
 
