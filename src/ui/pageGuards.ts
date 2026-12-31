@@ -39,6 +39,13 @@ export function installPageGuards() {
   // Safari's own pinch events
   ['gesturestart', 'gesturechange', 'gestureend'].forEach((type) => document.addEventListener(type, prevent, active));
 
+  // The same on a trackpad in other browsers, and turning the wheel with the Ctrl key. The map does its own zooming
+  document.addEventListener('wheel', (e: WheelEvent) => {
+    if (e.ctrlKey) {
+      prevent(e);
+    }
+  }, active);
+
   // Scrolling and pull-to-refresh, except inside anything that has more to show than fits. Otherwise Safari would
   // scroll the page instead
   document.addEventListener('touchmove', (e: TouchEvent) => {

@@ -6,6 +6,7 @@
  */
 
 import { Camera, Point } from './camera';
+import { getWheelScale } from './wheel';
 
 /*
  * Moves the camera with the fingers.
@@ -16,6 +17,9 @@ import { Camera, Point } from './camera';
  *
  * The map moves only while a finger moves it: it stops at its edges and at its smallest and largest size, and it stays
  * where it is when the fingers leave.
+ *
+ * The wheel of a mouse zooms the map too, around the pointer. This is a pinch in small pieces: it has the same limits, and
+ * the same effect on whatever else is going on.
  *
  * The exception is a finger that starts on something that can itself be dragged, such as the outline of a building.
  */
@@ -52,6 +56,7 @@ interface Glide {
 const TAP_DISTANCE = 8;           // A touch that strays further than this is a drag
 const TAP_TIME = 700;             // ms. Holding still for longer than this isn't a tap
 const GLIDE_TIME = 220;           // ms for moving the map somewhere by itself
+const WHEEL_REST = 200;           // ms without the wheel turning until it counts as let go
 const EDGE_ZONE = 44;             // px. Dragging something this near to the edge of the screen moves the map
 const EDGE_SPEED = 0.45;          // px per ms, at the very edge
 
@@ -73,6 +78,8 @@ export class Gestures {
 
   private isDragging = false;
   private glide: Glide | null = null;
+  // ms until the wheel counts as let go. 0 if it isn't being turned
+  private wheelTime = 0;
 
   constructor(private element: HTMLElement, private camera: Camera, private onTap: TapListener,
               private draggable: Draggable) {
@@ -80,11 +87,13 @@ export class Gestures {
     element.addEventListener('pointermove', this.onMove);
     element.addEventListener('pointerup', this.onUp);
     element.addEventListener('pointercancel', this.onCancel);
+    // Not passive, or the browser would scroll or zoom the page
+    element.addEventListener('wheel', this.onWheel, {passive: false});
   }
 
   // Is the map being touched, or moving by itself?
   isActive(): boolean {
-    return this.fingers.length > 0 || this.glide !== null;
+    return this.fingers.length > 0 || this.glide !== null || this.wheelTime > 0;
   }
 
   // Is the map on its way to where glideTo sent it?
@@ -97,6 +106,7 @@ export class Gestures {
     this.fingers = [];
     this.isDragging = false;
     this.glide = null;
+    this.wheelTime = 0;
     this.camera.clampPosition();
   }
 
@@ -122,6 +132,13 @@ export class Gestures {
 
   // Moves what moves by itself. Returns true if the map moved
   step(elapsed: number): boolean {
+    if (this.wheelTime > 0) {
+      this.wheelTime = Math.max(0, this.wheelTime - elapsed);
+      if (this.wheelTime === 0 && this.fingers.length === 0) {
+        this.settleWithinRange();
+      }
+    }
+
     if (this.isDragging) {
       return this.scrollAtEdge(elapsed);
     }
@@ -292,6 +309,25 @@ export class Gestures {
       this.leaveOneFinger();
     } else {
       this.settleWithinRange();
+    }
+  }
+
+  private onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    // Sideways
+    if (e.deltaY === 0) {
+      return;
+    }
+
+    // As when a second finger arrives
+    this.canBeTap = this.isDragging = false;
+    this.glide = null;
+    this.wheelTime = WHEEL_REST;
+    this.camera.zoomAt({x: e.clientX, y: e.clientY}, getWheelScale(e));
+
+    // The mouse button may be down. Moving the mouse goes on from here
+    if (this.fingers.length > 0) {
+      this.measureAfresh();
     }
   }
 
