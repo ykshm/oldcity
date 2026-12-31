@@ -1,0 +1,456 @@
+# Programmatic pixel-art generator for police-hq proposals a, b, and c (48x48, 14-colour palette).
+# Uses an exact Z-buffered 1:1 (45-degree oblique: sx = gx + gz, sy = gy - gz) 3D voxel renderer
+# matching existing Micropolis Police Station blue palette ('b' sunlit left wall with 'B' windows,
+# 'B' front wall with 4 tiers of 'k' windows, 'd' helipad roof, communications mast, patrol cars).
+# usage: python3 -I art/gifts/incoming/police-hq/source/police-hq-draw.txt art/gifts/incoming/police-hq
+
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+
+def make_canvas():
+    g = [['g'] * SIZE for _ in range(SIZE)]
+
+    def put(x, y, c):
+        if 0 <= x < SIZE and 0 <= y < SIZE:
+            g[y][x] = c
+
+    def hline(x0, x1, y, c):
+        for x in range(x0, x1 + 1):
+            put(x, y, c)
+
+    def vline(x, y0, y1, c):
+        for y in range(y0, y1 + 1):
+            put(x, y, c)
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            hline(x0, x1, y, c)
+
+    return g, put, hline, vline, rect
+
+
+class ObliqueScene:
+    """Exact Z-buffered 1:1 oblique 3D voxel scene: (sx, sy) = (gx + gz, gy - gz)."""
+
+    def __init__(self, max_z=20):
+        self.max_z = max_z
+        self.vox = {}
+
+    def add_box(self, x0, y0, x1, y1, H,
+                roof='d', west='b', south='B', eave_south=None,
+                win_west='B', win_south='k', win_zs=(2, 5, 8, 11),
+                win_step_x=3, win_step_y=3, z0=0,
+                parapet_w='b', parapet_n='b', parapet_e='B', parapet_s='B',
+                belt_zs=(), belt_w='l', belt_s='b', inner_k=True):
+        for gz in range(z0, z0 + H):
+            rel_z = gz - z0
+            for gy in range(y0, y1 + 1):
+                for gx in range(x0, x1 + 1):
+                    if rel_z in belt_zs:
+                        w_col = belt_w
+                        s_col = belt_s
+                    else:
+                        w_col = west
+                        if (win_west and rel_z in win_zs
+                                and (y0 + 2 <= gy <= y1 - 2)
+                                and ((gy - y0 - 2) % win_step_y == 0)):
+                            w_col = win_west
+                        s_col = south
+                        if eave_south and gz == z0 + H - 1:
+                            s_col = eave_south
+                        elif (win_south and rel_z in win_zs
+                              and (x0 + 2 <= gx <= x1 - 2)
+                              and ((gx - x0 - 2) % win_step_x == 0)):
+                            s_col = win_south
+                    self.vox[(gx, gy, gz)] = {
+                        'west': w_col,
+                        'south': s_col,
+                    }
+        rz = z0 + H
+        for gy in range(y0, y1 + 1):
+            for gx in range(x0, x1 + 1):
+                existing = self.vox.get((gx, gy, rz))
+                if existing and not existing.get('is_roof'):
+                    continue
+                c = roof
+                if gx == x0:
+                    c = parapet_w
+                elif gy == y1:
+                    c = parapet_s
+                elif gy == y0:
+                    c = parapet_n
+                elif gx == x1:
+                    c = parapet_e
+                elif inner_k and (gy == y0 + 1 or gx == x1 - 1) and (x1 - x0 >= 4 and y1 - y0 >= 4):
+                    c = 'k'
+                self.vox[(gx, gy, rz)] = {'is_roof': True, 'color': c}
+
+    def paint_south(self, gx, gy_front, gz, c):
+        cell = self.vox.get((gx, gy_front, gz))
+        if cell and not cell.get('is_roof'):
+            cell['south'] = c
+
+    def render(self, g, put, cast_shadows=True):
+        if cast_shadows:
+            max_h = {}
+            for (gx, gy, gz), cell in self.vox.items():
+                if cell.get('is_roof') and gz > max_h.get((gx, gy), 0):
+                    max_h[(gx, gy)] = gz
+            for (gx, gy), H in max_h.items():
+                for dy in range(1, 4):
+                    for dx in range(1, 3):
+                        sx, sy = gx + dx, gy + dy
+                        if 2 <= sx <= 45 and 2 <= sy <= 45:
+                            if g[sy][sx] == 'g':
+                                g[sy][sx] = 'G'
+                            elif g[sy][sx] in ('m', 'l'):
+                                g[sy][sx] = 'd'
+                for gz in range(0, H + 1):
+                    for dx in (1, 2):
+                        sx, sy = gx + gz + dx, gy - gz
+                        if 2 <= sx <= 45 and 2 <= sy <= 45:
+                            if g[sy][sx] == 'g':
+                                g[sy][sx] = 'G'
+                            elif g[sy][sx] in ('m', 'l'):
+                                g[sy][sx] = 'd'
+
+        for gz in range(0, self.max_z + 1):
+            for gy in range(0, SIZE):
+                for gx in range(0, SIZE):
+                    cell = self.vox.get((gx, gy, gz))
+                    if not cell:
+                        continue
+                    sx, sy = gx + gz, gy - gz
+                    if not (0 <= sx < SIZE and 0 <= sy < SIZE):
+                        continue
+                    if cell.get('is_roof'):
+                        if (gx, gy, gz + 1) not in self.vox:
+                            put(sx, sy, cell['color'])
+                    else:
+                        west_empty = (gx - 1, gy, gz) not in self.vox or self.vox[(gx - 1, gy, gz)].get('is_roof')
+                        south_empty = (gx, gy + 1, gz) not in self.vox or self.vox[(gx, gy + 1, gz)].get('is_roof')
+                        if west_empty:
+                            put(sx, sy, cell['west'])
+                        elif south_empty:
+                            put(sx, sy, cell['south'])
+
+
+def draw_helipad(put, hline, vline, cx, cy, ring_col='y', h_col='w', radius=5):
+    """
+    Draws a crisp Ø11px circular rooftop Helipad on a wide 'd' roof:
+    1px ring ('y' or 'w') + bold 5x5 'H' centered inside, with clean dark 'd' margin inside parapets!
+    """
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            d2 = dx * dx + dy * dy
+            if d2 <= radius * radius + 1:
+                if d2 >= (radius - 1) * (radius - 1) + 1:
+                    put(cx + dx, cy + dy, ring_col)
+                else:
+                    put(cx + dx, cy + dy, 'd')
+    vline(cx - 2, cy - 2, cy + 2, h_col)
+    vline(cx + 2, cy - 2, cy + 2, h_col)
+    hline(cx - 1, cx + 1, cy, h_col)
+
+
+def draw_small_pd(put, hline, vline, x0, y0):
+    """
+    Compact 7x5 yellow 'PD' roof marking with 1px 'd' left/bottom shadow (matching police-station.txt!)
+    placed cleanly clear of adjacent tower walls.
+    """
+    pts = []
+    # 'P' (3x5)
+    for dy in range(5):
+        pts.append((x0, y0 + dy))
+    pts.extend([(x0 + 1, y0), (x0 + 2, y0), (x0 + 2, y0 + 1), (x0 + 1, y0 + 2), (x0 + 2, y0 + 2)])
+    # 'D' (3x5)
+    for dy in range(5):
+        pts.append((x0 + 4, y0 + dy))
+    pts.extend([(x0 + 5, y0), (x0 + 6, y0 + 1), (x0 + 6, y0 + 2), (x0 + 6, y0 + 3), (x0 + 5, y0 + 4)])
+
+    for px, py in pts:
+        put(px - 1, py, 'd')
+        put(px, py + 1, 'd')
+    for px, py in pts:
+        put(px, py, 'y')
+
+
+def draw_comm_mast(put, hline, base_x, base_y, height=8):
+    """Steel/white communications antenna mast rising vertically from a roof base, with red warning beacon."""
+    put(base_x - 1, base_y, 'l'); put(base_x, base_y, 'm'); put(base_x + 1, base_y, 'k')
+    for dy in range(1, height):
+        put(base_x, base_y - dy, 'w' if dy % 2 == 1 else 'l')
+    if height >= 6:
+        hline(base_x - 2, base_x + 2, base_y - (height - 4), 'l')
+        hline(base_x - 1, base_x + 1, base_y - (height - 2), 'w')
+    put(base_x, base_y - height, 'r')
+
+
+def draw_patrol_car(put, x, y, vertical=True):
+    """Authentic 1989 Micropolis 2x3 (or 3x2) police cruiser ('k' bumpers/tires, 'B' body, 'w' roof, 'r' siren)."""
+    if vertical:
+        put(x, y, 'k');     put(x + 1, y, 'B')
+        put(x, y + 1, 'w'); put(x + 1, y + 1, 'r')
+        put(x, y + 2, 'k'); put(x + 1, y + 2, 'B')
+    else:
+        put(x, y, 'B');     put(x + 1, y, 'w'); put(x + 2, y, 'k')
+        put(x, y + 1, 'k'); put(x + 1, y + 1, 'r'); put(x + 2, y + 1, 'B')
+
+
+def draw_swat_van(put, rect, x, y):
+    """4x2 dark-blue & white tactical command van ('B' body, 'w' roof, 'r' beacon, 'k' tires)."""
+    rect(x, y, x + 3, y + 1, 'B')
+    put(x + 1, y, 'w'); put(x + 2, y, 'w'); put(x + 1, y + 1, 'r')
+    put(x, y + 2, 'k'); put(x + 3, y + 2, 'k')
+
+
+def draw_tree_cluster(put, cx, cy, kind='small'):
+    if kind == 'small':
+        for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx, cy, 'g')
+        put(cx + 1, cy + 2, 'k')
+    else:
+        pts = [
+            (-1, -2), (0, -2), (1, -2),
+            (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+            (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0),
+            (-1, 1), (0, 1), (1, 1), (2, 1),
+            (0, 2), (1, 2),
+        ]
+        for dx, dy in pts:
+            put(cx + dx, cy + dy, 'G')
+        for dx, dy in [(-1, -1), (0, -1), (-1, 0)]:
+            put(cx + dx, cy + dy, 'g')
+        put(cx + 2, cy + 1, 'k')
+        put(cx + 1, cy + 2, 'k')
+
+
+def scatter_dots(g, lit_dots, shade_dots=()):
+    for x, y, c in lit_dots:
+        if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == 'g':
+            g[y][x] = c
+    for x, y in shade_dots:
+        if 2 <= x <= 45 and 2 <= y <= 45 and g[y][x] == 'G':
+            g[y][x] = 's'
+
+
+# ==============================================================================
+# PROPOSAL A: 王道「右・高層ヘリポート本庁棟（13px高壁）＋左・低層指令棟（PD＆通信塔）＋中央モータープール広場」
+# ==============================================================================
+def build_a():
+    g, put, hline, vline, rect = make_canvas()
+
+    # Forecourt dispatch plaza ('m' with 'd' shadowed building apron) + 8px wide central south avenue (x = 19..26)
+    rect(8, 31, 36, 42, 'm')
+    rect(9, 30, 34, 34, 'd')
+    rect(19, 41, 26, 47, 'm')
+    hline(10, 16, 36, 'g'); hline(29, 35, 36, 'g')
+
+    sc = ObliqueScene(max_z=16)
+    # 1. Left Low-Rise Precinct & Dispatch Wing (H = 7):
+    # Ground gx = 3..15, gy = 17..29 -> Roof (gz=7) at sx = 10..22, sy = 10..22
+    sc.add_box(3, 17, 15, 29, H=7, roof='m', west='b', south='B',
+               win_west='B', win_south='k', win_zs=(2, 5),
+               parapet_w='b', parapet_n='b', parapet_e='B', parapet_s='B', inner_k=True)
+
+    # 2. Right High-Rise Metropolitan Command Tower (H = 13 -> 13px tall front wall with 4 tiers of windows!):
+    # Ground gx = 16..30 (width 15), gy = 16..30 (depth 15) -> Roof (gz=13) at sx = 29..43, sy = 3..17!
+    # Inner 'd' roof spans sx = 30..41, sy = 5..16 -> 1px clean dark 'd' margin all around the Ø11px Helipad!
+    sc.add_box(16, 16, 30, 30, H=13, roof='d', west='b', south='B',
+               win_west='B', win_south='k', win_zs=(2, 5, 8, 11),
+               belt_zs=(3,), belt_w='l', belt_s='b',
+               parapet_w='b', parapet_n='b', parapet_e='B', parapet_s='B', inner_k=True)
+
+    # Grand HQ Entrance Portal at base of High-Rise Tower (gy = 30, gx = 20..25, gz = 0..2)
+    for gz in range(0, 3):
+        for gx in range(20, 26):
+            if gx in (20, 25) or gz == 2:
+                c = 'w' if (gx == 20 or gz == 2) else 'l'
+            else:
+                c = 'k'
+            sc.paint_south(gx, 30, gz, c)
+
+    sc.render(g, put)
+
+    # 45-degree entrance steps descending onto dark apron
+    hline(20, 25, 31, 'l'); hline(19, 24, 32, 'm')
+    put(19, 31, 'w'); put(18, 32, 'w')
+
+    # Crisp Ø11px Yellow Helipad Ring + White 'H' centered at (35, 10) inside sx=30..41, sy=5..16!
+    draw_helipad(put, hline, vline, cx=35, cy=10, ring_col='y', h_col='w', radius=5)
+
+    # Unclipped yellow 'PD' marking centered on Left Wing 'm' roof (x0=12..18, clear of tower wall at x>=20!) + NW Radio Mast!
+    draw_small_pd(put, hline, vline, x0=12, y0=14)
+    draw_comm_mast(put, hline, base_x=12, base_y=11, height=8)
+
+    # 4 Parked Patrol Cars ('B', 'w', 'r', 'k') in left & right motor bays
+    draw_patrol_car(put, 10, 38, vertical=True)
+    draw_patrol_car(put, 14, 38, vertical=True)
+    draw_patrol_car(put, 29, 38, vertical=True)
+    draw_patrol_car(put, 33, 38, vertical=True)
+
+    draw_tree_cluster(put, 5, 42, 'small')
+    draw_tree_cluster(put, 40, 41, 'small')
+    scatter_dots(
+        g,
+        [(4, 4, 't'), (20, 4, 'G'), (3, 14, 'G'), (44, 24, 't'),
+         (4, 35, 't'), (42, 33, 'G'), (13, 45, 'G'), (32, 45, 't')],
+        [(36, 28), (40, 22)],
+    )
+    return g
+
+
+# ==============================================================================
+# PROPOSAL B: 「超高層15pxシタデル本庁塔＋段状レーダー通信翼＋正面ガラスロビー＆U字ロータリー車寄せ」
+# ==============================================================================
+def build_b():
+    g, put, hline, vline, rect = make_canvas()
+
+    # U-Shaped Twin Motor-Pool Driveways exiting south border (2 paths: x = 9..12 and x = 30..33, width 4px each)
+    rect(9, 35, 33, 40, 'm')
+    rect(11, 34, 31, 36, 'd')     # shadowed forecourt apron
+    rect(9, 39, 12, 47, 'm')      # West dispatch exit drive
+    rect(30, 39, 33, 47, 'm')     # East dispatch exit drive
+
+    sc = ObliqueScene(max_z=18)
+    # 1. Stepped Mid-Rise West Communications & Cyber-Crime Wing (H = 9):
+    # Ground gx = 4..12, gy = 18..31 -> Roof (gz=9) at sx = 13..21, sy = 9..22
+    sc.add_box(4, 18, 12, 31, H=9, roof='d', west='b', south='B',
+               win_west='B', win_south='k', win_zs=(2, 5, 7),
+               parapet_w='b', parapet_n='b', parapet_e='B', parapet_s='B', inner_k=True)
+
+    # 2. Soaring 15px Central-East Skyscraper Citadel Tower (H = 15 -> 15px tall front wall!):
+    # Ground gx = 13..28 (width 16), gy = 18..31 -> Roof (gz=15) at sx = 28..43, sy = 3..16
+    sc.add_box(13, 18, 28, 31, H=15, roof='d', west='b', south='B',
+               win_west='B', win_south='k', win_zs=(2, 5, 8, 11, 13),
+               belt_zs=(4,), belt_w='l', belt_s='b',
+               parapet_w='b', parapet_n='b', parapet_e='B', parapet_s='B', inner_k=True)
+
+    # 3. Projecting Lower Armored-Glass Dispatch Lobby Podium at base of tower (H = 3):
+    # Ground gx = 14..26, gy = 32..35 -> Roof (gz=3) at sx = 17..29, sy = 29..32
+    sc.add_box(14, 32, 26, 35, H=3, roof='d', west='b', south='B',
+               win_west='B', win_south=None,
+               parapet_w='b', parapet_n='b', parapet_e='B', parapet_s='l', inner_k=False)
+    for gz in range(0, 2):
+        for gx in range(14, 27):
+            if gx in (14, 18, 22, 26):
+                c = 'w' if gx <= 18 else 'l'
+            elif 19 <= gx <= 21:
+                c = 'k'
+            else:
+                c = 'b' if gz == 1 else 'B'
+            sc.paint_south(gx, 35, gz, c)
+
+    sc.render(g, put)
+
+    # Crisp White Ring + Bold Yellow 'H' Helipad on the H=15 Citadel Roof (center sx=35, sy=10) + red corner beacons
+    draw_helipad(put, hline, vline, cx=35, cy=10, ring_col='w', h_col='y', radius=5)
+    put(30, 5, 'r'); put(40, 5, 'r'); put(30, 15, 'r'); put(40, 15, 'r')
+
+    # Satellite radar dish ('w'/'l') + Tall Radio Spire on the Mid-Rise West Wing roof
+    rect(15, 16, 18, 18, 'l'); put(15, 16, 'w'); put(16, 16, 'w'); put(18, 18, 'm')
+    draw_comm_mast(put, hline, base_x=17, base_y=12, height=9)
+
+    # 5 Patrol Cruisers along the motor-pool bays and U-loop east dispatch road
+    draw_patrol_car(put, 14, 37, vertical=True)
+    draw_patrol_car(put, 18, 37, vertical=True)
+    draw_patrol_car(put, 23, 37, vertical=True)
+    draw_patrol_car(put, 27, 37, vertical=True)
+    draw_patrol_car(put, 31, 42, vertical=True)
+
+    draw_tree_cluster(put, 20, 43, 'small')
+    draw_tree_cluster(put, 4, 41, 'small')
+    draw_tree_cluster(put, 39, 41, 'small')
+    scatter_dots(
+        g,
+        [(4, 5, 't'), (23, 4, 'G'), (3, 15, 'G'), (44, 24, 't'),
+         (4, 34, 't'), (42, 32, 'G'), (6, 45, 'G'), (37, 45, 't')],
+        [(36, 26), (40, 21)],
+    )
+    return g
+
+
+# ==============================================================================
+# PROPOSAL C: 「L字フォートレス要塞本庁舎（東14px高層棟＋北西通信棟）＋中庭モータープール（西・南2方向緊急出動路）」
+# ==============================================================================
+def build_c():
+    g, put, hline, vline, rect = make_canvas()
+
+    # Enclosed Central & SW Tactical Motor-Pool Courtyard ('m' + 'd' shadow) with TWO rapid-scramble exits:
+    # 1. West rapid-exit road: y = 28..32 (width 5px, x = 0..10)
+    # 2. South main scramble road: x = 15..21 (width 7px, y = 40..47)
+    rect(0, 28, 10, 32, 'm')
+    rect(8, 25, 28, 41, 'm')
+    rect(9, 24, 25, 27, 'd')
+    rect(15, 40, 21, 47, 'm')
+
+    sc = ObliqueScene(max_z=17)
+    # 1. North-West Tactical & Communications Wing (H = 8):
+    # Ground gx = 4..16, gy = 14..24 -> Roof (gz=8) at sx = 12..24, sy = 6..16
+    sc.add_box(4, 14, 16, 24, H=8, roof='m', west='b', south='B',
+               win_west='B', win_south='k', win_zs=(2, 5),
+               parapet_w='b', parapet_n='b', parapet_e='B', parapet_s='B', inner_k=True)
+
+    # 2. Wide East High-Rise Fortress Slab Tower along the east flank of the courtyard (H = 14!):
+    # Ground gx = 16..30 (width 15), gy = 17..35 (depth 19) -> Roof (gz=14) at sx = 30..44, sy = 3..21!
+    # Inner 'd' roof spans sx = 31..42, sy = 5..20 -> clean 1px dark 'd' margin all around the Ø11px Helipad!
+    sc.add_box(16, 17, 30, 35, H=14, roof='d', west='b', south='B',
+               win_west='B', win_south='k', win_zs=(2, 5, 8, 11),
+               belt_zs=(6,), belt_w='l', belt_s='b',
+               parapet_w='b', parapet_n='b', parapet_e='B', parapet_s='B', inner_k=True)
+
+    sc.render(g, put)
+
+    # Bold Yellow Helipad Circle + Yellow 'H' centered cleanly at (36, 12) inside sx=31..42!
+    draw_helipad(put, hline, vline, cx=36, cy=12, ring_col='y', h_col='y', radius=5)
+
+    # Twin-crossbar Microwave Communications Tower + Blue armored skylight on NW Tactical Wing roof
+    draw_comm_mast(put, hline, base_x=15, base_y=11, height=8)
+    rect(18, 9, 21, 12, 'd'); hline(18, 21, 9, 'l'); put(19, 10, 'b'); put(20, 11, 'B')
+
+    # Clean flat-topped Security Checkpoint Booth & Red-White Barrier Arm at South Scramble Gate
+    rect(11, 39, 13, 41, 'l'); hline(11, 13, 39, 'w'); put(12, 40, 'B'); put(14, 41, 'd')
+    put(15, 40, 'r'); put(16, 40, 'w')
+
+    # Tactical Motor-Pool Fleet inside the protected L-courtyard (3 cruisers + 1 SWAT van + 1 departing cruiser)
+    draw_patrol_car(put, 10, 29, vertical=False)
+    draw_patrol_car(put, 10, 33, vertical=False)
+    draw_swat_van(put, rect, 10, 36)
+    draw_patrol_car(put, 18, 42, vertical=True)
+
+    # Perimeter trees & security hedge along SW corner
+    rect(4, 35, 6, 36, 'G')
+    draw_tree_cluster(put, 6, 41, 'small')
+    draw_tree_cluster(put, 34, 42, 'large')
+    scatter_dots(
+        g,
+        [(4, 4, 't'), (25, 4, 'G'), (3, 12, 'G'), (4, 24, 't'),
+         (44, 28, 't'), (42, 36, 'G'), (11, 45, 't'), (27, 45, 'G')],
+        [(33, 36), (38, 30)],
+    )
+    return g
+
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I police-hq-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', build_a), ('b', build_b), ('c', build_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'police-hq-{letter}.png'))
+        with open(os.path.join(src_dir, f'police-hq-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()
