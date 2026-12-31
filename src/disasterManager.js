@@ -17,6 +17,8 @@ import * as Messages from './messages.ts';
 import { MiscUtils } from './miscUtils.js';
 import { Random } from './random.ts';
 import { SPRITE_AIRPLANE } from './spriteConstants.ts';
+import { Tile } from './tile.ts';
+import { ANIMBIT } from './tileFlags.ts';
 import { TileUtils } from './tileUtils.js';
 import * as TileValues from "./tileValues.ts";
 import { ZoneUtils } from './zoneUtils.js';
@@ -81,8 +83,7 @@ DisasterManager.prototype.doDisasters = function(census) {
         break;
 
       case 6:
-        // TODO Earthquakes
-        //this.makeEarthquake();
+        this.makeEarthquake();
         break;
 
       case 7:
@@ -123,12 +124,12 @@ var vulnerable = function(tile) {
 };
 
 
-// User initiated earthquake
+// Either random, or initiated by the user. The zones' centres survive, so whatever is left of a zone goes on working
 DisasterManager.prototype.makeEarthquake = function() {
   var strength = Random.getRandom(700) + 300;
-  this.doEarthquake(strength);
 
-  this._emitEvent(Messages.EARTHQUAKE, {x: this._map.cityCenterX, y: this._map.cityCenterY});
+  // The front end shakes the map on hearing this
+  this._emitEvent(Messages.EARTHQUAKE, {showable: true, x: this._map.cityCentreX, y: this._map.cityCentreY});
 
   for (var i = 0; i < strength; i++)  {
     var x = Random.getRandom(this._map.width - 1);
@@ -141,7 +142,8 @@ DisasterManager.prototype.makeEarthquake = function() {
       if ((i & 0x3) !== 0)
         this._map.setTo(x, y, TileUtils.randomRubble());
       else
-        this._map.setTo(x, y, TileUtils.randomFire());
+        // The original's fires start with any of the eight pictures. TileUtils.randomFire only knows four
+        this._map.setTo(x, y, new Tile(TileValues.FIRE + (Random.getRandom16() & 7), ANIMBIT));
     }
   }
 };
