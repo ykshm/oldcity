@@ -23,132 +23,133 @@ def _make_a():
                 for xx in range(x0, x1 + 1):
                     put(xx, yy, c)
 
-        # 1. Sparse irregular lawn speckles (G on g, avoiding outer 2px border)
-        speckles = [
-            (4, 4), (11, 3), (8, 8), (3, 14), (6, 19), (4, 25),
-            (43, 24), (44, 28), (3, 30), (10, 44), (3, 44), (17, 45),
-            (30, 45), (44, 43), (44, 31), (14, 6), (7, 13), (12, 30),
+        # 1. Irregular sparse lawn speckles (G and t on g, strictly inside 3..44)
+        g_speckles = [
+            (4, 4), (11, 3), (7, 9), (3, 15), (5, 21), (4, 27),
+            (44, 30), (3, 36), (10, 44), (4, 44), (18, 45),
+            (29, 45), (44, 44), (13, 6), (6, 14),
         ]
-        for sx, sy in speckles:
+        t_speckles = [
+            (9, 4), (3, 24), (11, 30), (37, 44),
+        ]
+        for sx, sy in g_speckles:
             put(sx, sy, 'G')
+        for sx, sy in t_speckles:
+            put(sx, sy, 't')
 
-        # 2. Forecourt: semicircular porte-cochere loop (m) + 8px south avenue (x=20..27)
-        fill_rect(20, 40, 27, 47, 'm')
+        # 2. Forecourt: semicircular porte-cochere loop (m) + 8px south road (x=20..27 to y=46..47)
+        fill_rect(20, 41, 27, 47, 'm')
 
-        for yy in range(29, 42):
+        for yy in range(30, 43):
             for xx in range(12, 36):
-                dx = (xx - 23.5) / 11.8
-                dy = (yy - 34.5) / 6.8
-                r2 = dx * dx + dy * dy
-                if yy <= 32 and 15 <= xx <= 32:
+                dx = (xx - 23.5) / 11.9
+                dy = (yy - 36.2) / 6.3
+                if yy <= 34 and 14 <= xx <= 33:
                     put(xx, yy, 'm')
-                elif r2 <= 1.0:
+                elif dx * dx + dy * dy <= 1.0:
                     put(xx, yy, 'm')
 
-        # Manicured green central island inside the porte-cochere (y=33..37, x=17..30)
-        for yy in range(33, 38):
-            for xx in range(17, 31):
-                dx = (xx - 23.5) / 6.8
-                dy = (yy - 35.0) / 2.6
-                if dx * dx + dy * dy <= 1.0:
-                    put(xx, yy, 'g')
+        # 3. Solid SE cast shadow (+2, +2) from full 3D building volume [9..38] x [9..29] x [0..6]
+        gx0, gx1 = 9, 38
+        gy0, gy1 = 9, 29
+        h_wall = 6
 
-        # Symmetric ornamental shrubs and warm garden lights on the central island
-        for xx in (19, 20, 23, 24, 27, 28):
-            put(xx, 35, 'G')
-        put(20, 35, 'y')
-        put(23, 35, 'o')
-        put(24, 35, 'o')
-        put(27, 35, 'y')
+        shadow_pts: set[tuple[int, int]] = set()
+        for gy in range(gy0, gy1 + 1):
+            for gx in (gx0, gx1):
+                for z in range(h_wall + 1):
+                    sx, sy = gx + z, gy - z
+                    for dx_s in (1, 2):
+                        for dy_s in (0, 1, 2):
+                            shadow_pts.add((sx + dx_s, sy + dy_s))
+        for gx in range(gx0, gx1 + 1):
+            for dy_s in (1, 2):
+                for dx_s in (1, 2):
+                    shadow_pts.add((gx + dx_s, gy1 + dy_s))
+        for (sx, sy) in shadow_pts:
+            if 2 <= sx <= 44 and 3 <= sy <= 45:
+                if grid[sy][sx] == 'g' or grid[sy][sx] == 't':
+                    put(sx, sy, 'G')
+                elif grid[sy][sx] == 'm':
+                    put(sx, sy, 'd')
 
-        # 3. Cast shadow from building ground footprint [10..37] x [10..28] shifted (+3, +3)
-        for yy, x_start in ((26, 40), (27, 39), (28, 38)):
-            for xx in range(x_start, 41):
-                put(xx, yy, 'd' if grid[yy][xx] == 'm' else 'G')
-        for dy_s in range(1, 4):
-            yy = 28 + dy_s
-            for xx in range(10 + dy_s, 41):
-                put(xx, yy, 'd' if grid[yy][xx] == 'm' else 'G')
+        # 4. Central Porte-Cochere Rotary Island + Sparkling Circular Blue Fountain
+        # Rich b/B blue water circle with symmetric 2x2 w central fountain plume & y golden uplights
+        fountain_rows = {
+            35: (20, 'GdbbbbdG'),        # x=20..27 (8px, center 23.5)
+            36: (19, 'GybbwwbbyG'),      # x=19..28 (10px, center 23.5)
+            37: (18, 'GybbbwwbbbyG'),    # x=18..29 (12px, center 23.5)
+            38: (19, 'GyBbbbbByG'),      # x=19..28 (10px, center 23.5)
+            39: (20, 'GdBBBBdG'),        # x=20..27 (8px, center 23.5)
+        }
+        for yy, (x_start, pattern) in fountain_rows.items():
+            for idx, ch in enumerate(pattern):
+                put(x_start + idx, yy, ch)
 
-        # Classic 2x3 car on the porte-cochere loop
-        put(33, 34, 'k')
-        put(34, 34, 'k')
-        put(33, 35, 'w')
-        put(34, 35, 'r')
-        put(33, 36, 'k')
-        put(34, 36, 'k')
-
-        # 4. Illuminated boulevard trees (clear of building shadow, G crowns with y lights)
+        # 5. Six Lush Boulevard Trees brightly studded with y and o fairy lights
         tree_centers = [
-            (6, 34), (6, 40), (14, 43),
-            (41, 34), (41, 40), (33, 43),
+            (6, 34, 0), (6, 40, 1), (13, 43, 0),
+            (41, 34, 1), (41, 40, 0), (34, 43, 1),
         ]
-        for cx, cy in tree_centers:
+        for cx, cy, variant in tree_centers:
             for dy_t in range(-2, 2):
                 for dx_t in range(-2, 3):
                     if abs(dx_t) == 2 and dy_t in (-2, 1):
                         continue
                     put(cx + dx_t, cy + dy_t, 'G')
             put(cx, cy + 2, 's')
-            put(cx - 1, cy - 1, 'y')
-            put(cx + 1, cy, 'y')
-            put(cx, cy - 2, 'y')
+            if variant == 0:
+                put(cx - 1, cy - 1, 'y')
+                put(cx + 1, cy, 'y')
+                put(cx, cy - 2, 'o')
+            else:
+                put(cx + 1, cy - 1, 'y')
+                put(cx - 1, cy, 'y')
+                put(cx, cy - 2, 'o')
 
-        # 5. Angular 1990s Casino Building
-        # 3D cabinet projection: ground [gx0=10..gx1=37] x [gy0=10..gy1=28], height H=7
-        gx0, gx1 = 10, 37
-        gy0, gy1 = 10, 28
-        h_wall = 7
-
-        # 5a. Sunlit Left Wall: bright red (r) plane with sunlit light-blue (b) frieze & s windows
+        # 6. Ornate 30px-Wide 1:1 Oblique Casino Hall (r sunlit left wall + B shaded front wall)
+        # 6a. Sunlit Left Wall (r plane, golden y/o cornice strip at z=4, s windows at z=1,3)
         for gy in range(gy0, gy1 + 1):
             for z in range(h_wall):
                 xx = gx0 + z
                 yy = gy - z
-                if z == 5 and gy0 + 1 <= gy <= gy1 - 1:
-                    col = 'b'
-                elif z in (2, 4) and gy in (13, 16, 19, 22, 25):
+                if z == 4 and gy0 + 1 <= gy <= gy1 - 1:
+                    col = 'y' if gy % 2 == 0 else 'o'
+                elif z in (1, 3) and gy in (12, 15, 18, 21, 24, 27):
                     col = 's'
                 else:
                     col = 'r'
                 put(xx, yy, col)
 
-        # 5b. Shaded Front Wall: royal-blue (B) wings + bold red (r) central entrance pavilion
-        # Immediately switching to B at gx=10 creates a crisp 3D corner ridge against the r left wall
+        # 6b. Shaded Front Wall (B royal-blue facade with r cornice/right pier, k windows & vertical y/o neon pilasters)
         for gx in range(gx0, gx1 + 1):
             for z in range(h_wall):
                 xx = gx + z
                 yy = gy1 - z
-                if z == 6:
+                if z == h_wall - 1:
                     col = 'r'
-                elif gx in (19, 20, 27, 28):
+                elif gx == gx1:
                     col = 'r'
-                elif 21 <= gx <= 26:
-                    # Grand golden-lit central foyer clearly separated below y=21 marquee
-                    if z == 5:
-                        col = 'B'
-                    elif z == 4:
-                        col = 'r'
-                    elif z == 3:
-                        col = 'o' if gx % 2 == 0 else 'y'
-                    elif z in (1, 2):
-                        if gx in (21, 24):
-                            col = 'k'
-                        elif gx in (22, 25):
-                            col = 'y'
-                        else:
-                            col = 'o'
-                    else:
-                        col = 'l'
                 else:
                     col = 'B'
-                    if z in (2, 4) and gx in (12, 15, 17, 30, 32, 35):
-                        col = 'k'
                 put(xx, yy, col)
 
-        # 5c. Flat Top-Down Roof (z = 7: x = 17..44, y = 3..21)
-        rx0, rx1 = gx0 + h_wall, gx1 + h_wall  # 17..44
-        ry0, ry1 = gy0 - h_wall, gy1 - h_wall  # 3..21
+        # Crisp vertical y/o neon pilaster light strips & k windows on the left & right B wings
+        for px_pil in (14, 18, 31, 35):
+            put(px_pil, 24, 'y')
+            put(px_pil, 25, 'y')
+            put(px_pil, 26, 'o')
+            put(px_pil, 27, 'y')
+            put(px_pil, 28, 'o')
+        for wx_win, wy_win in (
+            (16, 25), (16, 27), (12, 27),
+            (33, 25), (33, 27), (37, 25), (37, 27),
+        ):
+            put(wx_win, wy_win, 'k')
+
+        # 6c. Flat Top-Down Roof (z = 6: x = 15..44, y = 3..23 -> 30px wide x 21px deep)
+        rx0, rx1 = gx0 + h_wall, gx1 + h_wall  # 15..44
+        ry0, ry1 = gy0 - h_wall, gy1 - h_wall  # 3..23
         fill_rect(rx0, ry0, rx1, ry1, 'r')
         fill_rect(rx0 + 1, ry0 + 1, rx1 - 1, ry1 - 1, 'd')
         for xx in range(rx0 + 1, rx1):
@@ -156,9 +157,25 @@ def _make_a():
         for yy in range(ry0 + 1, ry1):
             put(rx1 - 1, yy, 'k')
 
-        # 6. Rooftop Die: exact 8x8 white (w) square at x=26..33, y=6..13 with symmetric black (k) pips
-        dx0, dy0 = 26, 6
-        # 1px mid-gray (m) 3D left/front cube bevel and 1px black (k) right drop shadow, leaving y=15 pure d roof
+        # Festive y/o golden finial globes on the 4 r roof parapet corners & parapet accent lights
+        corner_globes = [
+            (rx0, ry0), (rx1 - 1, ry0),
+            (rx0, ry1 - 1), (rx1 - 1, ry1 - 1),
+        ]
+        for gx_c, gy_c in corner_globes:
+            put(gx_c, gy_c, 'y')
+            put(gx_c + 1, gy_c, 'y')
+            put(gx_c, gy_c + 1, 'y')
+            put(gx_c + 1, gy_c + 1, 'o')
+        for py_l in (9, 16):
+            put(rx0, py_l, 'y')
+            put(rx1, py_l, 'y')
+        for px_t in (29, 36):
+            put(px_t, ry0, 'y')
+
+        # 7. Required 8x8 White (w) Rooftop Die on upper-left/center of d roof (x=19..26, y=5..12)
+        # Separated from the crown & signboard by pure d roof!
+        dx0, dy0 = 19, 5
         for yy in range(dy0 + 1, dy0 + 9):
             put(dx0 - 1, yy, 'm')
             put(dx0 + 8, yy, 'k')
@@ -167,13 +184,11 @@ def _make_a():
         put(dx0 + 8, dy0 + 8, 'k')
 
         fill_rect(dx0, dy0, dx0 + 7, dy0 + 7, 'w')
-        for px, py in ((dx0 + 2, dy0 + 2), (dx0 + 5, dy0 + 2),
-                       (dx0 + 2, dy0 + 5), (dx0 + 5, dy0 + 5)):
-            put(px, py, 'k')
+        for px, py in ((2, 2), (5, 2), (2, 5), (5, 5)):
+            put(dx0 + px, dy0 + py, 'k')
 
-        # 7. Front Illuminated Marquee Signboard (x=19..38, y=16..21: 20px wide x 6px tall)
-        # Pure black (k) ground with alternating y and o electric bulbs on perimeter, ZERO text
-        sx0, sy0, sx1, sy1 = 19, 16, 38, 21
+        # 8. Large 22x7 Black (k) Marquee Signboard (x=20..41, y=17..23) with y/o Electric Bulbs
+        sx0, sy0, sx1, sy1 = 20, 17, 41, 23
         for yy in range(sy0 + 1, sy1 + 1):
             put(sx0 - 1, yy, 'm')
         for yy in range(sy0 + 1, ry1):
@@ -185,6 +200,64 @@ def _make_a():
         for yy in range(sy0, sy1 + 1):
             put(sx0, yy, 'y' if (sx0 + yy) % 2 == 0 else 'o')
             put(sx1, yy, 'y' if (sx1 + yy) % 2 == 0 else 'o')
+
+        # 9. Giant 3-Pointed Golden Royal Crown Crest rising from k signboard & crowning 3px above top rim
+        # 12px wide crown (x=25..36, plus 1px k 3D prong shadow at x=37) x 8px tall (y=14..21), ZERO letters!
+        crown_rows = {
+            14: '.....wyk.....',
+            15: 'wk..yyyok..wk',
+            16: 'yyk.yyrok.yyk',
+            17: 'yyykyyyokyyok',
+            18: 'kyyyyyyyyyok.',
+            19: 'kyryybbyyrok.',
+            20: 'kyyyyyyyyoook',
+            21: 'k.oyoyyoyo.k.',
+        }
+        # Fix row 20 width to exact 13 chars matching x=25..37
+        crown_rows[20] = 'kyyyyyyyyook.'
+        for yy, row_str in crown_rows.items():
+            for idx, ch in enumerate(row_str):
+                if ch != '.':
+                    put(25 + idx, yy, ch)
+        # Restore right bulb of signboard at (41, 20) untouched; ensure (36, 20) is k inside signboard
+        put(36, 20, 'k')
+
+        # Symmetric non-text y/o diamond sparks flanking the crown inside the k field
+        for sp_x in (23, 38):
+            put(sp_x, 20, 'y')
+            put(sp_x, 19, 'o')
+            put(sp_x, 21, 'o')
+            put(sp_x - 1, 20, 'o')
+            put(sp_x + 1, 20, 'o')
+
+        # 10. Glittering Golden-Trimmed Entrance Canopy & Vivid 4px Red Carpet with 1px Gold Ropes
+        # Projecting canopy cleanly centered over x=20..27 (center 23.5) with 1px k right shadow
+        fill_rect(21, 25, 28, 25, 'r')
+        put(21, 25, 'y')
+        put(28, 25, 'o')
+        for xx in range(20, 28):
+            put(xx, 26, 'r' if xx in (20, 27) else ('y' if xx % 2 == 0 else 'o'))
+        put(28, 26, 'k')
+
+        # Golden canopy pillars & warmly lit casino entrance foyer (y=27..28)
+        for yy in (27, 28):
+            put(20, yy, 'r')
+            put(21, yy, 'y' if yy == 27 else 'o')
+            put(22, yy, 'k')
+            put(23, yy, 'y' if yy == 27 else 'o')
+            put(24, yy, 'o' if yy == 27 else 'y')
+            put(25, yy, 'k')
+            put(26, yy, 'y' if yy == 27 else 'o')
+            put(27, yy, 'r')
+            put(28, yy, 'k')
+
+        # Vivid r Red Carpet (4px wide: x=22..25, y=29..32) edged with 1px y gold ropes (x=21, 26)
+        put(20, 29, 'm')
+        put(27, 29, 'm')
+        fill_rect(22, 29, 25, 32, 'r')
+        for yy in range(29, 33):
+            put(21, yy, 'y')
+            put(26, yy, 'y')
 
         return [''.join(row) for row in grid]
     return build_a()
@@ -252,7 +325,7 @@ def _make_b():
                 grid[y][x] = c
 
     def draw_lit_tree(grid: list[list[str]], cx: int, cy: int, variant: int = 0) -> None:
-        """Draw a lush 5x4 dark-green (G) boulevard tree with yellow (y) fairy lights inside G foliage."""
+        """Draw a lush 5x4 dark-green (G) boulevard tree sparkling with y and o fairy lights."""
         canopy = [
                     (1, 0), (2, 0), (3, 0),
             (0, 1), (1, 1), (2, 1), (3, 1), (4, 1),
@@ -265,84 +338,118 @@ def _make_b():
                 grid[py][px] = 'G'
 
         # Fairy lights strictly surrounded by dark G pixels for high 1x contrast
-        lights = [(1, 1), (3, 2), (2, 3)] if variant % 2 == 0 else [(2, 1), (1, 2), (3, 2)]
-        for dx, dy in lights:
+        if variant % 2 == 0:
+            lights = [(1, 1, 'y'), (3, 2, 'y'), (2, 2, 'o')]
+        else:
+            lights = [(2, 1, 'y'), (1, 2, 'y'), (3, 2, 'o')]
+        for dx, dy, col in lights:
             px, py = cx + dx, cy + dy
             if 2 <= px <= 44 and 2 <= py <= 45:
-                grid[py][px] = 'y'
+                grid[py][px] = col
+
+    def draw_golden_crown(grid: list[list[str]], x0: int, y0: int) -> None:
+        """Draw a monumental 3D Golden King's Crown (11px wide x 9px tall) crowning the left tower."""
+        # Placed at x0=15, y0=3 (spans sx=15..25, sy=3..11).
+        # Tower d roof starts at sy=6..16, so the 3 diamond-tipped golden spikes soar cleanly above
+        # the roofline without any horizontal parapet bar cutting across them!
+        crown_rows = [
+            '.....w.....',  # sy=3: center diamond apex pearl (y=2 remains pure g lawn)
+            'w...yyo...w',  # sy=4: left & right diamond apexes + tall center golden spike
+            'yo..yyo..yo',  # sy=5: 3 distinct golden crown spikes (sunlit y left, shaded o right)
+            'yyoryyyroyo',  # sy=6: flaring golden prongs + royal red (r) velvet dome cushions
+            '.yyryyyroo.',  # sy=7: crimson velvet inner cap nestled inside 3 golden prongs
+            '.yyyyyyooo.',  # sy=8: upper golden circlet rim
+            '.yrywyryoy.',  # sy=9: jeweled royal band (r rubies & center w diamond)
+            '.yyyyyyooo.',  # sy=10: lower golden circlet rim
+            '..yyyyooo..',  # sy=11: curved 3D cylindrical crown base seated on dark d roof
+        ]
+        for dy, row in enumerate(crown_rows):
+            for dx, ch in enumerate(row):
+                if ch != '.':
+                    grid[y0 + dy][x0 + dx] = ch
+
+        # Crisp 1px k shadow accent at right/bottom of crown base on the d roof
+        grid[y0 + 7][x0 + 10] = 'k'
+        grid[y0 + 8][x0 + 10] = 'k'
+        for dx in range(3, 10):
+            grid[y0 + 9][x0 + dx] = 'k'
 
     def build_b() -> list[str]:
         size = 48
         grid = [['g'] * size for _ in range(size)]
 
-        # 1. Irregular sparse lawn speckles (G on g, ~3% of lawn, non-grid)
-        speckles = [
-            (4, 4), (11, 3), (29, 3), (41, 4), (4, 10), (43, 8),
-            (3, 16), (44, 15), (4, 23), (43, 22), (4, 30), (43, 29),
-            (4, 41), (9, 44), (14, 44), (39, 44), (43, 40), (42, 35),
-            (5, 19), (42, 12), (35, 3), (20, 3), (6, 45), (43, 45),
+        # 1. Irregular sparse lawn speckles (G and a few t dots on g, non-grid)
+        g_speckles = [
+            (4, 4), (10, 3), (30, 3), (42, 4), (4, 10), (43, 9),
+            (3, 16), (44, 15), (3, 23), (44, 22), (4, 30), (43, 29),
+            (4, 41), (9, 44), (14, 44), (40, 44), (43, 41), (43, 35),
+            (36, 3), (26, 3), (6, 45), (43, 45),
         ]
-        for sx, sy in speckles:
+        for sx, sy in g_speckles:
             grid[sy][sx] = 'G'
+        for sx, sy in [(7, 7), (43, 12), (42, 26), (11, 43)]:
+            grid[sy][sx] = 't'
 
-        # 2. Forecourt paving (m): asymmetric porte-cochere loop + 7px south avenue + 4px west drive
-        # Main south road: width 7px (x in 22..28), crossing y=46..47 straight through
-        fill_rect(grid, 22, 36, 28, 47, 'm')
-        # West side drive-through exit: width 4px (y in 33..36), crossing x=0..1 straight through
+        # 2. Glamorous L-shaped Forecourt Paving (m):
+        # South avenue: width 7px (x in 24..30, centered at cx=27), crossing y=46..47 straight through
+        fill_rect(grid, 24, 36, 30, 47, 'm')
+        # West side road: width 4px (y in 33..36), crossing x=0..1 straight through
         fill_rect(grid, 0, 33, 14, 36, 'm')
-        # Broad porte-cochere drop-off plaza tucked slightly inside right building edge so right G shadow shows
-        fill_rect(grid, 12, 29, 33, 36, 'm')
-        # Smooth stepped throat into south avenue
-        fill_rect(grid, 19, 37, 31, 38, 'm')
-        fill_rect(grid, 21, 39, 29, 39, 'm')
-        # Left courtyard apron below Tower Wing
-        fill_rect(grid, 9, 27, 15, 32, 'm')
+        # Broad porte-cochere drop-off plaza
+        fill_rect(grid, 11, 29, 35, 36, 'm')
+        # Smooth stepped throat into 7px south avenue
+        fill_rect(grid, 21, 37, 33, 38, 'm')
+        fill_rect(grid, 23, 39, 31, 39, 'm')
+        # Left courtyard apron below Crown Tower
+        fill_rect(grid, 8, 27, 15, 32, 'm')
 
-        # 3. Stepped Two-Volume Angular Resort Casino in 3D Oblique Voxels
+        # 3. Asymmetric Stepped L-Wing Resort Casino (31px footprint wx=5..35)
         scene = ObliqueScene(size)
 
-        # --- Volume 1: Left/Rear Hotel-Casino Tower Wing (H=10: wz=0..9) ---
-        # Ground footprint wx in [6..14] (9px), wy in [13..26] (14px), wz in [0..9]
-        # Screen left base at sx=6; roof at sx in [16..24], sy in [3..16] (leaves y=2 pure g!)
+        # --- Volume 1: Left Golden-Crowned Resort Tower (wx=5..15, wy=16..26, wz=0..9, H=10) ---
+        # Flat d roof projects to sx=15..25, sy=6..16 (so crown tips at sy=3..5 rise cleanly above roof!)
         for wz in range(0, 10):
-            for wy in range(13, 27):
-                for wx in range(6, 15):
-                    # Large unified sunlit red (r) left wall face with crisp dark window dots
-                    left_c = 'r'
-                    if wz in (2, 4, 6, 8) and wy in (15, 18, 21, 24):
-                        left_c = 'k'
+            for wy in range(16, 27):
+                for wx in range(5, 16):
+                    # Sunlit red (r) left wall with golden (y) front-corner pilaster and k windows
+                    if wy == 26:
+                        left_c = 'y'
+                    else:
+                        left_c = 'r'
+                        if wz in (2, 4, 6, 8) and wy in (18, 21, 24):
+                            left_c = 'k'
 
-                    # Shaded front face (wy == 26): solid deep royal blue (B) with red (r) cornice & belt
-                    if wz in (0, 5, 9) or wx in (6, 14):
+                    # Front wall (wy == 26): rich royal blue (B) & red (r) with golden (y) crown cornice & corner ribs
+                    if wz == 9:
+                        front_c = 'y'
+                    elif wz in (0, 5):
                         front_c = 'r'
+                    elif wx in (5, 15):
+                        front_c = 'y'
+                    elif wx == 10 and wz in (6, 7, 8):
+                        # Upper golden vertical pendant accent under crown center
+                        front_c = 'y'
                     else:
                         front_c = 'B'
-                        if wz in (2, 3, 7) and wx in (8, 10, 12):
+                        if wz in (2, 3, 7) and wx in (8, 12):
                             front_c = 'k'
 
-                    # Flat dark-gray roof (d) with selective inner k line on top/right edges
+                    # Flat dark-gray roof (d) with selective inner k line
                     top_c = 'd'
                     if wz == 9:
-                        if wy == 13 or wx == 14:
-                            top_c = 'r'
-                        elif wy == 14 or wx == 13:
+                        if wx == 15:
+                            top_c = 'o'
+                        elif wx == 14:
                             top_c = 'k'
 
                     scene.set_voxel(wx, wy, wz, top_c, left_c, front_c)
 
-        # Clean rooftop mechanical skylight/penthouse on Tower Wing (wz=10)
-        for wy in range(16, 20):
-            for wx in range(9, 12):
-                top_c = 'm' if (wx < 11 and wy > 16) else 'k'
-                scene.set_voxel(wx, wy, 10, top_c, 'l', 'd')
-
-        # --- Volume 2: Center-Right Main Gaming Hall Wing (H=6: wz=0..5) ---
-        # Ground footprint wx in [15..34] (20px), wy in [12..29] (18px), wz in [0..5]
-        # Roof at sx in [21..40], sy in [6..23]; unobstructed right roof sx in [25..40], sy in [6..23]!
+        # --- Volume 2: Right Main Gaming Hall Wing (wx=16..35, wy=11..29, wz=0..5, H=6) ---
+        # Roof projects to sx=22..41, sy=5..23; unobstructed right d roof sx=26..40, sy=6..18
         for wz in range(0, 6):
-            for wy in range(12, 30):
-                for wx in range(15, 35):
-                    # Sunlit left return face where Volume 2 steps forward past Volume 1 (wy in 27..29)
+            for wy in range(11, 30):
+                for wx in range(16, 36):
+                    # Sunlit left return wall where Volume 2 steps forward past Volume 1 (wy=27..29)
                     if wz in (0, 5):
                         left_c = 'r'
                     else:
@@ -350,47 +457,51 @@ def _make_b():
                         if wz in (2, 4) and wy == 28:
                             left_c = 'B'
 
-                    # Broad front facade (wy == 29): deep royal blue (B) framed by red (r) cornice & corner piers
-                    if wz in (0, 5) or wx in (15, 34):
+                    # Front facade (wy == 29): clean royal blue (B) framed by red (r) cornice & piers
+                    if wz in (0, 5) or wx in (16, 35):
                         front_c = 'r'
-                    elif 22 <= wx <= 28 and wz <= 3:
-                        # Grand glowing entrance lobby
-                        if 23 <= wx <= 27 and wz <= 2:
-                            front_c = 'k'
-                        else:
-                            front_c = 'y' if (wx + wz) % 2 == 0 else 'o'
+                    elif 24 <= wx <= 30 and wz <= 2:
+                        # Grand dark entrance opening behind awning
+                        front_c = 'k'
                     else:
                         front_c = 'B'
-                        if wz in (2, 4) and wx in (18, 20, 30, 32):
+                        if wz in (2, 3) and wx in (19, 21, 32, 34):
                             front_c = 'k'
 
                     # Flat d roof with red outer parapet and selective inner k top/right line
                     top_c = 'd'
                     if wz == 5:
-                        if wy == 12 or wx == 34:
+                        if wy == 11 or wx == 35:
                             top_c = 'r'
-                        elif wy == 13 or wx == 33:
+                        elif wy == 12 or wx == 34:
                             top_c = 'k'
 
                     scene.set_voxel(wx, wy, wz, top_c, left_c, front_c)
 
-        # Projecting Porte-Cochere Entrance Canopy in front of Volume 2 (wy=30..31, wx=21..29, wz=3)
+        # Glittering y/o-fringed Entrance Awning at wz=2 (leaves 2px dark B reveal below marquee!)
         for wy in range(30, 32):
-            for wx in range(21, 30):
-                is_rim = (wy == 31 or wx in (21, 29))
+            for wx in range(23, 32):
                 front_c = 'y' if (wx + wy) % 2 == 0 else 'o'
-                top_c = 'r' if not is_rim else 'o'
-                scene.set_voxel(wx, wy, 3, top_c, 'r', front_c)
-        for wz in range(0, 3):
-            scene.set_voxel(21, 31, wz, 'l', 'l', 'm')
-            scene.set_voxel(29, 31, wz, 'l', 'l', 'm')
+                if wx == 27:
+                    top_c = 'y'
+                elif wy == 31 or wx in (23, 31):
+                    top_c = 'o'
+                else:
+                    top_c = 'r'
+                scene.set_voxel(wx, wy, 2, top_c, 'y', front_c)
+        for wz in range(0, 2):
+            scene.set_voxel(23, 31, wz, 'l', 'l', 'm')
+            scene.set_voxel(31, 31, wz, 'l', 'l', 'm')
 
-        # 4. Cast SE building shadows (max_drop=4 gives crisp 4px G shadow wedge on right & bottom!)
+        # 4. Cast SE building shadows and render 3D building mass
         scene.cast_shadows(grid, max_drop=4)
         scene.render(grid)
 
-        # 5. Giant 3D Rooftop Die on Volume 2's d flat roof ("w の8×8画素の四角に k の点")
-        die_x0, die_y0 = 30, 8
+        # 5. Monumental 3D Golden King's Crown atop the Left Tower's d roof
+        draw_golden_crown(grid, 15, 3)
+
+        # 6. Crisp 8x8 White (w) 3D Rooftop Die on Right Gaming Wing's d roof ("w の8×8画素の四角に k の点")
+        die_x0, die_y0 = 31, 7
         for step in (2, 1):
             bx0 = die_x0 - step
             by0 = die_y0 + step
@@ -415,39 +526,78 @@ def _make_b():
         for px, py in [(2, 2), (5, 2), (2, 5), (5, 5)]:
             grid[die_y0 + py][die_x0 + px] = 'k'
 
-        # 6. Large Crowned Illuminated Front Marquee Signboard ("正面の上に、大きな看板の板")
-        for sy in range(21, 26):
+        # 7. Sunburst Fanfare k Electric Marquee Signboard (21px wide x 7px tall, sy=18..24, cx=27, ZERO letters!)
+        for sy in range(19, 25):
             grid[sy][16] = 'm'
-        grid[20][21] = 'm'
+        grid[18][21] = 'm'
 
-        # Pure jet-black (k) signboard background — ZERO letters and ZERO text-like marks inside!
-        fill_rect(grid, 17, 20, 36, 25, 'k')
-        fill_rect(grid, 22, 19, 31, 20, 'k')
+        # Jet-black (k) signboard background (sx=17..37, sy=19..24 + stepped arch sx=22..32, sy=18)
+        fill_rect(grid, 17, 19, 37, 24, 'k')
+        fill_rect(grid, 22, 18, 32, 19, 'k')
 
+        # Alternating y and o chase-light bulb border around the stepped-arch perimeter
         perimeter: list[tuple[int, int]] = []
         for sx in range(17, 22):
-            perimeter.append((sx, 20))
-        for sx in range(22, 32):
             perimeter.append((sx, 19))
-        for sx in range(32, 37):
-            perimeter.append((sx, 20))
-        for sy in range(21, 26):
-            perimeter.append((36, sy))
-        for sx in range(35, 16, -1):
-            perimeter.append((sx, 25))
-        for sy in range(24, 20, -1):
+        for sx in range(22, 33):
+            perimeter.append((sx, 18))
+        for sx in range(33, 38):
+            perimeter.append((sx, 19))
+        for sy in range(20, 25):
+            perimeter.append((37, sy))
+        for sx in range(36, 16, -1):
+            perimeter.append((sx, 24))
+        for sy in range(23, 19, -1):
             perimeter.append((17, sy))
 
         for idx, (px, py) in enumerate(perimeter):
             grid[py][px] = 'y' if idx % 2 == 0 else 'o'
 
-        # 7. Illuminated Boulevard Trees ("y の点を付けた並木") framing porte-cochere & 7px south avenue
-        draw_lit_tree(grid, 4, 28, variant=0)
-        draw_lit_tree(grid, 7, 39, variant=1)
-        draw_lit_tree(grid, 15, 40, variant=0)
-        draw_lit_tree(grid, 30, 40, variant=1)
-        draw_lit_tree(grid, 36, 33, variant=0)
-        draw_lit_tree(grid, 37, 39, variant=1)
+        # Crisp 5-ray symmetric radiating golden sunburst inside k field (zero letters!)
+        cx = 27
+        # Bottom-center diamond jewel star core
+        grid[23][cx] = 'w'
+        grid[23][cx - 1] = 'y'
+        grid[23][cx + 1] = 'y'
+        # Center vertical ray (90 deg)
+        for sy, col in [(22, 'y'), (21, 'y'), (20, 'o'), (19, 'r')]:
+            grid[sy][cx] = col
+        # Left & Right 45-degree diagonal rays
+        for sign in (-1, 1):
+            grid[22][cx + sign * 2] = 'y'
+            grid[21][cx + sign * 3] = 'y'
+            grid[20][cx + sign * 4] = 'o'
+            grid[19][cx + sign * 5] = 'r'
+        # Left & Right wide fanfare wing rays
+        for sign in (-1, 1):
+            grid[22][cx + sign * 4] = 'y'
+            grid[22][cx + sign * 5] = 'y'
+            grid[21][cx + sign * 6] = 'o'
+            grid[20][cx + sign * 7] = 'r'
+            # Low corner golden burst dots
+            grid[23][cx + sign * 7] = 'o'
+            grid[23][cx + sign * 8] = 'r'
+
+        # 8. Red-Carpet Drop-Off Pad, Golden Light Bollards & Luxury Car on Forecourt
+        # Plush red carpet (r) directly in front of main entrance under awning (cx=27)
+        fill_rect(grid, 25, 30, 29, 33, 'r')
+        # Golden VIP stanchions / light bollards flanking red carpet and driveway throat
+        for bx, by in [(24, 32), (30, 32), (20, 31), (33, 31), (22, 38), (32, 38)]:
+            grid[by][bx] = 'y'
+
+        # Sleek 1990s white luxury limousine/coupe pulling up to the red carpet (sx=14..18, sy=34..35)
+        for dx, col in enumerate(['r', 'w', 'w', 'l', 'y']):
+            grid[34][14 + dx] = col
+        for dx, col in enumerate(['d', 'k', 'w', 'k', 'd']):
+            grid[35][14 + dx] = col
+
+        # 9. Sparkling Boulevard Trees ("y の点を付けた並木")
+        draw_lit_tree(grid, 3, 27, variant=0)
+        draw_lit_tree(grid, 6, 38, variant=1)
+        draw_lit_tree(grid, 16, 40, variant=0)
+        draw_lit_tree(grid, 32, 40, variant=1)
+        draw_lit_tree(grid, 38, 32, variant=0)
+        draw_lit_tree(grid, 39, 39, variant=1)
 
         return [''.join(row) for row in grid]
     return build_b()
@@ -531,11 +681,6 @@ def _make_c():
                         c = 'k'
                     self.vox[(gx, gy, rz)] = {'is_roof': True, 'color': c}
 
-        def paint_south(self, gx, gy_front, gz, c):
-            cell = self.vox.get((gx, gy_front, gz))
-            if cell and not cell.get('is_roof'):
-                cell['south'] = c
-
         def render(self, g, put, cast_shadows=True):
             if cast_shadows:
                 max_h = {}
@@ -596,30 +741,51 @@ def _make_c():
 
     def draw_rooftop_die(put, hline, vline, rect, x0, y0):
         """
-        Exact 8x8 white ('w') rooftop die square with perfectly centered symmetric black ('k')
+        Exact 8x8 white ('w') rooftop die square with centered symmetric black ('k')
         4-pip pattern, subtle 1px 3D cube sunlit left ('l') and shaded front ('m') bevels, and 'k' shadow.
         """
-        # Subtle 1px 3D cube side/bottom bevels outside the 8x8 white top face
         vline(x0 - 1, y0 + 1, y0 + 7, 'l')
         hline(x0 - 1, x0 + 6, y0 + 8, 'm')
         put(x0 + 7, y0 + 8, 'k')
         vline(x0 + 8, y0 + 1, y0 + 8, 'k')
 
-        # Exact 8x8 'w' top face
         rect(x0, y0, x0 + 7, y0 + 7, 'w')
 
-        # Perfectly symmetric 4-pip 'k' layout (2px 'w' margin on all 4 sides, 2px inner gap)
         for dx, dy in [(2, 2), (5, 2), (2, 5), (5, 5)]:
             put(x0 + dx, y0 + dy, 'k')
 
-    def draw_marquee_board(put, hline, rect, x0, y0, w=21, h=6):
+    def draw_pylon_crown_turret(put, x0, y0):
         """
-        Panoramic black ('k') marquee board edged with alternating 'y' and 'o' chase lights.
-        Pure jet-black 'k' interior ensures 100% zero letters, digits, or text-like lines.
+        Crisp 5x4 miniature 3-point golden crown turret finial ('y'/'o' gold with 'r' ruby center)
+        isolated against 'k' black valleys so all 3 crown spikes pop cleanly at 1x.
         """
-        # Red mounting frame shadow/casing line on top and right
+        # Center tall spire crest framed by 'k' dark recesses
+        for dx, c in enumerate(['k', 'k', 'y', 'k', 'k']):
+            put(x0 + dx, y0 - 1, c)
+        # 3 distinct golden spikes (x0, x0+2, x0+4) separated by deep 'k' black valleys
+        for dx, c in enumerate(['y', 'k', 'y', 'k', 'o']):
+            put(x0 + dx, y0, c)
+        # Jeweled golden headband with 1px center 'r' ruby
+        for dx, c in enumerate(['y', 'y', 'r', 'y', 'o']):
+            put(x0 + dx, y0 + 1, c)
+        # Warm orange-gold turret base molding
+        for dx, c in enumerate(['o', 'y', 'y', 'o', 'o']):
+            put(x0 + dx, y0 + 2, c)
+
+    def draw_crown_marquee_board(put, hline, vline, rect, x0, y0, w=21, h=9):
+        """
+        Monumental black ('k') electric signboard bordered by alternating 'y' and 'o' chase lights,
+        isolated on left and right by 1px 'k' casing from the twin pylon turrets, and emblazoned
+        in the center with a razor-sharp 11x5 royal Golden Crown ('y'/'o' gold, 'r' ruby, 'w' diamonds).
+        """
         hline(x0, x0 + w - 1, y0 - 1, 'r')
+        # 1px 'k' side isolation frames so marquee chase lights never merge into pylon crown finials
+        vline(x0 - 1, y0, y0 + h - 1, 'k')
+        vline(x0 + w, y0, y0 + h - 1, 'k')
+
         rect(x0, y0, x0 + w - 1, y0 + h - 1, 'k')
+
+        # Alternating 'y' and 'o' chase-light perimeter
         for dx in range(w):
             put(x0 + dx, y0, 'y' if dx % 2 == 0 else 'o')
             put(x0 + dx, y0 + h - 1, 'o' if dx % 2 == 0 else 'y')
@@ -627,95 +793,178 @@ def _make_c():
             put(x0, y0 + dy, 'y' if dy % 2 == 0 else 'o')
             put(x0 + w - 1, y0 + dy, 'o' if (w - 1 + dy) % 2 == 1 else 'y')
 
+        # 11x5 Royal Golden Crown centered inside the pure 'k' field
+        cx = x0 + (w - 11) // 2
+        cy = y0 + 2
+        crown_rows = [
+            'y....w....y',
+            'yy..yyo..yo',
+            '.yyyyyyoyo.',
+            '.ywyyryowo.',
+            '.ooyyyyooo.',
+        ]
+        for dy, row in enumerate(crown_rows):
+            for dx, ch in enumerate(row):
+                if ch != '.':
+                    put(cx + dx, cy + dy, ch)
+
+        # Symmetric 1px golden star studs flanking the crown in the 'k' field
+        put(x0 + 2, cy + 2, 'y')
+        put(x0 + w - 3, cy + 2, 'y')
+
+    def draw_reflecting_pool(put, hline, rect, x0, y0):
+        """
+        4x7 illuminated ornamental blue reflecting pool ('b' water, 'B' top depth, 'l'/'m' coping,
+        'w' sparkling fountain sprays, and 'y'/'o' corner lanterns).
+        """
+        rect(x0, y0, x0 + 3, y0 + 6, 'm')
+        hline(x0, x0 + 3, y0, 'l')
+        rect(x0, y0 + 1, x0 + 3, y0 + 5, 'b')
+        hline(x0, x0 + 3, y0 + 1, 'B')
+        put(x0 + 1, y0 + 2, 'w')
+        put(x0 + 2, y0 + 4, 'w')
+        put(x0, y0, 'y')
+        put(x0 + 3, y0, 'y')
+        put(x0, y0 + 6, 'o')
+        put(x0 + 3, y0 + 6, 'o')
+
     def build_c() -> list[str]:
         g, put, hline, vline, rect = make_canvas()
 
-        # 1. Centered forecourt roundabout loop ('m') & straight 6px south boulevard road (x = 20..25)
-        rect(20, 39, 25, 47, 'm')
-        rect(11, 28, 34, 39, 'm')
+        # 1. Centered forecourt roundabout ('m', x=13..34, y=29..39) & straight 6px south road (x=21..26)
+        rect(21, 39, 26, 47, 'm')
+        rect(13, 29, 34, 39, 'm')
 
-        # 2. Twin-Pylon Palace Casino 3D Oblique Massing
+        # 2. Twin Crown-Pylon Golden Palace Casino 3D Oblique Massing
         sc = ObliqueScene(max_z=12)
 
-        # Grand Central Hall (gx = 11..28, gy = 11..25, H = 7 -> flat 'd' roof at sx = 18..35, sy = 4..18)
+        # Grand Central Hall (gx = 7..29, gy = 11..27, H = 7 -> flush between West gx=2..6 and East gx=30..34)
         sc.add_box(
-            11, 11, 28, 25, H=7,
+            7, 11, 29, 27, H=7,
             roof='d', west='r', south='B',
-            win_west='k', win_south='k', win_zs=(1, 3),
-            win_step_x=3,
+            win_west='k', win_south=None,
             parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r',
             inner_k=True,
         )
-        # Grand central casino lobby entrance behind porte-cochere
-        for gz in (0, 1, 2):
-            for gx in range(18, 23):
-                sc.paint_south(gx, 25, gz, 'k')
-            sc.paint_south(19, 25, 1, 'y')
-            sc.paint_south(21, 25, 1, 'y')
 
-        # West Projecting Angular Pylon Bastion (gx = 5..10, gy = 12..27, H = 8)
-        # Solid sunlit 'r' left wall (with 'k' windows) + solid shaded 'B' front wall (with horizontal 'r' cornice & 'k' windows)
+        # West Projecting Angular Pylon (gx = 2..6, gy = 12..27, H = 8 -> 5px roof at sx = 10..14, sy = 4..19)
         sc.add_box(
-            5, 12, 10, 27, H=8,
+            2, 12, 6, 27, H=8,
             roof='d', west='r', south='B',
-            win_west='k', win_south='k', win_zs=(2, 5),
-            win_step_x=2, win_step_y=3,
-            belt_zs=(7,), belt_w='r', belt_s='r',
-            parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r',
-            inner_k=True,
-        )
-        # East Projecting Angular Pylon Bastion (gx = 29..34, gy = 12..27, H = 8)
-        sc.add_box(
-            29, 12, 34, 27, H=8,
-            roof='d', west='r', south='B',
-            win_west='k', win_south='k', win_zs=(2, 5),
-            win_step_x=2, win_step_y=3,
+            win_west='k', win_south=None, win_zs=(2, 5),
+            win_step_y=3,
             belt_zs=(7,), belt_w='r', belt_s='r',
             parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r',
             inner_k=True,
         )
 
-        # Projecting Porte-Cochere Entrance Canopy (gx = 16..24, gy = 25..29, z0 = 3, H = 1)
+        # East Projecting Angular Pylon (gx = 30..34, gy = 12..27, H = 8 -> 5px roof at sx = 38..42, sy = 4..19)
         sc.add_box(
-            16, 25, 24, 29, H=1, z0=3,
-            roof='d', west='r', south='r',
+            30, 12, 34, 27, H=8,
+            roof='d', west='r', south='B',
             win_west=None, win_south=None,
-            parapet_w='r', parapet_n='d', parapet_e='r', parapet_s='r',
-            inner_k=False,
+            belt_zs=(7,), belt_w='r', belt_s='r',
+            parapet_w='r', parapet_n='r', parapet_e='r', parapet_s='r',
+            inner_k=True,
         )
-        for gx in (17, 19, 21, 23):
-            sc.paint_south(gx, 29, 3, 'y')
 
         sc.render(g, put, cast_shadows=True)
 
-        # Shaded drop-off pavement under the porte-cochere canopy & crisp vertical entrance pillars
-        rect(18, 27, 27, 29, 'd')
-        vline(19, 27, 29, 'l')
+        # 3. Clean 'B' Front Wall Windows & Scalloped Golden Festoon Bulb Garlands ('y'/'o')
+        # Left 'B' facade scalloped golden festoon swags & crisp horizontal window row
+        for sx, sy, c in [
+            (9, 21, 'y'), (10, 22, 'o'), (11, 23, 'y'), (12, 23, 'y'), (13, 22, 'o'), (14, 21, 'y'),
+            (6, 24, 'y'), (7, 25, 'o'), (8, 25, 'y'), (9, 24, 'o'),
+        ]:
+            if g[sy][sx] == 'B':
+                put(sx, sy, c)
+        for wx in (5, 8, 11, 14):
+            if g[26][wx] == 'B':
+                put(wx, 26, 'k')
+
+        # Right 'B' facade scalloped golden festoon swags & crisp horizontal window row
+        for sx, sy, c in [
+            (38, 21, 'y'), (39, 22, 'o'), (40, 21, 'y'),
+            (31, 24, 'o'), (32, 25, 'y'), (33, 25, 'y'), (34, 24, 'o'), (35, 23, 'y'),
+            (31, 26, 'k'), (34, 26, 'k'),
+        ]:
+            if g[sy][sx] == 'B':
+                put(sx, sy, c)
+
+        # 4. Projecting Festooned Porte-Cochere Canopy, Chandelier Swags & Grand Red Carpet ('r')
+        # Shaded drop-off alcove, dark 'k' grand entrance portal & twin sunlit stone columns
+        rect(19, 26, 28, 29, 'd')
+        rect(21, 26, 26, 27, 'k')
+        vline(19, 26, 29, 'l')
         vline(20, 27, 29, 'm')
-        vline(26, 27, 29, 'l')
-        vline(27, 27, 29, 'm')
+        vline(27, 27, 29, 'l')
+        vline(28, 26, 29, 'm')
 
-        # 3. Bold 8x8 White ('w') Rooftop Die centered cleanly on the broad 'd' flat roof
-        draw_rooftop_die(put, hline, vline, rect, x0=23, y0=6)
+        # Ornate Porte-Cochere Canopy Fascia (sy = 25, sx = 18..29) hung with golden festoon bulbs
+        for dx, c in enumerate(['r', 'y', 'o', 'y', 'r', 'y', 'y', 'r', 'y', 'o', 'y', 'r']):
+            put(18 + dx, 25, c)
+        # Scalloped side chandelier drops & glowing lobby threshold framing the 'k' open portal
+        for sx, c in [(18, 'o'), (20, 'y'), (21, 'o'), (26, 'o'), (27, 'y'), (29, 'o')]:
+            put(sx, 26, c)
 
-        # 4. Wide Panoramic Illuminated Front Marquee Board spanning symmetrically between the twin pylons
-        draw_marquee_board(put, hline, rect, x0=17, y0=17, w=21, h=6)
+        # Plush 'r' Red Carpet (sx = 22..25, sy = 27..30) flanked by golden stanchion posts ('y'/'o')
+        rect(22, 27, 25, 30, 'r')
+        for ry, col in [(27, 'y'), (28, 'o'), (29, 'y'), (30, 'o')]:
+            put(21, ry, col)
+            put(26, ry, col)
 
-        # 5. Central Roundabout Planter Island ('G' manicured island with 'y' garden lights)
-        rect(15, 33, 30, 36, 'G')
-        for lx, ly in [(17, 34), (20, 35), (23, 34), (26, 35), (28, 34)]:
-            put(lx, ly, 'y')
+        # 5. Decorative Rooftop Golden Light Borders & Crisp 8x8 White ('w') Die
+        # Golden roof parapet finial lights along Central Hall north parapet
+        for sx in range(16, 36, 2):
+            put(sx, 4, 'y' if ((sx - 16) // 2) % 2 == 0 else 'o')
+        # Golden side parapet lights along West & East Pylon roofs
+        for sy in range(7, 15, 2):
+            put(11, sy, 'y' if ((sy - 7) // 2) % 2 == 0 else 'o')
+            put(41, sy, 'y' if ((sy - 7) // 2) % 2 == 0 else 'o')
+        # Ornamental golden light strips on the 'd' roof flanking (2px clear of) the 8x8 white die
+        for sy, c in [(7, 'y'), (9, 'o'), (11, 'y'), (13, 'o')]:
+            put(19, sy, c)
+            put(33, sy, c)
 
-        # 6. Double Rows of 'y'-Illuminated Boulevard Trees flanking forecourt & south road
-        for tx, ty in [(5, 30), (5, 37), (13, 41), (36, 30), (36, 37), (28, 41)]:
+        # Centered 8x8 white ('w') rooftop die (sx = 22..29, sy = 6..13) with 4 symmetric 'k' pips
+        draw_rooftop_die(put, hline, vline, rect, x0=22, y0=6)
+
+        # 6. Twin Isolated 5px Miniature Golden Crown Turrets on Front Pylon Roof Corners
+        draw_pylon_crown_turret(put, x0=10, y0=17)
+        draw_pylon_crown_turret(put, x0=38, y0=17)
+
+        # 7. Monumental 21x9 Electric Black Signboard with Jewel-Studded 11x5 Royal Golden Crown
+        draw_crown_marquee_board(put, hline, vline, rect, x0=16, y0=16, w=21, h=9)
+
+        # 8. Symmetrical Golden Flower & Lantern Parterre Island inside Roundabout (x = 17..30, y = 33..36)
+        rect(17, 33, 30, 36, 'G')
+        for sx, sy, c in [
+            (18, 34, 'y'), (18, 35, 'o'),
+            (20, 34, 'o'), (21, 35, 'y'),
+            (23, 34, 'y'), (24, 34, 'y'),
+            (23, 35, 'r'), (24, 35, 'r'),
+            (26, 35, 'y'), (27, 34, 'o'),
+            (29, 34, 'y'), (29, 35, 'o'),
+        ]:
+            put(sx, sy, c)
+
+        # 9. Twin Illuminated Blue Reflecting Pools ('b'/'w') Flanking the Roundabout
+        draw_reflecting_pool(put, hline, rect, x0=8, y0=31)
+        draw_reflecting_pool(put, hline, rect, x0=36, y0=31)
+
+        # 10. Double Avenues of 'y'-Lit 'G' Boulevard Trees Framing Pools & South Avenue
+        for tx, ty in [
+            (3, 30), (3, 36), (41, 30), (41, 36),
+            (9, 41), (15, 41), (28, 41), (34, 41),
+        ]:
             draw_lit_tree(put, tx, ty)
 
-        # 7. Irregular sparse lawn speckles ('G' and 't', ~2-4 per 100 lawn pixels, inside 3..44)
+        # 11. Irregular sparse lawn speckles ('G' and 't', inside 3..44)
         speckles = [
-            (4, 4, 'G'), (11, 3, 't'), (23, 3, 'G'), (40, 3, 'G'),
-            (3, 11, 'G'), (3, 19, 't'), (4, 25, 'G'), (43, 24, 't'),
-            (42, 33, 'G'), (41, 42, 'G'), (6, 43, 't'), (17, 44, 'G'),
-            (34, 44, 't'), (43, 38, 'G'),
+            (4, 4, 'G'), (11, 3, 't'), (23, 3, 'G'), (39, 3, 'G'),
+            (3, 10, 'G'), (44, 9, 'G'), (43, 24, 't'),
+            (8, 29, 'G'), (40, 28, 'G'), (4, 43, 't'), (43, 42, 'G'),
+            (19, 44, 'G'), (39, 44, 't'),
         ]
         for sx, sy, c in speckles:
             if g[sy][sx] == 'g':
