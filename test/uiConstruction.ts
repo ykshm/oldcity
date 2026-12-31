@@ -18,6 +18,8 @@ const LINES: ToolName[] = ["road", "rail", "wire", "bulldozer"];
 
 const RIVER = 2;
 const TREE = 37;
+const RUBBLE = 44;
+const FIRE = 56;
 const BULLDOZABLE = 0x1000;
 const BURNABLE = 0x2000;
 
@@ -38,7 +40,12 @@ const fill = (map: any, left: number, top: number, right: number, bottom: number
     }
 };
 
+const isBare = (map: any): boolean =>
+    map.getTileValuesForPainting(0, 0, map.width, map.height, []).every((value: number) => value === 0);
+
 const line = (x1: number, y1: number, x2: number, y2: number) => findPath({x: x1, y: y1}, {x: x2, y: y2}, true);
+
+const area = (x1: number, y1: number, x2: number, y2: number) => findArea({x: x1, y: y1}, {x: x2, y: y2});
 
 describe("finding out what construction would do", () => {
 
@@ -188,14 +195,12 @@ describe("finding out what construction would do", () => {
                 construction.build(tool, [{x: 20, y: 15}]);
                 const place = {x: 19 + i % size, y: 14 + Math.floor(i / size)};
                 const plan = construction.preview("bulldozer", [place]);
-                expect(plan).toMatchObject({buildCount: size * size, cost: 1, verdict: "ok"});
+                expect(plan).toMatchObject({buildCount: size * size, cost: 1 + size * size, verdict: "ok"});
                 expect(plan.cells.length).toBe(size * size);
                 expect(plan.cells.every(({x, y}) => x >= 19 && x < 19 + size && y >= 14 && y < 14 + size)).toBe(true);
 
-                expect(construction.build("bulldozer", [place])).toBe(1);
-                expect(map.getTileValue(19, 14)).toBeGreaterThanOrEqual(860);
-                construction.build("bulldozer", line(0, 0, 0, 0));
-                fill(map, 19, 14, 18 + size, 13 + size, 0, 0);
+                expect(construction.build("bulldozer", [place])).toBe(1 + size * size);
+                expect(isBare(map)).toBe(true);
             }
         }
     });
@@ -215,8 +220,6 @@ describe("finding out what construction would do", () => {
         const {construction} = setUp();
         expect(construction.preview("bulldozer", line(3, 3, 6, 3)).verdict).toBe("nothing");
     });
-
-    const area = (x1: number, y1: number, x2: number, y2: number) => findArea({x: x1, y: y1}, {x: x2, y: y2});
 
     it("should bulldoze everything in an area, and skip what can't be", () => {
         const {construction, map} = setUp();
@@ -249,13 +252,61 @@ describe("finding out what construction would do", () => {
         const places = area(12, 5, 20, 15);
         const plan = construction.preview("bulldozer", places);
         expect(plan.buildings).toEqual([{size: 3, x: 10, y: 10}, {size: 4, x: 20, y: 10}]);
-        // Each costs $1 to blow up, by the first of its tiles. The rubble on the others in the area is cleared as well
-        expect(plan).toMatchObject({buildCount: 9 + 16, cost: 1 + 2 + 1 + 3, verdict: "ok"});
-        expect(construction.build("bulldozer", places)).toBe(7);
-        expect([10, 11, 12].map((x) => map.getTileValue(x, 11) >= 860)).toEqual([true, true, false]);
-        expect(map.getTileValue(12, 11)).toBe(0);
-        expect(map.getTileValue(23, 13)).toBeGreaterThanOrEqual(860);
+        // Each costs $1 to blow up, and $1 for the rubble on each of its tiles, in the area or not
+        expect(plan).toMatchObject({buildCount: 9 + 16, cost: 1 + 9 + 1 + 16, verdict: "ok"});
+        expect(construction.build("bulldozer", places)).toBe(27);
         expect(map.getTileValue(11, 20)).toBe(244);
+        fill(map, 10, 19, 12, 21, 0, 0);
+        expect(isBare(map)).toBe(true);
+    });
+
+    it.each(["residential", "coal", "airport", "casino", "bank"] as ToolName[])("should leave no rubble of %s", (tool) => {
+        const {budget, construction, map} = setUp();
+        const size = construction.getSize(tool);
+        const total = 1 + size * size;
+        // All of it, a corner of it, one tile of it
+        for (const places of [area(19, 14, 18 + size, 13 + size), area(10, 10, 19, 14), [{x: 18 + size, y: 13 + size}]]) {
+            construction.build(tool, [{x: 20, y: 15}]);
+            // Rubble from before: next to the building, but not in the area
+            fill(map, 19 + size, 14 + size, 20 + size, 14 + size, RUBBLE, BULLDOZABLE);
+
+            budget.totalFunds = total - 1;
+            expect(construction.preview("bulldozer", places)).toMatchObject({cost: total, verdict: "noMoney"});
+            budget.totalFunds = total;
+            expect(construction.preview("bulldozer", places))
+                .toMatchObject({buildCount: size * size, cost: total, verdict: "ok"});
+            expect(construction.build("bulldozer", places)).toBe(total);
+
+            expect(map.getTileValue(19 + size, 14 + size)).toBe(RUBBLE);
+            expect(map.getTileValue(20 + size, 14 + size)).toBe(RUBBLE);
+            fill(map, 19 + size, 14 + size, 20 + size, 14 + size, 0, 0);
+            expect(isBare(map)).toBe(true);
+            budget.totalFunds = 1000000;
+        }
+    });
+
+    it("should leave no rubble of buildings on fire", () => {
+        for (const tool of ["residential", "coal", "airport"] as ToolName[]) {
+            const {construction, map} = setUp();
+            const size = construction.getSize(tool);
+            construction.build(tool, [{x: 20, y: 15}]);
+            // As a fire does: all of it can be cleared tile by tile, and one tile is in flames
+            for (let y = 14; y < 14 + size; y++) {
+                for (let x = 19; x < 19 + size; x++) {
+                    map.addTileFlags(x, y, BULLDOZABLE);
+                }
+            }
+            map.setTile(21, 16, FIRE, 0);
+
+            // The flames themselves can't be cleared, but come down with the building
+            const places = area(19, 14, 18 + size, 13 + size);
+            const plan = construction.preview("bulldozer", places);
+            expect(plan).toMatchObject({verdict: "ok"});
+            expect(plan.buildings.length).toBeGreaterThan(0);
+            expect(construction.build("bulldozer", places)).toBe(plan.cost);
+            expect(plan.cells.length).toBe(size * size);
+            expect(isBare(map)).toBe(true);
+        }
     });
 
     it("should count every kind of building once", () => {
@@ -411,9 +462,11 @@ describe("what is marked on the map", () => {
         const {construction, map, placement} = setUpPlacement("bulldozer");
         construction.build("residential", [{x: 11, y: 11}]);
         placement.press({x: 10, y: 10}, 0, "build");
-        placement.press({x: 12, y: 12}, 1000, "build");
+        placement.press({x: 13, y: 12}, 1000, "build");
         const cost = (placement.plan as any).cost;
-        fill(map, 10, 10, 12, 12, 44, BULLDOZABLE);
+        // Without the $1 for blowing it up, but with a tree that has grown next to it
+        fill(map, 10, 10, 12, 12, RUBBLE, BULLDOZABLE);
+        map.setTile(13, 10, TREE, BULLDOZABLE | BURNABLE);
         expect(placement.build()).toBeNull();
         expect(placement.plan).toMatchObject({buildings: [], cost});
         expect(placement.build()).toMatchObject({cost});

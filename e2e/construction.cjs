@@ -202,10 +202,10 @@ async function checkEveryTool(browser, url) {
   await picture(page, 'bulldoze-building');
   check('bulldozer: marks the whole building, and says so', (await label(page)).includes('9マス') &&
         (await label(page)).includes('建物1つを含む'), await label(page));
-  checkBuilt('bulldozer: a building', await build(page), 1);
+  checkBuilt('bulldozer: a building', await build(page), 10);
   check('bulldozer: nothing remains', await page.evaluate(() => {
     const {map} = window.oldCity.city;
-    return [12, 13, 14].every((x) => [72, 73, 74].every((y) => map.getTileValue(x, y) >= 860));
+    return [12, 13, 14].every((x) => [72, 73, 74].every((y) => map.getTileValue(x, y) === 0));
   }));
   await lookAt(page, 10, 70);
   // One tile, by pressing it once or twice
@@ -467,6 +467,9 @@ async function checkAreas(browser, url) {
     map.putZone(56, 26, 244, 3);
     map.putZone(52, 30, 750, 4);
     map.putZone(56, 40, 716, 6);
+    // Rubble near them
+    map.setTile(58, 34, 44, 0x1000);
+    map.setTile(59, 34, 44, 0x1000);
   });
   await chooseTool(page, 'bulldozer');
 
@@ -515,15 +518,12 @@ async function checkAreas(browser, url) {
   await tapTile(s, 56, 26);
   await tapTile(s, 56, 29);
   check('area: with buildings, pressing the map never clears it', isSame(before, await state(page)));
-  // 12 trees, 6 tiles of the house, and 4 of the power plant
-  checkBuilt('area: with buildings, the button does', await build(page), 22);
-  const isRubble = (value) => value >= 860 && value < 868;
-  check('area: buildings partly in it come down altogether', (await values(57, 25, 57, 27)).every(isRubble) &&
-        (await values(51, 30, 54, 32)).every(isRubble));
-  // The first tile of each is used up for blowing it up
-  check('area: the rubble in it is cleared, but for one tile per building',
-        (await values(51, 29, 54, 29)).filter(isRubble).length === 1 &&
-        (await values(55, 25, 56, 27)).filter(isRubble).length === 1);
+  // 12 trees, and the house and the power plant: $1 for blowing each up, and $1 for each of its tiles
+  check('area: the label includes the rubble outside of the area', price(shown) === 12 + 10 + 17, shown.replace(/\n/g, ' / '));
+  checkBuilt('area: with buildings, the button does', await build(page), 39);
+  check('area: buildings partly in it come down altogether, and leave no rubble',
+        (await values(50, 24, 58, 33)).every((value) => value === 0));
+  check('area: rubble from before stays', (await values(58, 34, 59, 34)).join() === '44,44');
   check('area: others stay', (await values(56, 40, 56, 40))[0] === 716);
 
   // Land and river

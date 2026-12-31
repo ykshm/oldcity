@@ -10,8 +10,8 @@ import { PresentId } from '../giftTable';
 import { SOUND_EXPLOSIONHIGH, SOUND_EXPLOSIONLOW } from '../messages';
 import { Random } from '../random';
 import { TileUtils } from '../tileUtils';
-import { AIRPORT, BRWH, DIRT, HRAILROAD, HROADPOWER, LASTPOWER, LASTRAIL, POWERBASE, RAILBASE, RAILHPOWERV, RAILVPOWERH,
-         RESBASE, ROADBASE, SOMETINYEXP, TINYEXP, VRAILROAD, VROADPOWER, WATER_HIGH, WATER_LOW } from '../tileValues';
+import { AIRPORT, BRWH, DIRT, HRAILROAD, HROADPOWER, LASTPOWER, LASTRAIL, LASTTINYEXP, POWERBASE, RAILBASE, RAILHPOWERV,
+         RAILVPOWERH, RESBASE, ROADBASE, TINYEXP, VRAILROAD, VROADPOWER, WATER_HIGH, WATER_LOW } from '../tileValues';
 import { ZoneUtils } from '../zoneUtils';
 
 /*
@@ -125,14 +125,6 @@ class OverlayMap implements TileMap {
   setTo(place: Place, tile: Tile) {
     this.changes[place.y * this.width + place.x] = tile;
   }
-
-  getChanges(): Array<Place & {value: number}> {
-    return Object.keys(this.changes).map(Number).map((index) => ({
-      value: this.changes[index].getValue(),
-      x: index % this.width,
-      y: Math.floor(index / this.width),
-    }));
-  }
 }
 
 
@@ -203,6 +195,8 @@ export class Construction {
   private previewTools: any;
   // What the bulldozer brought down since this was last emptied
   private buildings: Building[] = [];
+  // The places it cleared since then, by their position on the map
+  private cleared: {[index: number]: Place} = {};
   // The sounds asked for by the bulldozer, which doesn't know yet whether there is money for it
   private explosions: string[] = [];
 
@@ -246,7 +240,7 @@ export class Construction {
 
     this.overlay.clear();
     const states = withoutRandomness(() => this.apply(tool, places, this.overlay, this.previewTools[tool], budget));
-    const cells = isAreaTool(tool) ? this.getClearedCells(places, states) :
+    const cells = isAreaTool(tool) ? this.getClearedCells() :
       isLineTool(tool) ? places.map(({x, y}, i) => ({state: states[i], x, y})) :
       this.getBuildingCells(tool, places[0], states[0]);
     const count = (state: CellState) => states.filter((s) => s === state).length;
@@ -278,6 +272,7 @@ export class Construction {
   private apply(name: ToolName, places: Place[], map: TileMap, tool: any, budget: Budget): CellState[] {
     const isBulldozer = name === 'bulldozer';
     this.buildings = [];
+    this.cleared = {};
     return places.map((place) => {
       if (isBulldozer) {
         // Most of a large area may be bare land or water, where it is known to have no effect
@@ -298,9 +293,33 @@ export class Construction {
       this.explosions.forEach((message) => this.onSound(message));
       if (building !== null) {
         this.buildings.push(building);
+        this.clearRubble(building, map, tool, budget);
+      } else if (isBulldozer) {
+        this.addCleared(target);
       }
       return 'build';
     });
+  }
+
+  // Blowing up a building leaves rubble all over it. Clears that with the same tool, at its usual price for each tile
+  private clearRubble(building: Building, map: TileMap, tool: any, budget: Budget) {
+    for (let y = building.y; y < building.y + building.size; y++) {
+      for (let x = building.x; x < building.x + building.size; x++) {
+        const value = map.testBounds(x, y) ? map.getTileValue(x, y) : DIRT;
+        if (value < TINYEXP || value > LASTTINYEXP) {
+          continue;
+        }
+
+        tool.doTool(x, y);
+        if (tool.modifyIfEnoughFunding(budget)) {
+          this.addCleared({x, y});
+        }
+      }
+    }
+  }
+
+  private addCleared({x, y}: Place) {
+    this.cleared[y * this.map.width + x] = {x, y};
   }
 
   // If the tool fails here, is that because there is no need for it?
@@ -335,19 +354,9 @@ export class Construction {
     return cells;
   }
 
-  // Along with the places that get cleared, the rest of any building there explodes too
-  private getClearedCells(places: Place[], states: CellState[]): Cell[] {
-    const cells: Cell[] = places.filter((_, i) => states[i] === 'build').map(({x, y}) => ({state: 'build', x, y}));
-    const toKey = ({x, y}: Place) => y * this.map.width + x;
-    const known: {[key: number]: boolean} = {};
-    cells.forEach((cell) => { known[toKey(cell)] = true; });
-
-    this.overlay.getChanges().filter(({value}) => value >= TINYEXP && value < SOMETINYEXP).forEach((change) => {
-      if (!known[toKey(change)]) {
-        cells.push({state: 'build', x: change.x, y: change.y});
-      }
-    });
-    return cells;
+  // These may be more than the places the bulldozer was applied to, as a building always goes altogether
+  private getClearedCells(): Cell[] {
+    return Object.keys(this.cleared).map(Number).map((index) => ({state: 'build', ...this.cleared[index]}));
   }
 
   private explainFailure(tool: ToolName, plan: Plan): Verdict {
@@ -386,8 +395,8 @@ export function findPath(start: Place, end: Place, isHorizontalFirst: boolean): 
 }
 
 
-// All the places in the rectangle with these two at opposite corners. In the same order whichever way it was drawn, as the
-// order decides what remains of the buildings
+// All the places in the rectangle with these two at opposite corners. Always in the same order, whichever
+// way it was drawn
 export function findArea(start: Place, end: Place): Place[] {
   const left = Math.min(start.x, end.x);
   const right = Math.max(start.x, end.x);
