@@ -1,0 +1,477 @@
+# Programmatic pixel-art generator for zoo proposals a, b, and c (48x48, 14-colour palette).
+# Open-air zoological parks divided into colour-contrasted fenced animal enclosures (pond, savanna earth,
+# lush green pastures) by 'm' walkways, with small 1:1 oblique keeper/aviary houses and a 12px entrance arch gate.
+# usage: python3 -I art/gifts/incoming/zoo/source/zoo-draw.txt art/gifts/incoming/zoo
+
+import os
+import sys
+
+sys.path.append(os.path.abspath('scripts/art'))
+from PIL import Image
+from artlib import OF_LETTER, SIZE, save, to_text
+
+
+def make_canvas():
+    g = [['g'] * SIZE for _ in range(SIZE)]
+
+    def put(x, y, c):
+        if 0 <= x < SIZE and 0 <= y < SIZE:
+            g[y][x] = c
+
+    def hline(x0, x1, y, c):
+        for x in range(x0, x1 + 1):
+            put(x, y, c)
+
+    def vline(x, y0, y1, c):
+        for y in range(y0, y1 + 1):
+            put(x, y, c)
+
+    def rect(x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            hline(x0, x1, y, c)
+
+    return g, put, hline, vline, rect
+
+
+def apply_shadow_pixel(g, x, y):
+    if 2 <= x <= 45 and 2 <= y <= 45:
+        cur = g[y][x]
+        if cur == 'g':
+            g[y][x] = 'G'
+        elif cur in ('m', 'l'):
+            g[y][x] = 'd'
+        elif cur == 't':
+            g[y][x] = 's'
+
+
+def draw_small_barn(g, put, hline, vline, rect, rx0, ry0, rx1, ry1, H=3,
+                    roof_lit='t', roof_shade='s', wall_w='w', wall_s='l', door=True):
+    """
+    Draws a crisp small 1:1 oblique keeper barn (footprint stays small for a zoo!),
+    with pitched hipped roof ('t' sunlit west/north-west slope, 's' shaded east/south-east slope)
+    and clean 45-degree walls + dark animal-stall doorway.
+    """
+    # Cast right & bottom shadow first
+    for k in range(0, H + 2):
+        for sy in range(ry0 + 1, ry1 + 2):
+            apply_shadow_pixel(g, rx1 + 1 - min(k, 1), sy + k)
+    for dy in (1, 2):
+        for sx in range(rx0 - H + dy, rx1 - H + 3):
+            apply_shadow_pixel(g, sx, ry1 + H + dy)
+
+    # 1:1 oblique sunlit west wall & front south wall
+    for k in range(1, H + 1):
+        wx = rx0 - k
+        for yb in range(ry0, ry1 + 1):
+            put(wx, yb + k, wall_w)
+        sy = ry1 + k
+        for sx in range(rx0 - k + 1, rx1 - k + 1):
+            put(sx, sy, 'd' if k == 1 else wall_s)
+
+    # Animal-stall dark doorway on front wall
+    if door:
+        mid = ((rx0 - H + 1) + (rx1 - H)) // 2
+        for dy_k in (0, 1):
+            sy = ry1 + H - dy_k
+            sx = mid + dy_k
+            put(sx, sy, 'k')
+            put(sx + 1, sy, 'k')
+
+    # Pitched hipped roof over [rx0..rx1] x [ry0..ry1]
+    for y in range(ry0, ry1 + 1):
+        for x in range(rx0, rx1 + 1):
+            dist_w = x - rx0
+            dist_e = rx1 - x
+            dist_n = y - ry0
+            dist_s = ry1 - y
+            # Sunlit top/left slopes vs shaded right/bottom slopes
+            if dist_e <= min(dist_w, dist_n, dist_s) or (dist_s < dist_n and x > (rx0 + rx1) // 2):
+                c = roof_shade
+            else:
+                c = roof_lit
+            put(x, y, c)
+    # Bright ridge highlight
+    mid_y = (ry0 + ry1) // 2
+    hline(rx0 + 2, rx1 - 2, mid_y, 'w' if roof_lit == 'l' else roof_lit)
+    hline(rx0, rx1, ry1, roof_shade)
+
+
+def draw_aviary_pavilion(g, put, hline, vline, rect, rx0, ry0, rx1, ry1, H=3):
+    """Small 1:1 oblique white-and-blue-glass aviary bird-house pavilion with faceted blue-glass cupola."""
+    for dy in (1, 2):
+        for sx in range(rx0 - H + dy, rx1 + 2):
+            apply_shadow_pixel(g, sx, ry1 + H + dy)
+    for sy in range(ry0 + 1, ry1 + H + 1):
+        apply_shadow_pixel(g, rx1 + 1, sy)
+
+    for k in range(1, H + 1):
+        wx = rx0 - k
+        for yb in range(ry0, ry1 + 1):
+            c = 'b' if (k == 2 and ry0 + 1 <= yb <= ry1 - 1) else 'w'
+            put(wx, yb + k, c)
+        sy = ry1 + k
+        for sx in range(rx0 - k + 1, rx1 - k + 1):
+            c = 'B' if (k == 2 and (sx - rx0) % 2 == 0) else 'l'
+            put(sx, sy, c)
+    # Center dark aviary entrance
+    mid = ((rx0 - H + 1) + (rx1 - H)) // 2
+    put(mid, ry1 + H, 'k'); put(mid, ry1 + H - 1, 'k')
+
+    # Faceted blue-glass roof & raised white/glass lantern cupola
+    rect(rx0, ry0, rx1, ry1, 'b')
+    hline(rx0, rx1, ry0, 'w'); vline(rx0, ry0, ry1, 'w')
+    hline(rx0 + 1, rx1, ry1, 'l'); vline(rx1, ry0 + 1, ry1, 'B')
+    cx, cy = (rx0 + rx1) // 2, (ry0 + ry1) // 2
+    rect(cx - 1, cy - 1, cx + 1, cy + 1, 'w')
+    put(cx + 1, cy, 'b'); put(cx, cy + 1, 'b'); put(cx + 1, cy + 1, 'B')
+
+
+def draw_zoo_arch_gate(g, put, hline, vline, rect, cx_left, y_base, width=12,
+                       pier_lit='w', pier_shade='l', arch_top='t', arch_face='s', crest='y'):
+    """
+    Crisp ~12px Zoo Entrance Archway Gate across the bottom main path:
+    Left & Right 2px stone/timber pillars + curved overhead arch beam + festive crest + 45-deg cast shadow on road!
+    """
+    x0 = cx_left
+    x1 = cx_left + width - 1  # e.g. 18..29 (12px wide) straddling 6px avenue 21..26!
+
+    # Cast dark shadow ('d' on path, 'G' on grass) under & to the right of the gate arch and piers
+    for sx in range(x0 + 1, x1 + 3):
+        apply_shadow_pixel(g, sx, y_base + 1)
+    for sx in range(x0 + 2, x1):
+        apply_shadow_pixel(g, sx, y_base)
+    for sy in range(y_base - 3, y_base + 1):
+        apply_shadow_pixel(g, x1 + 1, sy + 1)
+
+    # Left pillar (x0..x0+1, y = y_base-3 .. y_base) & Right pillar (x1-1..x1, y = y_base-3 .. y_base)
+    for px in (x0, x1 - 1):
+        vline(px, y_base - 3, y_base, pier_lit)
+        vline(px + 1, y_base - 3, y_base, pier_shade)
+        put(px, y_base - 4, 'w')
+        put(px + 1, y_base - 4, pier_lit)
+
+    # Curved overhead arch spanning x0..x1:
+    # Outer arch top at y_base - 5 (middle 8px) and y_base - 4 (outer shoulders)
+    hline(x0 + 1, x1 - 1, y_base - 4, arch_face)
+    hline(x0 + 2, x1 - 2, y_base - 5, arch_top)
+    hline(x0 + 2, x1 - 2, y_base - 4, crest)
+    # Inner arch curve shoulders at y_base - 3 (leaves central 6px opening x0+3..x1-3 completely open!)
+    put(x0 + 2, y_base - 3, arch_face)
+    put(x1 - 2, y_base - 3, 'd')
+    # Raised 4px centerpiece emblem at very crown of arch (y_base - 6, no letters!)
+    hline(x0 + 4, x1 - 4, y_base - 6, crest)
+    put(x0 + 4, y_base - 6, 'w')
+
+
+def draw_fence_rect(put, x0, y0, x1, y1, post_col='w', rail_col='G'):
+    """Crisp 1px-alternating dotted fence around [x0..x1] x [y0..y1]."""
+    for x in range(x0, x1 + 1):
+        put(x, y0, post_col if ((x + y0) % 2 == 0) else rail_col)
+        put(x, y1, post_col if ((x + y1) % 2 == 0) else rail_col)
+    for y in range(y0 + 1, y1):
+        put(x0, y, post_col if ((x0 + y) % 2 == 0) else rail_col)
+        put(x1, y, post_col if ((x1 + y) % 2 == 0) else rail_col)
+
+
+def draw_fence_poly_savanna_b(put):
+    """Clean non-overlapping L-shaped dotted fence for Proposal B's NE savanna paddock."""
+    # Top edge (18..43, y=4), Right edge (x=43, y=4..23), Bottom-east (36..43, y=23),
+    # Inner-east (x=36, y=10..23), Inner-south (18..36, y=10), Left edge (x=18, y=4..10)
+    for x in range(18, 44):
+        put(x, 4, 'w' if x % 2 == 0 else 's')
+    for y in range(4, 24):
+        put(43, y, 'w' if y % 2 == 1 else 's')
+    for x in range(36, 44):
+        put(x, 23, 'w' if x % 2 == 1 else 's')
+    for y in range(10, 24):
+        put(36, y, 'w' if y % 2 == 0 else 's')
+    for x in range(18, 37):
+        put(x, 10, 'w' if x % 2 == 0 else 's')
+    for y in range(4, 11):
+        put(18, y, 'w' if y % 2 == 0 else 's')
+
+
+def draw_pond(put, x0, y0, x1, y1, rounded=True):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if rounded and (x in (x0, x1) and y in (y0, y1)):
+                continue
+            c = 'b'
+            if y == y0 or x == x1 or (rounded and y == y0 + 1 and x in (x0, x1)):
+                c = 'B'
+            put(x, y, c)
+
+
+def draw_savanna_pad(put, hline, vline, rect, x0, y0, x1, y1):
+    rect(x0, y0, x1, y1, 't')
+    hline(x0, x1, y0, 's')
+    vline(x1, y0, y1, 's')
+
+
+def draw_tree_cluster(put, cx, cy, kind='small'):
+    if kind == 'tiny':
+        for dx, dy in [(0, 0), (1, 0), (0, 1), (1, 1)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx, cy, 'g')
+        put(cx + 1, cy + 1, 'k')
+    elif kind == 'small':
+        for dx, dy in [(0, 0), (1, 0), (-1, 1), (0, 1), (1, 1), (0, 2), (1, 2)]:
+            put(cx + dx, cy + dy, 'G')
+        put(cx, cy, 'g')
+        put(cx + 1, cy + 2, 'k')
+    else:
+        pts = [
+            (-1, -2), (0, -2), (1, -2),
+            (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1),
+            (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0),
+            (-1, 1), (0, 1), (1, 1), (2, 1),
+            (0, 2), (1, 2),
+        ]
+        for dx, dy in pts:
+            put(cx + dx, cy + dy, 'G')
+        for dx, dy in [(-1, -1), (0, -1), (-1, 0)]:
+            put(cx + dx, cy + dy, 'g')
+        put(cx + 2, cy + 1, 'k')
+        put(cx + 1, cy + 2, 'k')
+
+
+def draw_elephant(put, x, y):
+    """Non-character 4x3 large grey animal silhouette ('l' sunlit back, 'm' body, 'd' legs/shadow)."""
+    put(x, y, 'l'); put(x + 1, y, 'l'); put(x + 2, y, 'm')
+    put(x - 1, y + 1, 'l'); put(x, y + 1, 'm'); put(x + 1, y + 1, 'm'); put(x + 2, y + 1, 'd')
+    put(x, y + 2, 'd'); put(x + 2, y + 2, 'd')
+
+
+def draw_warm_animal(put, x, y, tall=True):
+    """Non-character 2-4px orange/yellow animal speck ('o'/'y' + 's' shadow)."""
+    if tall:
+        put(x, y - 1, 'y')
+        put(x, y, 'o'); put(x + 1, y, 'o')
+        put(x + 1, y + 1, 's')
+    else:
+        put(x, y, 'o'); put(x + 1, y, 'y'); put(x + 2, y + 1, 's')
+
+
+def draw_swan(put, x, y):
+    """Tiny 2-3px white waterbird on blue pond ('w' body/neck + 'B' water ripple)."""
+    put(x, y - 1, 'w')
+    put(x, y, 'w'); put(x + 1, y, 'l')
+    put(x + 1, y + 1, 'B')
+
+
+def draw_rock_mound(g, put, hline, rect, cx, cy):
+    """Small 3D oblique stepped stone rock mound (monkey rock / island outcrop)."""
+    apply_shadow_pixel(g, cx + 3, cy + 1)
+    apply_shadow_pixel(g, cx + 3, cy + 2)
+    apply_shadow_pixel(g, cx + 1, cy + 3)
+    apply_shadow_pixel(g, cx + 2, cy + 3)
+    rect(cx - 2, cy, cx + 2, cy + 2, 'm')
+    hline(cx - 2, cx + 1, cy, 'l')
+    put(cx - 2, cy + 1, 'w'); put(cx - 2, cy + 2, 'l')
+    rect(cx - 1, cy - 1, cx + 1, cy, 'l')
+    put(cx - 1, cy - 1, 'w'); put(cx, cy - 1, 'w')
+
+
+# ==============================================================================
+# PROPOSAL A: 王道「十字プロムナード＆4色パドック」市立動物園（右上・寄せ棟屋根の飼育舎＋4区画＋正面石造アーチ門）
+# ==============================================================================
+def build_a():
+    g, put, hline, vline, rect = make_canvas()
+
+    # Cross ('+') visitor walkways ('m') + central viewing plaza + 6px south entrance walk (x = 21..26)
+    rect(21, 5, 26, 47, 'm')
+    rect(4, 21, 43, 24, 'm')
+    rect(19, 19, 28, 26, 'm')
+    rect(21, 21, 26, 24, 'l')
+    put(20, 20, 's'); put(27, 20, 's'); put(20, 25, 's'); put(27, 25, 's')
+
+    # 1. NW Quadrant: Savanna Dirt Paddock (x = 4..19, y = 5..19, 't'/'s' earth + 'w' dotted fence)
+    draw_savanna_pad(put, hline, vline, rect, 5, 6, 18, 18)
+    rect(6, 15, 8, 16, 'b'); put(8, 15, 'B')   # watering trough
+    rect(14, 7, 17, 8, 's'); put(14, 7, 'l')   # rock shelf
+    draw_elephant(put, 9, 10)
+    draw_warm_animal(put, 15, 13, tall=True)
+    draw_warm_animal(put, 12, 16, tall=False)
+    draw_fence_rect(put, 4, 5, 19, 19, post_col='w', rail_col='s')
+
+    # 2. NE Quadrant: Forest Pasture & Pitched-Roof Keeper Barn (x = 28..43, y = 5..19, 's' timber dotted fence)
+    rect(30, 14, 37, 17, 't')     # earth feeding yard below barn door
+    draw_small_barn(g, put, hline, vline, rect, 34, 7, 41, 11, H=3,
+                    roof_lit='t', roof_shade='s', wall_w='w', wall_s='l', door=True)
+    draw_tree_cluster(put, 40, 15, 'tiny')
+    draw_tree_cluster(put, 30, 7, 'tiny')
+    put(32, 16, 'o'); put(33, 16, 's')
+    put(37, 16, 's'); put(38, 16, 'd')
+    draw_fence_rect(put, 28, 5, 43, 19, post_col='s', rail_col='G')
+
+    # 3. SW Quadrant: Waterfowl & Hippo Lagoon (x = 4..19, y = 26..37, 'b'/'B' pond + 'w' dotted fence)
+    draw_pond(put, 6, 28, 17, 35, rounded=True)
+    put(11, 32, 't'); put(12, 32, 'G')
+    draw_swan(put, 8, 30)
+    draw_swan(put, 14, 33)
+    put(9, 34, 'B'); put(15, 30, 'B')
+    draw_fence_rect(put, 4, 26, 19, 37, post_col='w', rail_col='G')
+
+    # 4. SE Quadrant: Green Meadow & Monkey-Rock Paddock (x = 28..43, y = 26..37, 'g' grass + 'w' dotted fence)
+    draw_rock_mound(g, put, hline, rect, 35, 31)
+    put(35, 30, 'o')  # tiny orange monkey speck on sunny rock!
+    draw_tree_cluster(put, 40, 28, 'tiny')
+    draw_tree_cluster(put, 31, 34, 'tiny')
+    put(31, 29, 'o'); put(32, 29, 'y')
+    put(39, 34, 'w'); put(40, 34, 'k')
+    draw_fence_rect(put, 28, 26, 43, 37, post_col='w', rail_col='G')
+
+    # 5. Bottom-Center 12px Classic Stone & Terracotta Entrance Archway Gate (x = 18..29, y_base = 43)
+    draw_zoo_arch_gate(g, put, hline, vline, rect, cx_left=18, y_base=43, width=12,
+                       pier_lit='w', pier_shade='l', arch_top='t', arch_face='s', crest='y')
+
+    # Flanking park trees near bottom corners
+    draw_tree_cluster(put, 8, 41, 'small')
+    draw_tree_cluster(put, 38, 41, 'small')
+    put(3, 12, 't'); put(44, 11, 'G'); put(3, 33, 'G'); put(44, 34, 't')
+    return g
+
+
+# ==============================================================================
+# PROPOSAL B: 「中央ラグーン島＆環状ループ遊歩道」水上サファリ動物園（中央の池と猿山島＋左上ガラス温室バードハウス＋西・南2方向道）
+# ==============================================================================
+def build_b():
+    g, put, hline, vline, rect = make_canvas()
+
+    # Clean non-overlapping Circular / Rectangular Ring Promenade ('m'): x = 13..34, y = 12..30!
+    # Plus 2 road connections: South main walk (x = 21..26, y = 30..47) & West park walk (x = 0..13, y = 20..23)!
+    rect(13, 12, 34, 30, 'm')
+    rect(16, 15, 31, 27, 'g')     # carve central lagoon core
+    rect(21, 30, 26, 47, 'm')     # 6px South main walk
+    rect(0, 20, 13, 23, 'm')      # 4px West park walk
+
+    # Central Blue Moat Lagoon (x = 17..30, y = 16..26) with a stepped rocky island in the middle!
+    draw_pond(put, 17, 16, 30, 26, rounded=True)
+    draw_fence_rect(put, 16, 15, 31, 27, post_col='w', rail_col='d')
+    # Wooden keeper footbridge ('s') on north side + rocky monkey island + swimming swans!
+    vline(23, 15, 19, 's'); vline(24, 15, 19, 's')
+    draw_rock_mound(g, put, hline, rect, 24, 21)
+    put(24, 20, 'o'); put(25, 22, 'y')
+    draw_swan(put, 19, 19)
+    draw_swan(put, 28, 24)
+
+    # Outer Perimeter Enclosures cleanly separated from the Ring Promenade (zero fence overlaps!):
+    # 1. NE L-Shaped Savanna Paddock (north strip x = 18..43, y = 4..10 + east strip x = 36..43, y = 4..23)
+    draw_savanna_pad(put, hline, vline, rect, 19, 5, 42, 9)
+    draw_savanna_pad(put, hline, vline, rect, 37, 5, 42, 22)
+    draw_elephant(put, 24, 6)
+    draw_warm_animal(put, 33, 7, tall=True)
+    draw_warm_animal(put, 39, 14, tall=True)
+    put(39, 19, 'l'); put(40, 19, 'm'); put(40, 20, 'd')
+    draw_fence_poly_savanna_b(put)
+
+    # 2. NW Small Blue-Glass Aviary / Bird-House Pavilion (rx = 8..13, ry = 6..10, H = 3 -> ground x = 5..10, y = 13)
+    draw_aviary_pavilion(g, put, hline, vline, rect, 8, 6, 13, 10, H=3)
+    draw_tree_cluster(put, 5, 16, 'tiny')
+
+    # 3. SW Lush Grazing Meadow Paddock (x = 4..16, y = 32..42 — strictly below y=30 ring road & left of x=18 gate!)
+    draw_tree_cluster(put, 7, 37, 'small')
+    put(11, 35, 'w'); put(12, 35, 'k')   # panda/zebra-like speck
+    put(13, 39, 'k'); put(14, 39, 'w')
+    put(8, 34, 't'); put(9, 34, 's')
+    draw_fence_rect(put, 4, 32, 16, 42, post_col='s', rail_col='G')
+
+    # 4. SE Tropical Pasture Paddock (x = 31..43, y = 32..42 — strictly below y=30 ring road & right of x=29 gate!)
+    draw_tree_cluster(put, 39, 35, 'small')
+    draw_tree_cluster(put, 34, 39, 'tiny')
+    put(34, 35, 'o'); put(35, 35, 'y')
+    put(38, 39, 'y'); put(39, 39, 'o')
+    draw_fence_rect(put, 31, 32, 43, 42, post_col='w', rail_col='G')
+
+    # 5. Bottom-Center 12px Festive Orange/Gold Zoo Entrance Archway Gate (x = 18..29, y_base = 43)
+    draw_zoo_arch_gate(g, put, hline, vline, rect, cx_left=18, y_base=43, width=12,
+                       pier_lit='w', pier_shade='l', arch_top='o', arch_face='t', crest='y')
+
+    # Benches along the ring promenade & lawn details
+    put(14, 17, 's'); put(33, 17, 's')
+    draw_tree_cluster(put, 39, 26, 'tiny')
+    put(3, 27, 't'); put(44, 28, 'G')
+    return g
+
+
+# ==============================================================================
+# PROPOSAL C: 「Y字遊歩道＆3大バイオーム」パノラマ動物園（北西ペンギン氷岩プール＋東の大サバンナ飼育舎＋南西森の牧場）
+# ==============================================================================
+def build_c():
+    g, put, hline, vline, rect = make_canvas()
+
+    # Y-Shaped Winding Park Promenade ('m') dividing the park into 3 large biome habitats!
+    rect(20, 24, 25, 47, 'm')     # South main trunk avenue (6px wide: x = 20..25)
+    rect(18, 20, 26, 26, 'm')     # Central Y-junction visitor plaza
+    for i in range(0, 15):        # NW diagonal branch walk between Polar Pool & Woodland Pasture
+        x0 = max(4, 18 - i)
+        y0 = 21 - (i // 4)
+        rect(x0, y0, x0 + 2, y0 + 2, 'm')
+    rect(21, 5, 24, 21, 'm')      # North branch walk between Polar Pool & Giant East Savanna
+
+    # BIOME 1 (NW: x = 4..19, y = 5..17): Polar Penguin & Seal Rock Pool ('b'/'B' water + 'w'/'l' white snow/rock shelf!)
+    rect(5, 6, 18, 9, 'l')
+    rect(5, 6, 13, 8, 'w')        # gleaming white polar rock/ice shelf
+    draw_pond(put, 5, 9, 18, 16, rounded=False)
+    # Tiny 2px black-and-white penguin specks on the white rock shelf & seal in pool
+    put(7, 6, 'k'); put(7, 7, 'w')
+    put(10, 6, 'k'); put(10, 7, 'w')
+    put(15, 7, 'k'); put(15, 8, 'w')
+    put(12, 13, 'd'); put(13, 13, 'l'); put(8, 14, 'w')
+    draw_fence_rect(put, 4, 5, 19, 17, post_col='w', rail_col='d')
+
+    # BIOME 2 (EAST: x = 26..43, y = 5..36): Grand Sweeping African Savanna + White-Wall Keeper Barn + Watering Hole!
+    draw_savanna_pad(put, hline, vline, rect, 27, 6, 42, 35)
+    # Crisp White-Wall & Dark-Slate-Roof Savanna Animal Barn in NE corner (high contrast against 't' dirt!)
+    draw_small_barn(g, put, hline, vline, rect, 35, 7, 41, 11, H=3,
+                    roof_lit='m', roof_shade='d', wall_w='w', wall_s='l', door=True)
+    # Oasis watering hole + acacia-style tree + herd of savanna animals
+    draw_pond(put, 29, 27, 35, 32, rounded=True)
+    draw_tree_cluster(put, 39, 23, 'small')
+    draw_elephant(put, 30, 17)
+    put(36, 18, 'l'); put(37, 18, 'm'); put(37, 19, 'd')
+    draw_warm_animal(put, 29, 23, tall=True)
+    draw_warm_animal(put, 39, 30, tall=True)
+    draw_warm_animal(put, 36, 33, tall=False)
+    draw_fence_rect(put, 26, 5, 43, 36, post_col='w', rail_col='s')
+
+    # BIOME 3 (SW: x = 4..18, y = 24..37): Lush Woodland Grazing Pasture ('g'/'G' trees + 's' timber fence)
+    draw_tree_cluster(put, 8, 29, 'large')
+    draw_tree_cluster(put, 14, 34, 'tiny')
+    put(13, 29, 't'); put(14, 29, 'w'); put(14, 30, 's')
+    put(7, 34, 's'); put(8, 34, 'd')
+    draw_fence_rect(put, 4, 24, 18, 37, post_col='s', rail_col='G')
+
+    # Tiny colorful orange/yellow visitor kiosk umbrella at the Y-junction plaza (x = 21..23, y = 22..23)
+    apply_shadow_pixel(g, 24, 23); apply_shadow_pixel(g, 22, 24); apply_shadow_pixel(g, 23, 24)
+    rect(21, 22, 23, 23, 'o'); put(21, 22, 'y'); put(22, 22, 'w')
+
+    # Bottom-Center 12px Timber & Gold-Crested Zoo Entrance Archway Gate straddling x = 20..25 (x = 17..28, y_base = 43)
+    draw_zoo_arch_gate(g, put, hline, vline, rect, cx_left=17, y_base=43, width=12,
+                       pier_lit='t', pier_shade='s', arch_top='o', arch_face='s', crest='y')
+
+    # Bottom corner trees flanking the entrance plaza
+    draw_tree_cluster(put, 9, 42, 'small')
+    draw_tree_cluster(put, 33, 41, 'small')
+    draw_tree_cluster(put, 40, 41, 'tiny')
+    put(3, 20, 'G'); put(44, 18, 't'); put(44, 38, 'G')
+    return g
+
+
+def main():
+    if len(sys.argv) != 2:
+        print('usage: python3 -I zoo-draw.txt OUT_FOLDER', file=sys.stderr)
+        sys.exit(2)
+    out_dir = sys.argv[1]
+    src_dir = os.path.join(out_dir, 'source')
+    os.makedirs(src_dir, exist_ok=True)
+    for letter, fn in [('a', build_a), ('b', build_b), ('c', build_c)]:
+        im = Image.new('RGB', (SIZE, SIZE))
+        im.putdata([OF_LETTER[c] for row in fn() for c in row])
+        save(im, os.path.join(out_dir, f'zoo-{letter}.png'))
+        with open(os.path.join(src_dir, f'zoo-{letter}.txt'), 'w', encoding='ascii', newline='\n') as f:
+            f.write(to_text(im))
+
+
+if __name__ == '__main__':
+    main()
