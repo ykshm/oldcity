@@ -5,7 +5,7 @@
  *
  */
 
-import { getGift, Gift, GiftId, GiftRequirement } from '../giftTable';
+import { getGift, Gift, GiftId } from '../giftTable';
 import { GiftStatus } from './city';
 import { create, createButton } from './dom';
 import { createNote, SheetPage } from './sheet';
@@ -18,7 +18,8 @@ import { paintIcon } from './tileIcons';
 
 const STATION_EFFECT = 1000; // What a police or fire station has, see budget.js
 
-export function describeEffects({effects}: Gift): string[] {
+// debt: what the city owes the bank, or null if it has never borrowed
+export function describeEffects({effects}: Gift, debt: number | null): string[] {
   const texts = strings.gifts;
   const described: string[] = [];
   if (effects.landValue) {
@@ -39,11 +40,13 @@ export function describeEffects({effects}: Gift): string[] {
   if (effects.crime) {
     described.push(texts.crime);
   }
+  if (effects.loan) {
+    described.push(...(debt === null ? texts.loan(effects.loan) : [texts.debt(debt, effects.loan.payment)]));
+  }
   return described;
 }
 
-const describeRequirement = ({isMore, measure, needed}: GiftRequirement, current: number | null) =>
-  strings.gifts.requirement(measure, needed, isMore === true, current);
+const describeRequirement = strings.gifts.requirement;
 
 function createPicture(tileImage: HTMLImageElement, id: GiftId): HTMLElement {
   const picture = create('canvas', 'giftPicture');
@@ -61,7 +64,8 @@ function createDetails(label: string, texts: string[]): HTMLElement {
   return line;
 }
 
-export function makeGiftsPage(gifts: GiftStatus[], tileImage: HTMLImageElement, onPlace: (id: GiftId) => void): SheetPage {
+export function makeGiftsPage(gifts: GiftStatus[], debt: number | null, tileImage: HTMLImageElement,
+                              onPlace: (id: GiftId) => void): SheetPage {
   const list = create('ul', 'rows');
   gifts.forEach(({hasNoPower, id, progress, state}) => {
     const gift = getGift(id) as Gift;
@@ -75,7 +79,7 @@ export function makeGiftsPage(gifts: GiftStatus[], tileImage: HTMLImageElement, 
                              strings.gifts.states[state]));
     texts.appendChild(createDetails(strings.gifts.requirementLabel, progress.map((requirement) =>
       describeRequirement(requirement, state === 'locked' ? requirement.current : null))));
-    texts.appendChild(createDetails(strings.gifts.effectLabel, describeEffects(gift)));
+    texts.appendChild(createDetails(strings.gifts.effectLabel, describeEffects(gift, debt)));
     item.appendChild(texts);
 
     if (state === 'earned') {
@@ -93,14 +97,15 @@ export function makeGiftsPage(gifts: GiftStatus[], tileImage: HTMLImageElement, 
   };
 }
 
-export function makeGiftPage(gift: Gift, tileImage: HTMLImageElement, onLater: () => void, onPlace: () => void): SheetPage {
+export function makeGiftPage(gift: Gift, debt: number | null, tileImage: HTMLImageElement, onLater: () => void,
+                             onPlace: () => void): SheetPage {
   const {id, requirements} = gift;
   const box = create('div', 'giftBox');
   box.appendChild(createPicture(tileImage, id));
   const texts = create('div', 'rowTexts');
   texts.appendChild(createDetails(strings.gifts.requirementLabel, requirements.map((requirement) =>
     describeRequirement(requirement, null))));
-  texts.appendChild(createDetails(strings.gifts.effectLabel, describeEffects(gift)));
+  texts.appendChild(createDetails(strings.gifts.effectLabel, describeEffects(gift, debt)));
   box.appendChild(texts);
 
   return {

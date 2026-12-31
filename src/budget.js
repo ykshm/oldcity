@@ -221,7 +221,9 @@ Budget.prototype.updateFundEffects = function() {
 
 
 // giftIncome: what the city earns with the buildings in giftTable.ts
-Budget.prototype.collectTax = function(gameLevel, census, giftIncome) {
+// repayLoan: if given, is told how much there would be left with every service fully funded, and returns how much of that
+//            goes to the bank
+Budget.prototype.collectTax = function(gameLevel, census, giftIncome, repayLoan) {
   this.cashFlow = 0;
 
   // How much would it cost to fully fund every service?
@@ -238,7 +240,12 @@ Budget.prototype.collectTax = function(gameLevel, census, giftIncome) {
     if (giftIncome)
       this.taxFund += giftIncome;
 
-    this.cashFlow = this.taxFund - (this.policeMaintenanceBudget + this.fireMaintenanceBudget + this.roadMaintenanceBudget);
+    var maintenanceCost = this.policeMaintenanceBudget + this.fireMaintenanceBudget + this.roadMaintenanceBudget;
+    var repayment = repayLoan ? repayLoan(this.totalFunds + this.taxFund - maintenanceCost) : 0;
+    if (repayment > 0)
+      this.taxFund -= repayment;
+
+    this.cashFlow = this.taxFund - maintenanceCost;
     this.doBudgetNow(false);
   } else {
     // We don't want roads etc deteriorating when population hasn't yet been established

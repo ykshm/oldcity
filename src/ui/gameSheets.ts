@@ -139,12 +139,13 @@ export class GameSheets {
 
   // The city has just been given a building
   openGift(id: GiftId) {
-    const page = makeGiftPage(getGift(id) as Gift, this.tileImage, () => this.sheet.close(), () => this.placeGift(id));
+    const page = makeGiftPage(getGift(id) as Gift, this.city.debt, this.tileImage, () => this.sheet.close(),
+                              () => this.placeGift(id));
     this.sheet.open(page);
   }
 
   private openGifts = () => {
-    this.sheet.open({...makeGiftsPage(this.city.getGifts(), this.tileImage, (id) => this.placeGift(id)),
+    this.sheet.open({...makeGiftsPage(this.city.getGifts(), this.city.debt, this.tileImage, (id) => this.placeGift(id)),
                      onBack: this.openMenu});
   }
 

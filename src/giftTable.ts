@@ -15,17 +15,28 @@
  */
 
 export type GiftId = 'mayor-house' | 'library' | 'zoo' | 'police-hq' | 'fire-hq' | 'amusement-park' | 'expo' | 'monument' |
-                     'clock-tower' | 'casino' | 'crab-statue';
+                     'clock-tower' | 'casino' | 'crab-statue' | 'bank';
 
 // What the city is measured by
 export type GiftMeasure = 'population' | 'year' | 'roads' | 'policeStations' | 'fireStations' | 'stadiums' | 'ports' |
-                          'airports';
+                          'airports' | 'funds';
 
 export interface GiftRequirement {
   measure: GiftMeasure;
   needed: number;
   // Exactly that many isn't enough
   isMore?: boolean;
+  // It has to be less than that. Exactly that many is too much
+  isLess?: boolean;
+}
+
+// In dollars
+export interface GiftLoan {
+  // What the city receives
+  amount: number;
+  // What it has to pay back in the end, and each year
+  total: number;
+  payment: number;
 }
 
 export interface GiftEffects {
@@ -40,6 +51,8 @@ export interface GiftEffects {
   fire?: number;
   // The opposite of police, on the same scale. Nothing at all without power, but also halved without a road
   crime?: number;
+  // Comes with the first one that is built, and never again. The city owes it, whatever becomes of the building
+  loan?: GiftLoan;
 }
 
 export interface Gift {
@@ -110,7 +123,6 @@ export const GIFTS: Gift[] = [
     id: 'clock-tower',
     requirements: [{measure: 'year', needed: 1950}],
   },
-  // 1024 to 1032 are set aside for a bank, which is still to come. It goes here, before the casino
   {
     effects: {crime: 500, income: 300},
     firstTile: 1033,
@@ -122,6 +134,12 @@ export const GIFTS: Gift[] = [
     firstTile: 1042,
     id: 'crab-statue',
     requirements: [{measure: 'population', needed: 500000, isMore: true}],
+  },
+  {
+    effects: {landValue: 15, loan: {amount: 10000, payment: 500, total: 10500}},
+    firstTile: 1024,
+    id: 'bank',
+    requirements: [{measure: 'population', needed: 10000}, {measure: 'funds', needed: 2000, isLess: true}],
   },
 ];
 
@@ -136,6 +154,9 @@ GIFTS.forEach((gift) => {
 export const findGiftByTile = (tile: number): Gift | null => giftsByTile[tile] || null;
 
 export const isGiftTile = (tile: number): boolean => giftsByTile[tile] !== undefined;
+
+// Only one of them lends money
+export const LOAN = GIFTS.map(({effects}) => effects.loan).filter((loan) => loan !== undefined)[0] as GiftLoan;
 
 export const getGift = (id: string): Gift | null => GIFTS.filter((gift) => gift.id === id)[0] || null;
 

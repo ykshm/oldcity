@@ -28,7 +28,7 @@
 
 `install.py` と `extend.py` は、元のタイル画像への上書きを断る。出力を見て確かめてから、手で置き換える。
 
-- `gifts.json`: 建物のID、名前、タイルの番号、縁取りの色。番号は `docs/design/gifts.md` の表と同じ。変えるときは両方を直す。ゲームの側の表は `src/giftTable.ts` で、IDと番号と名前が一致することを `test/gifts.ts` が確かめる。`isPlanned` の付いた建物(銀行)は、ゲームの側にまだ無い。番号を空けてあり、絵は先に作れる。
+- `gifts.json`: 建物のID、名前、タイルの番号、縁取りの色。番号は `docs/design/gifts.md` の表と同じ。変えるときは両方を直す。ゲームの側の表は `src/giftTable.ts` で、IDと番号と名前が一致することを `test/gifts.ts` が確かめる。
 - `artlib.py`: 共通の処理。14色の値もここにある。
 
 ## 文字と色

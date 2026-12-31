@@ -72,6 +72,15 @@ export function makeBudgetPage(situation: BudgetSituation, onDecide: () => void)
                             (value) => { settings.funding[service] = value; });
   });
 
+  // What goes to the bank isn't up to the player
+  const repaymentRow = create('div', 'budgetRow');
+  repaymentRow.setAttribute('data-budget', 'repayment');
+  const repaymentLine = create('div', 'budgetLabel');
+  const repayment = create('strong');
+  const debtAfter = create('span', 'budgetDetail');
+  [create('span', '', strings.budget.repayment), repayment, debtAfter].forEach((part) => repaymentLine.appendChild(part));
+  repaymentRow.appendChild(repaymentLine);
+
   const isUnchanged = () => settings.taxRate === original.taxRate &&
     SERVICES.every((service) => settings.funding[service] === original.funding[service]);
   const reset = createButton('', strings.budget.reset, () => {
@@ -102,6 +111,11 @@ export function makeBudgetPage(situation: BudgetSituation, onDecide: () => void)
       setText(rows[service].detail, strings.budget.share(situation.needs[service], result.allocated[service]));
     });
 
+    if (situation.debt) {
+      setText(repayment, strings.funds(result.repayment));
+      setText(debtAfter, strings.budget.debt(situation.debt - result.repayment));
+    }
+
     const message = situation.isShort ? strings.budget.autoStopped : result.isShort ? strings.budget.notEnough : '';
     setText(warning, message);
     setVisible(warning, message !== '');
@@ -115,6 +129,10 @@ export function makeBudgetPage(situation: BudgetSituation, onDecide: () => void)
     [createNote(strings.budget.giftIncome(situation.giftIncome))] : [];
   const rowGrid = create('div', 'budgetRows');
   [taxRow].concat(SERVICES.map((service) => rows[service])).forEach((row) => rowGrid.appendChild(row.element));
+
+  if (situation.debt) {
+    rowGrid.appendChild(repaymentRow);
+  }
 
   return {
     getSettings: () => settings,

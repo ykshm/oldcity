@@ -427,6 +427,9 @@ export class Game {
     this.checkGifts();
     const built = this.placement.build();
     if (built !== null) {
+      if (isGift) {
+        this.city.notePlacedGift(built.tool as GiftId);
+      }
       this.marks.celebrate(built, now);
       sounds.play(getToolCue(built.tool));
       this.hasUnsavedChanges = true;

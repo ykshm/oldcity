@@ -5,7 +5,7 @@
  *
  */
 
-import { GiftId, GiftMeasure } from '../giftTable';
+import { GiftId, GiftLoan, GiftMeasure, GiftRequirement } from '../giftTable';
 import * as Messages from '../messages';
 import { getGiftSubject } from './notices';
 import { ScreenInfo } from './screenInfo';
@@ -21,6 +21,7 @@ const signOf = (n: number) => Math.round(n) < 0 ? MINUS : Math.round(n) > 0 ? '+
 // scripts/art/gifts.json has these too
 const GIFT_NAMES: {[id in GiftId]: string} = {
   'amusement-park': '遊園地',
+  'bank': '銀行',
   'casino': 'カジノ',
   'clock-tower': '時計塔',
   'crab-statue': 'カニの像',
@@ -252,6 +253,8 @@ export const strings = {
     services: {road: '道路・線路', police: '警察', fire: '消防'},
     share: (needed: number, allocated: number) => `$${groupDigits(needed)} のうち $${groupDigits(allocated)}`,
     giftIncome: (amount: number) => `収入のうち $${groupDigits(amount)} は、プレゼントの建物の収入です。`,
+    repayment: '銀行への返済',
+    debt: (amount: number) => `残り $${groupDigits(amount)}`,
     estimateNote: '次の1月に受け取り、支払う額の見込みです。',
     dueNote: '閉じると、変更せずに支払います。',
     uninhabitedNote: '住民がいないので、税の収入も支払いもまだありません。',
@@ -338,15 +341,17 @@ export const strings = {
     earned: giftEarned,
     laterNote: '後で置くときは、メニューの「プレゼント」から選びます。',
     // How far the city has come, or null for the requirement alone
-    requirement: (measure: GiftMeasure, needed: number, isMore: boolean, current: number | null) => {
+    requirement: ({isLess, isMore, measure, needed}: GiftRequirement, current: number | null) => {
       if (measure === 'year') {
         return `${needed}年になる` + (current === null ? '' : `(今は${current}年)`);
       }
       const names: {[name in GiftMeasure]: string} = {
-        airports: '空港', fireStations: '消防署', policeStations: '警察署', population: '人口', ports: '港',
+        airports: '空港', fireStations: '消防署', funds: '資金', policeStations: '警察署', population: '人口', ports: '港',
         roads: '道路のマス', stadiums: 'スタジアム', year: '年',
       };
-      return `${names[measure]} ${current === null ? '' : `${groupDigits(current)} / `}${groupDigits(needed)}${isMore ? '超' : ''}`;
+      const format = (n: number) => (measure === 'funds' ? '$' : '') + groupDigits(n);
+      return `${names[measure]} ${current === null ? '' : `${format(current)} / `}${format(needed)}` +
+             (isLess ? '未満' : isMore ? '超' : '');
     },
     requirementLabel: '条件',
     effectLabel: '効果',
@@ -356,6 +361,14 @@ export const strings = {
     police: (factor: number) => `防犯(警察署の${factor}倍)`,
     fire: (factor: number) => `防火(消防署の${factor}倍)`,
     crime: '周りの犯罪が増える',
+    loan: ({amount, payment, total}: GiftLoan) => [
+      `置くと $${groupDigits(amount)} を借りる`,
+      '借りられるのは1回だけ',
+      `毎年 $${groupDigits(payment)}、合計 $${groupDigits(total)} を返す`,
+      '撤去しても、返済は続く',
+    ],
+    debt: (remaining: number, payment: number) => remaining === 0 ? '返済は終わりました' :
+      `返済の残り $${groupDigits(remaining)}(毎年 $${groupDigits(payment)})`,
     placeHint: '場所を選んで「建てる」を押してください',
     useBuildButton: 'プレゼントは「建てる」ボタンで建てます',
   },

@@ -362,7 +362,7 @@ var simulate = function(simData) {
         this._census.take120Census(this.budget);
 
       if (this._cityTime % TAX_FREQUENCY === 0)  {
-        this.budget.collectTax(this._gameLevel, this._census, this.gifts.income);
+        this.budget.collectTax(this._gameLevel, this._census, this.gifts.income, this.gifts.repay.bind(this.gifts));
         this.evaluation.cityEvaluation(simData);
       }
 
@@ -558,7 +558,7 @@ Simulation.prototype._judgeGifts = function() {
   if ((this._cityTime & 3) !== 2)
     return;
 
-  var gift = this.gifts.judge(this.getDate().year);
+  var gift = this.gifts.judge(this.getDate().year, this.budget.totalFunds);
   if (gift !== null)
     this._emitEvent(Messages.GIFT_EARNED, gift);
 };

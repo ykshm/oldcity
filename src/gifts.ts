@@ -6,7 +6,7 @@
  */
 
 import { EmergencyServices } from './emergencyServices.js';
-import { findGiftByTile, getGift, getGiftCentre, Gift, GiftId, GiftMeasure, GiftRequirement, GIFTS } from './giftTable';
+import { findGiftByTile, getGift, getGiftCentre, Gift, GiftId, GiftMeasure, GiftRequirement, GIFTS, LOAN } from './giftTable';
 
 /*
  * Which gifts the city has been given, and what those on the map do.
@@ -23,7 +23,7 @@ interface GameMap {
 }
 
 // Counted at the end of a scan of the map. The census itself is halfway through its next count most of the time
-type Counts = {[measure in Exclude<GiftMeasure, 'year'>]: number};
+type Counts = {[measure in Exclude<GiftMeasure, 'year' | 'funds'>]: number};
 
 // What the city still owes the bank. Null if it has never borrowed. It stays when the bank is gone
 export interface Loan {
@@ -52,14 +52,16 @@ export interface GiftProgress extends GiftRequirement {
 export class Gifts {
   // Whether the city can earn any more. What it already has keeps working
   enabled = false;
+  // What the bank got at the end of the last year
+  lastRepayment = 0;
 
   // In the order in which they were given
   private earned: GiftId[] = [];
   // Met their requirements, but there is only one gift a month
   private waiting: GiftId[] = [];
 
-  // Nothing changes these yet: the bank and the landfill are still to come. They are here so that saved cities have them
   private loan: Loan | null = null;
+  // Nothing changes this yet: the landfill is still to come. It is here so that saved cities have it
   private landfill: Landfill = {left: 0, stages: 0};
 
   private counts: Counts = countFrom(null);
@@ -105,23 +107,54 @@ export class Gifts {
     return this.earned.indexOf(id) !== -1;
   }
 
-  getProgress(gift: Gift, year: number): GiftProgress[] {
+  // Null if the city has never borrowed, and 0 if everything is paid back
+  get debt(): number | null {
+    return this.loan && this.loan.remaining;
+  }
+
+  // Call when one has been built. Returns the money that comes with it, which is up to the caller to hand over
+  notePlaced(id: GiftId): number {
+    const {loan} = (getGift(id) as Gift).effects;
+    if (loan === undefined || this.loan !== null) {
+      return 0;
+    }
+    this.loan = {remaining: loan.total};
+    return loan.amount;
+  }
+
+  // What the bank would get, if the city had this much left after paying for everything else. One dollar stays, as
+  // automatic budgeting gives up when there is nothing left. What the city can't pay is still owed the year after
+  getRepayment(available: number): number {
+    return Math.max(0, Math.min(LOAN.payment, this.debt || 0, available - 1));
+  }
+
+  // Pays it. Budget.prototype.collectTax calls this once a year
+  repay(available: number): number {
+    this.lastRepayment = this.getRepayment(available);
+    if (this.loan !== null) {
+      this.loan.remaining -= this.lastRepayment;
+    }
+    return this.lastRepayment;
+  }
+
+  getProgress(gift: Gift, year: number, funds: number): GiftProgress[] {
     return gift.requirements.map((requirement) => {
-      const {isMore, measure, needed} = requirement;
-      const current = measure === 'year' ? year : this.counts[measure];
-      return {...requirement, current, isMet: isMore ? current > needed : current >= needed};
+      const {isLess, isMore, measure, needed} = requirement;
+      const current = measure === 'year' ? year : measure === 'funds' ? funds : this.counts[measure];
+      return {...requirement, current,
+              isMet: isLess ? current < needed : isMore ? current > needed : current >= needed};
     });
   }
 
   // Call once a month. Returns the gift that the city receives, or null
-  judge(year: number): GiftId | null {
+  judge(year: number, funds: number): GiftId | null {
     if (!this.enabled) {
       return null;
     }
 
     GIFTS.forEach((gift) => {
       const isKnown = this.isEarned(gift.id) || this.waiting.indexOf(gift.id) !== -1;
-      if (!isKnown && this.getProgress(gift, year).every(({isMet}) => isMet)) {
+      if (!isKnown && this.getProgress(gift, year, funds).every(({isMet}) => isMet)) {
         this.waiting.push(gift.id);
       }
     });
@@ -149,6 +182,7 @@ export class Gifts {
     this.waiting = clean(waiting).filter((id) => !this.isEarned(id));
     this.counts = counts ? {...countFrom(null), ...counts} : countFrom(census);
     this.loan = loan ? {...loan} : null;
+    this.lastRepayment = 0;
     this.landfill = {left: 0, stages: 0, ...landfill};
 
     this.found = {};
