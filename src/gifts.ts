@@ -25,10 +25,23 @@ interface GameMap {
 // Counted at the end of a scan of the map. The census itself is halfway through its next count most of the time
 type Counts = {[measure in Exclude<GiftMeasure, 'year'>]: number};
 
+// What the city still owes the bank. Null if it has never borrowed. It stays when the bank is gone
+export interface Loan {
+  remaining: number;
+}
+
+// How often the city was given land to win from the water, and how many places of it are left
+export interface Landfill {
+  stages: number;
+  left: number;
+}
+
 export interface SavedGifts {
   earned: GiftId[];
   waiting: GiftId[];
   counts?: Counts;
+  loan: Loan | null;
+  landfill: Landfill;
 }
 
 export interface GiftProgress extends GiftRequirement {
@@ -44,6 +57,10 @@ export class Gifts {
   private earned: GiftId[] = [];
   // Met their requirements, but there is only one gift a month
   private waiting: GiftId[] = [];
+
+  // Nothing changes these yet: the bank and the landfill are still to come. They are here so that saved cities have them
+  private loan: Loan | null = null;
+  private landfill: Landfill = {left: 0, stages: 0};
 
   private counts: Counts = countFrom(null);
   // Those on the map, and whether they had power, as of the last scan of the map and as of the one under way
@@ -118,17 +135,21 @@ export class Gifts {
   }
 
   save(saveData: any) {
-    const saved: SavedGifts = {counts: {...this.counts}, earned: this.earned.slice(), waiting: this.waiting.slice()};
+    const {counts, earned, landfill, loan, waiting} = this;
+    const saved: SavedGifts = {counts: {...counts}, earned: earned.slice(), landfill: {...landfill},
+                               loan: loan && {...loan}, waiting: waiting.slice()};
     saveData.gifts = saved;
   }
 
   // The map and the census must have been loaded already
   load(saveData: any, map: GameMap, census: any) {
-    const {earned = [], waiting = [], counts}: Partial<SavedGifts> = saveData.gifts || {};
+    const {earned = [], waiting = [], counts, landfill, loan}: Partial<SavedGifts> = saveData.gifts || {};
     const clean = (ids: GiftId[]) => ids.filter((id, i) => getGift(id) !== null && ids.indexOf(id) === i);
     this.earned = clean(earned);
     this.waiting = clean(waiting).filter((id) => !this.isEarned(id));
     this.counts = counts ? {...countFrom(null), ...counts} : countFrom(census);
+    this.loan = loan ? {...loan} : null;
+    this.landfill = {left: 0, stages: 0, ...landfill};
 
     this.found = {};
     findGiftsOnMap(map).forEach(({id, isPowered}) => { this.found[id] = isPowered; });

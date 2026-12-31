@@ -64,6 +64,12 @@ var transitionOldSave = function(savedGame) {
     case 4:
       savedGame.gifts = {earned: [], waiting: []};
 
+      /* falls through */
+    case 5:
+      // Also, there are no tiles from 1024 on in a game of version 5 or less. The versions of the program that wrote them
+      // would take those of a newer game for others without noticing, which is why the number had to change
+      savedGame.gifts = Object.assign({}, savedGame.gifts, {loan: null, landfill: {stages: 0, left: 0}});
+
       break;
 
     default:
@@ -94,7 +100,7 @@ var Storage = {
 };
 
 
-Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(5));
+Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(6));
 Object.defineProperty(Storage, 'KEY', MiscUtils.makeConstantDescriptor('oldcityGame'));
 Object.defineProperty(Storage, 'canStore', MiscUtils.makeConstantDescriptor(canStore()));
 

@@ -122,15 +122,50 @@ describe("saving and loading", () => {
         store.oldcityGame = JSON.stringify({...saveData, name: "Old", version: 4});
 
         const saved = modules.Storage.getSavedGame();
-        expect(saved).toMatchObject({...JSON.parse(JSON.stringify(saveData)), gifts: {earned: [], waiting: []}, name: "Old"});
+        expect(saved).toMatchObject({...JSON.parse(JSON.stringify(saveData)), gifts: NO_GIFTS, name: "Old"});
         const loaded = newSimulation(saved);
         expect(loaded.disasterManager.disastersEnabled).toBe(true);
         expect(loaded.gifts.isEarned("library")).toBe(false);
     });
 
-    it("should store games as version 5", () => {
+    const NO_GIFTS = {earned: [], landfill: {left: 0, stages: 0}, loan: null, waiting: []};
+
+    it.each([1, 2, 3, 4])("should open a version %s game without gifts, a loan or landfill", (version) => {
+        store.oldcityGame = JSON.stringify({version, width: 120, height: 100});
+        expect(modules.Storage.getSavedGame().gifts).toEqual(NO_GIFTS);
+    });
+
+    it("should open a version 5 game with its gifts, and otherwise as it is", () => {
+        const saveData: any = {};
+        newSimulation(null).save(saveData);
+        const {counts} = saveData.gifts;
+        saveData.gifts = {counts: {...counts, roads: 12}, earned: ["library"], waiting: ["zoo"]};
+        store.oldcityGame = JSON.stringify({...saveData, name: "Old", version: 5});
+
+        const saved = modules.Storage.getSavedGame();
+        const gifts = {...saveData.gifts, landfill: {left: 0, stages: 0}, loan: null};
+        expect(saved).toMatchObject({...JSON.parse(JSON.stringify(saveData)), gifts, name: "Old"});
+        const again: any = {};
+        const loaded = newSimulation(saved);
+        loaded.load(saved); // As the game does, see City
+        loaded.save(again);
+        expect(again.gifts).toEqual(gifts);
+        expect(again.map).toEqual(saveData.map);
+    });
+
+    // What a version of the program does with a game from a later one. It must not guess, as it can't read the tiles
+    it("should refuse a game from a later version", () => {
         modules.Storage.saveGame({name: "Test"});
-        expect(JSON.parse(store.oldcityGame).version).toBe(5);
+        const saved = JSON.parse(store.oldcityGame);
+        store.oldcityGame = JSON.stringify({...saved, version: saved.version + 1});
+        expect(() => modules.Storage.getSavedGame()).toThrow("Unknown save version!");
+        // Stored as it was, so that the right version can still open it
+        expect(JSON.parse(store.oldcityGame)).toEqual({...saved, version: saved.version + 1});
+    });
+
+    it("should store games as version 6", () => {
+        modules.Storage.saveGame({name: "Test"});
+        expect(JSON.parse(store.oldcityGame).version).toBe(6);
     });
 
     it("should reject an unknown version", () => {
