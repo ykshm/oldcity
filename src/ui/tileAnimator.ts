@@ -9,7 +9,6 @@ import { AnimationManager } from '../animationManager';
 import { ANIMBIT, BIT_MASK, POWERBIT, ZONEBIT } from '../tileFlags';
 import { LASTTINYEXP, LIGHTNINGBOLT, TILE_COUNT, TINYEXP } from '../tileValues';
 import { TileUtils } from '../tileUtils';
-import { preferences } from './preferences';
 
 /*
  * Decides which picture each map tile currently shows: the frames of animated tiles, and the blinking bolt on zones
@@ -21,12 +20,12 @@ import { preferences } from './preferences';
  */
 
 // ms between two frames. Time is only looked at when the screen is refreshed, and the first time after this has passed
-// counts. Being a little short, it always takes the same number of refreshes: 12 at 60Hz for five frames a second, where
-// exactly 200ms would take 12 or 13, depending on rounding
-export const getPeriod = (framesPerSecond: number) => 1000 / framesPerSecond - 5;
+// counts. Being a little short of 200ms, it always takes 12 refreshes at 60Hz, so there are five frames a second. Exactly
+// 200ms would take 12 or 13, depending on rounding
+export const ANIMATION_PERIOD = 195;
 
-// An explosion plays once and then leaves rubble, which shouldn't take long. So it has a speed of its own
-export const EXPLOSION_PERIOD = getPeriod(10);
+// An explosion plays once and then leaves rubble, which shouldn't take long. So it shows ten frames a second
+const EXPLOSION_PERIOD = 95;
 const BLINK_PERIOD = 500;
 
 const NEVER_SHOWN = -1;
@@ -66,7 +65,7 @@ export class TileAnimator {
       changed = true;
     }
 
-    this.isStepping = !isPaused && now - this.lastStep > getPeriod(preferences.tileRate);
+    this.isStepping = !isPaused && now - this.lastStep > ANIMATION_PERIOD;
     if (this.isStepping) {
       this.lastStep = now;
       changed = true;

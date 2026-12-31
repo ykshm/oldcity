@@ -19,7 +19,6 @@ import { createScreenInfo } from './screenInfo';
 import { createChoice, createHeading, createLink, createNote, createSwitch, Sheet, SheetPage } from './sheet';
 import { makeStatusPage } from './statusSheet';
 import { strings } from './strings';
-import { createTileRateSetting } from './tileRateSetting';
 
 /*
  * The menu and everything it leads to, and the sheets that come up by themselves.
@@ -224,7 +223,7 @@ export class GameSheets {
 
     const info = createScreenInfo();
     this.sheet.open({
-      content: [list, createHeading(font.title), fonts.element, ...createTileRateSetting(), info.element],
+      content: [list, createHeading(font.title), fonts.element, info.element],
       name: 'settings',
       onBack: this.openMenu,
       onLeave: info.dispose,

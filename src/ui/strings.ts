@@ -317,7 +317,6 @@ export const strings = {
     autoBudget: {title: '自動予算', note: '毎年1月に予算の画面を開かず、今の配分で支払います'},
     disasters: {title: '災害が起きる', note: 'オフでもメニューから起こせます'},
     font: {title: '文字の形', names: {pixel: 'ドット', smooth: 'なめらか'}},
-    tileRate: {title: 'タイルの動きの速さ', value: (rate: number) => `1秒に${rate}枚`, slower: '遅くする', faster: '速くする'},
     gifts: {title: 'プレゼント(試作)', note: '条件を満たすと特別な建物をもらえます。絵は仮のものです'},
     grid: {title: 'マス目を表示する', note: '道具を選んでいる間、地図に細い線を出します'},
   },
