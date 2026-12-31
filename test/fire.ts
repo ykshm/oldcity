@@ -197,4 +197,79 @@ describe("fires", () => {
             expect(play(2)).not.toEqual(first);
         });
     });
+
+    describe("their pictures", () => {
+        // Which of the pictures come up, for each roll of the dice
+        const picturesOf = (start: () => void) => {
+            const pictures: number[] = [];
+            for (let roll = 0xfff0; roll <= 0xffff; roll++) {
+                fill(T.HOUSE + 1, F.BLBNCNBIT);
+                playDice(50, 50, roll);
+                start();
+                jest.restoreAllMocks();
+                const values = getFires().map(({value}) => value);
+                expect(values.length).toBeGreaterThan(0);
+                values.forEach((value) => expect(value).toBe(values[0]));
+                expect(map.getTile(getFires()[0].x, getFires()[0].y).isAnimated()).toBe(true);
+                pictures.push(values[0] - T.FIRE);
+            }
+            return pictures;
+        };
+        const EIGHT = [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7];
+        const FOUR = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3];
+
+        it("should be any of eight when they are disasters of their own", () => {
+            const {disasterManager} = simulation;
+            expect(picturesOf(() => disasterManager.setFire())).toEqual(EIGHT);
+            expect(picturesOf(() => disasterManager.makeFire())).toEqual(EIGHT);
+        });
+
+        it("should be one of the first four when they spread, or follow an explosion or a meltdown", () => {
+            const {MiscTiles} = require("../src/miscTiles.js");
+            const {ExplosionSprite} = require("../src/explosionSprite.js");
+            const {TileUtils} = require("../src/tileUtils.js");
+            const actions: any[] = [];
+            MiscTiles.registerHandlers({addAction: (criterion: any, action: any) => actions.push({criterion, action})});
+            const {action} = actions.filter(({criterion}) => criterion === TileUtils.isFire)[0];
+
+            // The dice let a fire spread if the lowest bits are 0, so the picture can't be chosen by the same roll
+            for (let picture = 0; picture < 8; picture++) {
+                fill(T.HOUSE + 1, F.BLBNCNBIT);
+                map.setTile(50, 50, T.LASTFIRE, F.ANIMBIT);
+                const rolls = [0, 0, picture, 1, 1, 1];
+                jest.spyOn(modules.Random, "getRandom16").mockImplementation((() => rolls.shift()) as any);
+                const chance = jest.spyOn(modules.Random, "getChance")
+                    .mockImplementation(((mask: number) => (modules.Random.getRandom16() & mask) === 0) as any);
+                jest.spyOn(modules.Random, "getRandom").mockReturnValue(1 as any);
+                action(map, 50, 50, simulation._constructSimData());
+                expect(chance).toHaveBeenCalledTimes(4);
+                expect(rolls).toEqual([]);
+                expect(map.getTileValue(49, 50)).toBe(T.FIRE + (picture & 3));
+                expect(map.getTileValue(50, 50)).toBe(T.LASTFIRE);
+                jest.restoreAllMocks();
+            }
+
+            const explosion = new ExplosionSprite(map, simulation.spriteManager, 0, 0);
+            expect(picturesOf(() => explosion.startFire(50 * 16, 50 * 16))).toEqual(FOUR);
+            expect(picturesOf(() => {
+                jest.spyOn(simulation.spriteManager, "makeExplosion").mockReturnValue(undefined);
+                simulation.disasterManager.doMeltdown(50, 50);
+            })).toEqual(FOUR);
+        });
+
+        it("should follow each other in turn, whichever comes first", () => {
+            const {TileAnimator, ANIMATION_PERIOD} = require("../src/ui/tileAnimator");
+            for (let picture = 0; picture < 8; picture++) {
+                map.setTile(picture, 0, T.FIRE + picture, F.ANIMBIT);
+            }
+            const animator = new TileAnimator(map);
+            for (let step = 1; step <= 20; step++) {
+                animator.advance(step * (ANIMATION_PERIOD + 1), false);
+                for (let picture = 0; picture < 8; picture++) {
+                    expect(animator.getFrame(map.getTile(picture, 0).getRawValue(), picture, 0))
+                        .toBe(T.FIRE + (picture + step) % 8);
+                }
+            }
+        });
+    });
 });

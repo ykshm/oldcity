@@ -98,8 +98,16 @@ var normalizeRoad = unwrapTile(function(tile) {
 });
 
 
+// For fires that spread, or are left by explosions and meltdowns. As in the original, they start with one of the first
+// four of the eight pictures
 var randomFire = function() {
   return new Tile(TileValues.FIRE + (Random.getRandom16() & 3), ANIMBIT);
+};
+
+
+// For fires that are disasters of their own, and those that earthquakes start. These start with any of the pictures
+var randomNewFire = function() {
+  return new Tile(TileValues.FIRE + (Random.getRandom16() & 7), ANIMBIT);
 };
 
 
@@ -124,6 +132,7 @@ var TileUtils = {
   isRoad: isRoad,
   normalizeRoad: normalizeRoad,
   randomFire: randomFire,
+  randomNewFire: randomNewFire,
   randomRubble: randomRubble
 };
 

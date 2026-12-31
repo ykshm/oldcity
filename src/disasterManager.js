@@ -17,8 +17,6 @@ import * as Messages from './messages.ts';
 import { MiscUtils } from './miscUtils.js';
 import { Random } from './random.ts';
 import { SPRITE_AIRPLANE } from './spriteConstants.ts';
-import { Tile } from './tile.ts';
-import { ANIMBIT } from './tileFlags.ts';
 import { TileUtils } from './tileUtils.js';
 import * as TileValues from "./tileValues.ts";
 import { ZoneUtils } from './zoneUtils.js';
@@ -142,8 +140,7 @@ DisasterManager.prototype.makeEarthquake = function() {
       if ((i & 0x3) !== 0)
         this._map.setTo(x, y, TileUtils.randomRubble());
       else
-        // The original's fires start with any of the eight pictures. TileUtils.randomFire only knows four
-        this._map.setTo(x, y, new Tile(TileValues.FIRE + (Random.getRandom16() & 7), ANIMBIT));
+        this._map.setTo(x, y, TileUtils.randomNewFire());
     }
   }
 };
@@ -156,7 +153,7 @@ var isBeforeLastZone = function(tileValue) {
 
 
 DisasterManager.prototype._startFire = function(x, y) {
-  this._map.setTo(x, y, TileUtils.randomFire());
+  this._map.setTo(x, y, TileUtils.randomNewFire());
   this._emitEvent(Messages.FIRE_REPORTED, {showable: true, x: x, y: y});
 };
 
