@@ -67,10 +67,17 @@ const people = (population: number) => ({resPop: population / 20});
 
 describe("the table of gifts", () => {
     it("should agree with the one that the scripts for the pictures use", () => {
-        expect(drawn.gifts.map(({id, firstTile}: any) => ({id, firstTile})))
+        // The scripts already know the bank. Its tiles are set aside
+        const [planned, built] = [true, false].map((isPlanned) =>
+            drawn.gifts.filter((gift: any) => (gift.isPlanned === true) === isPlanned));
+        expect(planned.map(({id, firstTile}: any) => [id, firstTile])).toEqual([["bank", 1024]]);
+        for (let tile = 1024; tile <= 1032; tile++) {
+            expect(findGiftByTile(tile)).toBeNull();
+        }
+        expect(built.map(({id, firstTile}: any) => ({id, firstTile})))
             .toEqual(GIFTS.map(({id, firstTile}) => ({id, firstTile})));
         expect(drawn.columns).toBe(3);
-        expect(drawn.gifts.map(({name}: any) => name)).toEqual(GIFTS.map(({id}) => strings.gifts.names[id]));
+        expect(built.map(({name}: any) => name)).toEqual(GIFTS.map(({id}) => strings.gifts.names[id]));
     });
 
     it("should be described with its own numbers", () => {
@@ -85,13 +92,20 @@ describe("the table of gifts", () => {
         expect(describe("police-hq")).toEqual(["警察署 1,234 / 3", "防犯(警察署の1.5倍)"]);
         expect(describe("fire-hq")).toEqual(["消防署 1,234 / 3", "防火(消防署の1.5倍)"]);
         expect(describe("monument")).toEqual(["人口 1,234 / 50,000超", "地価が上がる(特大)", "得点 +30"]);
+        expect(describe("casino")).toEqual(["人口 1,234 / 20,000超", "警察署 1,234 / 2", "収入 年 $300", "周りの犯罪が増える"]);
+        expect(describe("crab-statue")).toEqual(["人口 1,234 / 500,000超", "地価が上がる(特大)", "得点 +50"]);
         expect(describe("clock-tower")[0]).toBe("1950年になる(今は1234年)");
+    });
+
+    it("should keep the order of the first nine, so that cities are given the same as before", () => {
+        expect(GIFTS.map(({id}) => id)).toEqual(["mayor-house", "library", "zoo", "police-hq", "fire-hq", "amusement-park",
+                                                 "expo", "monument", "clock-tower", "casino", "crab-statue"]);
     });
 
     it("should give each tile to one building only, none of them in use otherwise", () => {
         const tiles = GIFTS.map(({firstTile}) => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => firstTile + i))
             .reduce((all, some) => all.concat(some), []);
-        expect(new Set(tiles).size).toBe(81);
+        expect(new Set(tiles).size).toBe(99);
         expect(Math.max(...tiles)).toBeLessThan(T.TILE_COUNT);
 
         const named = Object.keys(T).map((name) => (T as any)[name]);
@@ -136,6 +150,9 @@ describe("earning gifts", () => {
         ["expo", {...people(10020), seaportPop: 1}, 1900, {...people(10020), airportPop: 1, seaportPop: 1}, 1900],
         ["monument", people(50000), 1900, people(50020), 1900],
         ["clock-tower", {}, 1949, {}, 1950],
+        ["casino", {...people(20000), policeStationPop: 2}, 1900, {...people(20020), policeStationPop: 2}, 1900],
+        ["casino", {...people(20020), policeStationPop: 1}, 1900, {...people(20020), policeStationPop: 2}, 1900],
+        ["crab-statue", people(500000), 1900, people(500020), 1900],
     ];
 
     it.each(cases)("should give the %s only when its requirements are met", (id, before, yearBefore, after, year) => {
@@ -143,7 +160,7 @@ describe("earning gifts", () => {
             const gifts = makeGifts();
             gifts.endScan(censusOf(counts));
             const given: Array<GiftId | null> = [];
-            for (let i = 0; i < 10; i++) {
+            for (let i = 0; i < GIFTS.length + 1; i++) {
                 given.push(gifts.judge(inYear));
             }
             return given;
@@ -309,7 +326,7 @@ describe("the buildings", () => {
         scan(simulation);
         const {comPop, comZonePop, indPop, indZonePop, resPop, resZonePop, unpoweredZoneCount} = simulation._census;
         expect([comPop, comZonePop, indPop, indZonePop, resPop, resZonePop]).toEqual([0, 0, 0, 0, 0, 0]);
-        expect(unpoweredZoneCount).toBe(9);
+        expect(unpoweredZoneCount).toBe(GIFTS.length);
         BlockMapUtils.populationDensityScan(map, simulation.blockMaps);
         expect(simulation.blockMaps.populationDensityMap.data.every((n: number) => n === 0)).toBe(true);
         BlockMapUtils.pollutionTerrainLandValueScan(map, simulation._census, simulation.blockMaps);
@@ -343,7 +360,8 @@ describe("what the buildings do", () => {
     it.each(GIFTS.map((gift): [GiftId, Gift] => [gift.id, gift]))("should be right for the value of land: %s", (_, gift) => {
         const [near, next] = landValueWith(T.POLICESTATION, false);
         const strength = gift.effects.landValue || 0;
-        expect({mayor: 25, library: 15, zoo: 15, police: 0, fire: 0, amusement: 0, expo: 25, monument: 40, clock: 15})
+        expect({mayor: 25, library: 15, zoo: 15, police: 0, fire: 0, amusement: 0, expo: 25, monument: 40, clock: 15,
+                casino: 0, crab: 40})
             .toHaveProperty(gift.id.split("-")[0], strength);
         for (const isPowered of [false, true]) {
             expect(landValueWith(getGiftCentre(gift), isPowered))
@@ -399,6 +417,73 @@ describe("what the buildings do", () => {
         expect(coverAfter).toBeGreaterThan(100);
     });
 
+    describe("the casino", () => {
+        // The blocks for the police are 8 by 8 tiles. This is in the middle of one
+        const [x, y] = [44, 44];
+
+        const measure = (options: {hasCasino?: boolean, isPowered?: boolean, hasRoad?: boolean, hasStation?: boolean}) => {
+            const {hasCasino = true, hasRoad = true, hasStation = false, isPowered = true} = options;
+            const map = makeMap();
+            const simulation = simulate(map);
+            if (hasCasino) {
+                place(map, "casino", x, y);
+            }
+            if (hasRoad) {
+                map.setTile(x - 1, y - 2, T.ROADS, F.BURNBIT);
+            }
+            if (hasStation) {
+                map.putZone(x + 8, y, T.POLICESTATION, 3);
+                map.setTile(x + 7, y - 2, T.ROADS, F.BURNBIT);
+                setPower(simulation, x + 8, y, true);
+            }
+            setPower(simulation, x, y, isPowered);
+            scan(simulation);
+            const {blockMaps, _census} = simulation;
+            const cover = blockMaps.policeStationMap.worldGet(x, y);
+            // Land that is neither good nor bad, so that crime isn't at one of its limits
+            for (let i = 0; i < 120; i += 2) {
+                for (let j = 0; j < 100; j += 2) {
+                    blockMaps.landValueMap.worldSet(i, j, 78);
+                }
+            }
+            BlockMapUtils.crimeScan(_census, blockMaps);
+            const crime = [[0, 0], [8, 0], [0, 8], [8, 8], [40, 0]].map(([dx, dy]) =>
+                blockMaps.crimeRateMap.worldGet(x + dx, y + dy) - 50);
+            return {cover, crime, stations: _census.policeStationPop};
+        };
+
+        it("should bring crime to its surroundings, half as much as a police station would prevent", () => {
+            expect(measure({hasCasino: false})).toEqual({cover: 0, crime: [0, 0, 0, 0, 0], stations: 0});
+            const {cover, crime, stations} = measure({});
+            expect([cover, stations]).toEqual([-500, 0]);
+            // Each step of the calculation rounds down
+            [157, 63, 63, 16, 0].forEach((expected, i) => expect(Math.abs(crime[i] - expected)).toBeLessThanOrEqual(2));
+        });
+
+        it("should not do so without power, and less so without a road", () => {
+            expect(measure({isPowered: false})).toEqual(measure({hasCasino: false}));
+            expect(measure({hasRoad: false}).cover).toBe(-250);
+        });
+
+        it("should be made up for by a police station nearby", () => {
+            const {crime} = measure({hasStation: true});
+            expect(crime[0]).toBeLessThan(measure({}).crime[0] - 100);
+            expect(crime[1]).toBeLessThanOrEqual(0);
+        });
+
+        it("should leave no trace when it is gone", () => {
+            const map = makeMap();
+            const simulation = simulate(map);
+            place(map, "casino", x, y);
+            setPower(simulation, x, y, true);
+            scan(simulation);
+            expect(simulation.blockMaps.policeStationMap.worldGet(x, y)).toBeLessThan(0);
+            map.setTile(x, y, T.RUBBLE, F.BULLBIT);
+            scan(simulation);
+            expect(simulation.blockMaps.policeStationMap.worldGet(x, y)).toBe(0);
+        });
+    });
+
     const withGifts = (ids: GiftId[], isPowered: boolean) => {
         const map = makeMap();
         const simulation = simulate(map);
@@ -410,7 +495,7 @@ describe("what the buildings do", () => {
         return simulation;
     };
 
-    it.each([["library", 20], ["expo", 30], ["monument", 30], ["zoo", 0], ["mayor-house", 0]] as Array<[GiftId, number]>)(
+    it.each([["library", 20], ["expo", 30], ["monument", 30], ["crab-statue", 50], ["casino", 0], ["zoo", 0], ["mayor-house", 0]] as Array<[GiftId, number]>)(
             "should add to the score, if it has power: %s", (id, score) => {
         const evaluate = (isPowered: boolean, isThere: boolean) => {
             const simulation = withGifts([id], isPowered);
@@ -442,6 +527,9 @@ describe("what the buildings do", () => {
         expect(collect(["zoo"], true, 50)).toBe(taxes + 100);
         expect(collect(["amusement-park"], true, 50)).toBe(taxes + 200);
         expect(collect(["clock-tower"], true, 50)).toBe(taxes + 100);
+        expect(collect(["casino"], true, 50)).toBe(taxes + 300);
+        expect(collect(["casino"], false, 50)).toBe(taxes);
+        expect(collect(["crab-statue"], true, 50)).toBe(taxes);
         expect(collect(["zoo", "amusement-park", "clock-tower"], true, 50)).toBe(taxes + 400);
         expect(collect(["library", "expo"], true, 50)).toBe(taxes);
         expect(collect(["zoo", "amusement-park", "clock-tower"], false, 50)).toBe(taxes);
@@ -492,11 +580,32 @@ describe("saving gifts", () => {
         expect(loaded.gifts.judge(1900)).toBe("fire-hq");
     });
 
+    it("should restore buildings whose tiles don't fit below the flags", () => {
+        const map = makeMap();
+        const simulation = simulate(map);
+        place(map, "casino", 10, 10);
+        place(map, "crab-statue", 20, 10);
+        setPower(simulation, 10, 10, true);
+        setPower(simulation, 20, 10, true);
+        scan(simulation);
+
+        const data = saveOf(simulation);
+        const loaded = simulate(new GameMap(120, 100), data);
+        loaded.load(data); // As the game does, see City
+        expect(findGiftsOnMap(loaded._map)).toEqual([{id: "casino", isPowered: true, x: 10, y: 10},
+                                                    {id: "crab-statue", isPowered: true, x: 20, y: 10}]);
+        for (let i = 0; i < 9; i++) {
+            const [x, y] = [9 + i % 3, 9 + Math.floor(i / 3)];
+            expect([loaded._map.getTileValue(x, y), loaded._map.getTileValue(x + 10, y)]).toEqual([1033 + i, 1042 + i]);
+        }
+        expect([loaded.gifts.income, loaded.gifts.score]).toEqual([300, 50]);
+    });
+
     it("should cope with a record that is missing or damaged", () => {
         const data = saveOf(simulate(makeMap()));
         delete data.gifts;
         expect(simulate(new GameMap(120, 100), data).gifts.isEarned("zoo")).toBe(false);
-        data.gifts = {earned: ["zoo", "zoo", "casino"], waiting: ["zoo", "library"]};
+        data.gifts = {earned: ["zoo", "zoo", "bank"], waiting: ["zoo", "library"]};
         const {gifts} = simulate(new GameMap(120, 100), data);
         const saved: any = {};
         gifts.save(saved);

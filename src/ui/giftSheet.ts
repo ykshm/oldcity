@@ -36,6 +36,9 @@ export function describeEffects({effects}: Gift): string[] {
   if (effects.income) {
     described.push(texts.income(effects.income));
   }
+  if (effects.crime) {
+    described.push(texts.crime);
+  }
   return described;
 }
 

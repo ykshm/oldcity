@@ -302,7 +302,7 @@ export const NUKESWIRL4     = 955;
 
 // From here on, a value doesn't fit below the flags. See packValue in tileFlags.ts
 // Extended zones: 1024-1050
-// Set aside for more of the buildings in giftTable.ts
+// More of the buildings in giftTable.ts, and one that is still to come
 
 // tiles 1051-1087 unused
 

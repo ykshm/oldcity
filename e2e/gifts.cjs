@@ -127,8 +127,8 @@ async function checkPlay(browser, url) {
   await setPaused(page, true);
   await toggleGifts(page);
   await openGifts(page);
-  check('list: has nine buildings, none of them given yet', await page.locator('[data-gift]').count() === 9 &&
-        await page.locator('.giftState', {hasText: /^まだ$/}).count() === 9);
+  check('list: has eleven buildings, none of them given yet', await page.locator('[data-gift]').count() === 11 &&
+        await page.locator('.giftState', {hasText: /^まだ$/}).count() === 11);
   check('list: tells how far the city is', (await page.locator('[data-gift="police-hq"]').innerText()).includes('警察署 3 / 3') &&
         (await page.locator('[data-gift="library"]').innerText()).includes('人口 0 / 5,000'));
   await closeSheet(page);
@@ -278,6 +278,143 @@ async function checkPlay(browser, url) {
 }
 
 
+// The buildings whose tiles don't fit below the flags: being given them, putting them on the map, asking, and coming back
+async function checkHighTiles(browser, url) {
+  const s = await open(browser, url, TALL);
+  const {page} = s;
+  await enable(page);
+  await page.reload();
+  await newCity(page);
+  await setPaused(page, true);
+  await flatten(page);
+  // The pictures that the tile image has for them
+  const looks = (x, y) => page.evaluate(([cx, cy]) => {
+    const {map} = window.oldCity.city;
+    const view = window.oldCity.view;
+    // Read from a copy, as reading from the game's own canvases would make them slower
+    const copy = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+    const read = (source, left, top) => {
+      copy.drawImage(source, left, top, 16, 16, 0, 0, 16, 16);
+      return copy.getImageData(0, 0, 16, 16).data.join();
+    };
+    const wrong = [];
+    for (let i = 0; i < 9; i++) {
+      const [mx, my] = [cx - 1 + i % 3, cy - 1 + Math.floor(i / 3)];
+      const value = map.getTileValue(mx, my);
+      const block = view.blocks[Math.floor(my / 16) * view.blocksPerRow + Math.floor(mx / 16)];
+      if (read(block.canvas, mx % 16 * 16, my % 16 * 16) !== read(view.tileImage, value % 32 * 16, Math.floor(value / 32) * 16))
+        wrong.push(value);
+    }
+    return wrong.join();
+  }, [x, y]);
+
+  const BUILDINGS = [
+    {id: 'casino', name: 'カジノ', centre: 1037, x: 60, note: '収入 年 $300\n周りの犯罪が増える',
+     counts: {population: 20020, policeStations: 2}},
+    {id: 'crab-statue', name: 'カニの像', centre: 1046, x: 66, note: '地価が上がる(特大)\n得点 +50',
+     counts: {population: 500020, policeStations: 0}},
+  ];
+  for (const {id, name, centre, x, note, counts} of BUILDINGS) {
+    // Everything else has been given already, so this one is next
+    await page.evaluate(([wanted, some]) => {
+      const {simulation} = window.oldCity.city;
+      const {gifts} = simulation;
+      gifts.earned = ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument',
+                      'clock-tower', 'casino', 'crab-statue'].filter((other) => other !== wanted);
+      gifts.waiting = [];
+      Object.assign(gifts.counts, some);
+      simulation._cityTime += (6 - simulation._cityTime % 4) % 4; // The time of the month for it
+      simulation._judgeGifts();
+    }, [id, counts]);
+    await waitForPage(page, 'gift');
+    check(`${id}: is given`, await text(page, 'sheetTitle') === `${name}をもらいました` &&
+          (await text(page, 'sheetBody')).includes(note), await text(page, 'sheetBody'));
+    await picture(page, `${id}-given`);
+    await lookAt(page, x, 50);
+    await pressFooter(page, /^置く$/);
+    await settled(page);
+    await pressMap(page, x, 50);
+    await page.locator('#buildButton').tap();
+    await pause(GUARD);
+    check(`${id}: is built`, JSON.stringify(await find(page, centre)) === JSON.stringify({x, y: 50}),
+          JSON.stringify(await find(page, centre)));
+    check(`${id}: the rules see it`, await page.evaluate(() => window.oldCity.city.getGifts()
+      .filter(({state}) => state === 'placed').length) === BUILDINGS.findIndex((other) => other.id === id) + 1);
+  }
+
+  // Power, as those without it blink
+  await page.evaluate(() => {
+    const {map} = window.oldCity.city;
+    map.putZone(58, 57, 750, 4);
+    for (let y = 52; y <= 55; y++)
+      map.setTile(60, y, 211, 0x7000);
+    for (const x of [62, 63, 64])
+      map.setTile(x, 50, 210, 0x7000);
+  });
+  await passMonths(page, 3);
+  await page.evaluate(() => {
+    const game = window.oldCity;
+    game.newGifts = [];
+    game.notices.next = game.notices.current = null;
+    game.hud.showAnnouncement(null);
+    game.hud.update();
+  });
+  await pause(1500);
+  check('high tiles: have power', await page.evaluate(() => ['casino', 'crab-statue'].every((id) =>
+    window.oldCity.city.simulation.gifts.isPowered(id))));
+
+  const checkBoth = async (when) => {
+    for (const {id, name, centre, x, note} of BUILDINGS) {
+      await lookAt(page, x, 50);
+      await pause(300);
+      check(`${id}: ${when}: is on the map, with its own pictures`, JSON.stringify(await find(page, centre)) ===
+            JSON.stringify({x, y: 50}) && await looks(x, 50) === '', await looks(x, 50));
+      await pressMap(page, x + 1, 49);
+      check(`${id}: ${when}: asking gives the name and the effect`, await text(page, 'inspectedZone') === name &&
+            await text(page, 'inspectedNote') === note, await text(page, 'inspectedNote'));
+      const faults = await checkLayout(page);
+      check(`${id}: ${when}: everything fits`, faults.length === 0, faults.join('; '));
+      if (when === 'placed')
+        await picture(page, `show/${id}-placed`);
+    }
+  };
+  await checkBoth('placed');
+  await openGifts(page);
+  check('high tiles: the list has them', await stateOf(page, 'casino') === '設置済み' &&
+        await stateOf(page, 'crab-statue') === '設置済み');
+  await page.locator('#sheetBody').evaluate((e) => { e.scrollTop = e.scrollHeight; });
+  await picture(page, 'high-tiles-list');
+  // The pictures in the list are of the right tiles, not of ground
+  check('high tiles: the list shows them', await page.evaluate(() => ['casino', 'crab-statue'].every((id) => {
+    const copy = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+    copy.drawImage(document.querySelector(`[data-gift="${id}"] canvas`), 0, 0);
+    const {data} = copy.getImageData(0, 0, 48, 48);
+    let orange = 0;
+    for (let i = 0; i < data.length; i += 4)
+      orange += data[i] === 255 && data[i + 1] === 127 && data[i + 2] === 0;
+    return orange > 100;
+  })));
+  await closeSheet(page);
+
+  // The whole map at once, for which there is a smaller copy
+  await lookAt(page, 60, 50, await page.evaluate(() => window.oldCity.camera.minTileSize));
+  await pause(500);
+  await picture(page, 'high-tiles-far');
+
+  const before = await tiles(page);
+  await page.evaluate(() => window.oldCity.save());
+  await page.goto('about:blank');
+  await page.goto(url + '?debug=1');
+  await page.locator('#continueButton').tap();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  await setPaused(page, true);
+  await pause(GUARD);
+  check('high tiles: come back with the city', await tiles(page) === before);
+  await checkBoth('coming back');
+  await finish(s, 'high tiles');
+}
+
+
 // A town that grows by itself, and the budget. Also takes the pictures for the owner
 async function checkTown(browser, url) {
   const s = await open(browser, url, TALL);
@@ -389,7 +526,8 @@ async function checkScreens(browser, url) {
     await page.locator('#sheetBody').evaluate((e) => { e.scrollTop = e.scrollHeight; });
     await report('list-end');
     await closeSheet(page);
-    for (const id of ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument', 'clock-tower']) {
+    for (const id of ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument', 'clock-tower',
+                      'casino', 'crab-statue']) {
       await page.evaluate((i) => window.oldCity.sheets.openGift(i), id);
       await pause(GUARD);
       await report(`given-${id}`);
@@ -406,6 +544,7 @@ async function checkScreens(browser, url) {
 
 run(async (browser, url) => {
   await checkPlay(browser, url);
+  await checkHighTiles(browser, url);
   await checkTown(browser, url);
   await checkScreens(browser, url);
 });

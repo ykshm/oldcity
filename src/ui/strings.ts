@@ -21,7 +21,9 @@ const signOf = (n: number) => Math.round(n) < 0 ? MINUS : Math.round(n) > 0 ? '+
 // scripts/art/gifts.json has these too
 const GIFT_NAMES: {[id in GiftId]: string} = {
   'amusement-park': '遊園地',
+  'casino': 'カジノ',
   'clock-tower': '時計塔',
+  'crab-statue': 'カニの像',
   'expo': '博覧会場',
   'fire-hq': '消防本部',
   'library': '図書館',
@@ -353,6 +355,7 @@ export const strings = {
     income: (amount: number) => `収入 年 $${groupDigits(amount)}`,
     police: (factor: number) => `防犯(警察署の${factor}倍)`,
     fire: (factor: number) => `防火(消防署の${factor}倍)`,
+    crime: '周りの犯罪が増える',
     placeHint: '場所を選んで「建てる」を押してください',
     useBuildButton: 'プレゼントは「建てる」ボタンで建てます',
   },

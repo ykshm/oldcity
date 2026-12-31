@@ -187,12 +187,16 @@ function countFrom(census: any): Counts {
 // What the scan of the map does when it comes to the middle of one of the buildings
 function giftFound(map: GameMap, x: number, y: number, simData: any) {
   const {effects, id} = findGiftByTile(map.getTileValue(x, y)) as Gift;
-  simData.gifts.note(id, map.getTile(x, y).isPowered());
+  const isPowered = map.getTile(x, y).isPowered();
+  simData.gifts.note(id, isPowered);
   if (effects.police) {
     EmergencyServices.addCover(map, x, y, simData, 'policeStationMap', effects.police);
   }
   if (effects.fire) {
     EmergencyServices.addCover(map, x, y, simData, 'fireStationMap', effects.fire);
+  }
+  if (effects.crime && isPowered) {
+    EmergencyServices.addCover(map, x, y, simData, 'policeStationMap', -effects.crime);
   }
 }
 

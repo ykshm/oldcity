@@ -15,7 +15,7 @@
  */
 
 export type GiftId = 'mayor-house' | 'library' | 'zoo' | 'police-hq' | 'fire-hq' | 'amusement-park' | 'expo' | 'monument' |
-                     'clock-tower';
+                     'clock-tower' | 'casino' | 'crab-statue';
 
 // What the city is measured by
 export type GiftMeasure = 'population' | 'year' | 'roads' | 'policeStations' | 'fireStations' | 'stadiums' | 'ports' |
@@ -38,6 +38,8 @@ export interface GiftEffects {
   // As a police or fire station, of which each has 1000. Halved without power, and halved without a road
   police?: number;
   fire?: number;
+  // The opposite of police, on the same scale. Nothing at all without power, but also halved without a road
+  crime?: number;
 }
 
 export interface Gift {
@@ -107,6 +109,19 @@ export const GIFTS: Gift[] = [
     firstTile: 414,
     id: 'clock-tower',
     requirements: [{measure: 'year', needed: 1950}],
+  },
+  // 1024 to 1032 are set aside for a bank, which is still to come. It goes here, before the casino
+  {
+    effects: {crime: 500, income: 300},
+    firstTile: 1033,
+    id: 'casino',
+    requirements: [{measure: 'population', needed: 20000, isMore: true}, {measure: 'policeStations', needed: 2}],
+  },
+  {
+    effects: {landValue: 40, score: 50},
+    firstTile: 1042,
+    id: 'crab-statue',
+    requirements: [{measure: 'population', needed: 500000, isMore: true}],
   },
 ];
 
