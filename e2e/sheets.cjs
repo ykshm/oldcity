@@ -315,13 +315,13 @@ async function checkSheets(browser, url) {
   await openFromMenu(page, 'settings');
   const states = async () => (await page.locator('[role="switch"]').all()
     .then((all) => Promise.all(all.map((b) => b.getAttribute('aria-checked'))))).join();
-  check('settings: as the game starts', await states() === 'true,true,false,true,false', await states());
-  for (const name of ['autoBulldoze', 'autoBudget', 'disasters', 'grid'])
+  check('settings: as the game starts', await states() === 'true,true,false,true,true,false', await states());
+  for (const name of ['autoBulldoze', 'autoBudget', 'disasters', 'grid', 'sounds'])
     await page.locator(`[data-setting="${name}"]`).tap();
   check('settings: apply at once', await page.evaluate(() => {
     const {city} = window.oldCity;
     return !city.isAutoBulldoze && !city.simulation.budget.autoBudget && city.simulation.disasterManager.disastersEnabled;
-  }) && await states() === 'false,false,true,false,false');
+  }) && await states() === 'false,false,true,false,false,false');
   const info = await text(page, 'screenInfo');
   check('settings: tell about the screen', /^画面 \d+×\d+ .*余白 上0 右0 下0 左0 .*タブ .*版 [0-9a-f]{12}$/.test(info), info);
   await picture(page, 'settings-changed');
@@ -346,7 +346,7 @@ async function checkSheets(browser, url) {
   await page.goto(url + '?debug=1');
   await page.locator('#continueButton').tap();
   await openFromMenu(page, 'settings');
-  check('settings: are kept', await states() === 'false,false,true,false,false', await states());
+  check('settings: are kept', await states() === 'false,false,true,false,false,false', await states());
   await closeSheet(page);
   await page.locator('#figures').tap();
   await waitForPage(page, 'status');
@@ -589,7 +589,7 @@ async function checkTileRate(browser, url) {
   await openFromMenu(page, 'settings');
   const settings = await page.locator('#sheet [data-setting]').evaluateAll((all) => all.map((e) => e.dataset.setting));
   check('speed of the tiles: is not among the settings',
-        settings.join() === 'autoBulldoze,autoBudget,disasters,grid,gifts,font', settings.join());
+        settings.join() === 'autoBulldoze,autoBudget,disasters,grid,sounds,gifts,font', settings.join());
   check('speed of the tiles: the other settings stored with it are kept',
         await page.locator('[data-setting="grid"]').getAttribute('aria-checked') === 'false');
 

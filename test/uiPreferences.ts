@@ -43,6 +43,18 @@ describe("preferences", () => {
         expect(new Preferences().hasGifts).toBe(true);
     });
 
+    it("should have sounds unless they were turned off", () => {
+        expect(new Preferences().hasSounds).toBe(true);
+        stored[KEY] = '{"hasGrid":false}';
+        const preferences = new Preferences();
+        expect(preferences.hasSounds).toBe(true);
+        preferences.hasSounds = false;
+        expect(new Preferences().hasSounds).toBe(false);
+        expect(JSON.parse(stored[KEY])).toEqual({hasGrid: false, hasSounds: false});
+        new Preferences().hasSounds = true;
+        expect(new Preferences().hasSounds).toBe(true);
+    });
+
     it("should be remembered, without losing one another", () => {
         // As an earlier version stored it
         stored[KEY] = '{"hasGrid":false}';

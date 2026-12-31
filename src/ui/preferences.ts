@@ -16,6 +16,7 @@ export type FontName = 'pixel' | 'smooth';
 interface Values {
   hasGrid?: unknown;
   hasGifts?: unknown;
+  hasSounds?: unknown;
   font?: unknown;
 }
 
@@ -47,6 +48,14 @@ export class Preferences {
 
   set hasGifts(value: boolean) {
     this.change({hasGifts: value});
+  }
+
+  get hasSounds(): boolean {
+    return this.values.hasSounds !== false;
+  }
+
+  set hasSounds(value: boolean) {
+    this.change({hasSounds: value});
   }
 
   // index.html looks at this too

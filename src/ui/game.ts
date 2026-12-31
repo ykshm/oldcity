@@ -25,6 +25,8 @@ import { guardMap } from './pageGuards';
 import { OutlineUse, Placement } from './placement';
 import { preferences } from './preferences';
 import { findRevealingPosition } from './reveal';
+import { sounds } from './sounds';
+import { CANCEL_CUE, CLEAR_FIRST_CUE, getSpeedCue, getToolCue, INSPECT_CUE, NO_MONEY_CUE } from './soundTable';
 import { strings } from './strings';
 import { ToolPanel } from './toolPanel';
 
@@ -316,7 +318,11 @@ export class Game {
 
     const {tool} = this.placement;
     if (tool === null) {
-      this.inspect(this.labels.isOnCard(screen.left, screen.top) ? null : place);
+      const isOnCard = this.labels.isOnCard(screen.left, screen.top);
+      this.inspect(isOnCard ? null : place);
+      if (!isOnCard) {
+        sounds.play(INSPECT_CUE);
+      }
       return;
     }
 
@@ -401,6 +407,7 @@ export class Game {
     }
 
     this.lastDecision = performance.now();
+    sounds.play(CANCEL_CUE);
     if (this.isGiftChosen) {
       this.selectTool(null);
       return;
@@ -421,18 +428,32 @@ export class Game {
     const built = this.placement.build();
     if (built !== null) {
       this.marks.celebrate(built, now);
+      sounds.play(getToolCue(built.tool));
       this.hasUnsavedChanges = true;
       this.autoSave.scheduleAfterBuilding();
       this.lastDecision = now;
       this.hud.update();
     } else {
       this.hud.showNotice(strings.planChanged);
+      this.playRefusal();
     }
     if (isGift && built !== null) {
       this.selectTool(null);
       return;
     }
     this.updatePlan();
+  }
+
+  private playRefusal() {
+    const {plan} = this.placement;
+    if (plan === null) {
+      return;
+    }
+    if (plan.verdict === 'noMoney') {
+      sounds.play(NO_MONEY_CUE);
+    } else if (plan.verdict === 'needsClearing' || plan.verdict === 'blocked') {
+      sounds.play(CLEAR_FIRST_CUE);
+    }
   }
 
   private get isGiftChosen(): boolean {
@@ -572,6 +593,7 @@ export class Game {
     }
 
     this.city.setPaused(!this.city.isPaused);
+    sounds.play(getSpeedCue(this.city.isPaused ? 0 : this.city.speedSetting));
     this.hasUnsavedChanges = true;
     this.hud.update();
   }

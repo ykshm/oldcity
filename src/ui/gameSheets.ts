@@ -17,6 +17,8 @@ import { HistoryEntry, Notices } from './notices';
 import { FontName, preferences } from './preferences';
 import { createScreenInfo } from './screenInfo';
 import { createChoice, createHeading, createLink, createNote, createSwitch, Sheet, SheetPage } from './sheet';
+import { sounds } from './sounds';
+import { getSpeedCue } from './soundTable';
 import { makeStatusPage } from './statusSheet';
 import { strings } from './strings';
 
@@ -71,6 +73,7 @@ export class GameSheets {
           city.setSpeed(value);
         }
         showSpeed();
+        sounds.play(getSpeedCue(value));
         listener.onChanged();
       });
     const showSpeed = () => speed.select(city.isPaused ? PAUSED : city.speedSetting);
@@ -196,7 +199,7 @@ export class GameSheets {
 
   private openSettings = () => {
     const {city, listener} = this;
-    const {autoBudget, autoBulldoze, disasters, font, gifts, grid} = strings.settings;
+    const {autoBudget, autoBulldoze, disasters, font, gifts, grid, sounds: soundTexts} = strings.settings;
     const list = create('div', 'rows');
     const add = (name: string, texts: {title: string, note: string}, isOn: boolean, set: (isOn: boolean) => void) => {
       const button = createSwitch(texts.title, texts.note, isOn, (value) => {
@@ -210,6 +213,7 @@ export class GameSheets {
     add('autoBudget', autoBudget, city.isAutoBudget, (value) => { city.isAutoBudget = value; });
     add('disasters', disasters, city.hasDisasters, (value) => { city.hasDisasters = value; });
     add('grid', grid, preferences.hasGrid, (value) => { preferences.hasGrid = value; });
+    add('sounds', soundTexts, sounds.isOn, (value) => sounds.setOn(value));
     add('gifts', gifts, city.hasGifts, (value) => { city.hasGifts = preferences.hasGifts = value; });
 
     const fonts = createChoice(font.title, (['pixel', 'smooth'] as FontName[]).map((value) =>

@@ -319,6 +319,7 @@ export const strings = {
     font: {title: '文字の形', names: {pixel: 'ドット', smooth: 'なめらか'}},
     gifts: {title: 'プレゼント(試作)', note: '条件を満たすと特別な建物をもらえます。絵は仮のものです'},
     grid: {title: 'マス目を表示する', note: '道具を選んでいる間、地図に細い線を出します'},
+    sounds: {title: '効果音', note: 'iPhone の消音が入っていると鳴りません'},
   },
 
   // The buildings that the city is given. The numbers come from giftTable.ts

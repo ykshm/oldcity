@@ -11,6 +11,7 @@ import { applyFont } from './fonts';
 import { Game } from './game';
 import { showNewCityScreen } from './newCityScreen';
 import { installPageGuards } from './pageGuards';
+import { installSounds, sounds } from './sounds';
 import { hideStartScreen, showStartScreen, StoredCity } from './startScreen';
 import { strings } from './strings';
 
@@ -84,6 +85,7 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
       current.setCovered(true);
       chooseCity(city.name, () => current.setCovered(false));
     });
+    sounds.load();
 
     // For the checks in e2e/
     if (/[?&]debug=1(&|$)/.test(window.location.search)) {
@@ -105,4 +107,5 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
 applyFont();
 fillInTexts();
 installPageGuards();
+installSounds();
 loadImages(['images/tiles.png', 'images/sprites.png'], start, showLoadingFailure);
