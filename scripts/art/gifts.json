@@ -11,6 +11,9 @@
     { "id": "amusement-park", "name": "遊園地", "firstTile": 1001 },
     { "id": "expo", "name": "博覧会場", "firstTile": 1010 },
     { "id": "monument", "name": "記念塔", "firstTile": 870 },
-    { "id": "clock-tower", "name": "時計塔", "firstTile": 414 }
+    { "id": "clock-tower", "name": "時計塔", "firstTile": 414 },
+    { "id": "casino", "name": "カジノ", "firstTile": 1033 },
+    { "id": "crab-statue", "name": "カニの像", "firstTile": 1042 },
+    { "id": "bank", "name": "銀行", "firstTile": 1024 }
   ]
 }

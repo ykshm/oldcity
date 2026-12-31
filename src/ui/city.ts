@@ -7,8 +7,8 @@
 
 import { BaseTool } from '../baseTool';
 import { GameMap } from '../gameMap';
-import { GiftId, GIFTS } from '../giftTable';
-import { findGiftsOnMap, GiftProgress } from '../gifts';
+import { GiftId, GIFTS, PresentId } from '../giftTable';
+import { countFreeLand, findGiftsOnMap, GiftProgress } from '../gifts';
 import * as Messages from '../messages';
 import { Simulation as UntypedSimulation } from '../simulation';
 import { SPRITE_MONSTER, SPRITE_TORNADO } from '../spriteConstants';
@@ -56,6 +56,8 @@ export interface ScreenState {
   milestones?: number;
   // The taxes collected for the year that is over, if the player had yet to decide on its budget
   taxesDue?: number;
+  // What has been set aside for the bank from those. Absent if nothing
+  repaymentDue?: number;
   survey?: Survey;
   populations?: number[];
 }
@@ -87,6 +89,15 @@ export interface GiftStatus {
   state: GiftState;
   hasNoPower: boolean;
   progress: GiftProgress[];
+}
+
+// The water that the city may turn into land
+export interface LandfillStatus {
+  // How many places it can still fill
+  left: number;
+  // How often it has been given some
+  stages: number;
+  freeLand: number;
 }
 
 export type Disaster = 'monster' | 'fire' | 'flood' | 'crash' | 'meltdown' | 'tornado';
@@ -150,8 +161,8 @@ export class City {
   onStep: () => void = () => undefined;
   // Called when the simulation has news for the player
   onAnnouncement: (announcement: Announcement) => void = () => undefined;
-  // Called when the city is given a building
-  onGift: (id: GiftId) => void = () => undefined;
+  // Called when the city is given a building, or landfill
+  onGift: (id: PresentId) => void = () => undefined;
   // Called when a year is over and time waits for settleBudget
   onBudgetDue: () => void = () => undefined;
 
@@ -206,6 +217,7 @@ export class City {
           // Back to where Budget.prototype.doBudgetNow left off. The simulation doesn't save this
           this.simulation.budget.taxFund = saved.screen.taxesDue;
           this.simulation.budget.awaitingValues = true;
+          this.simulation.gifts.lastRepayment = saved.screen.repaymentDue || 0;
           this.isYearOver = true;
         }
       }
@@ -269,14 +281,17 @@ export class City {
   }
 
   getBudget(): BudgetSituation {
-    const {budget, _census: census, _gameLevel: level} = this.simulation;
+    const {budget, _census: census, _gameLevel: level, gifts} = this.simulation;
     const toPercent = (share: number) => Math.round(share * 100);
     const {road, police, fire} = estimateNeeds(this.upkeep, level);
     return {
       funds: budget.totalFunds,
-      getIncome: (taxRate) => this.isYearOver ? budget.taxFund :
-        estimateIncome(census.totalPop, census.landValueAverage, taxRate, level) + this.simulation.gifts.income,
-      giftIncome: this.simulation.gifts.income,
+      // When due, the bank has had its share already
+      debt: this.isYearOver && gifts.debt !== null ? gifts.debt + gifts.lastRepayment : gifts.debt,
+      getIncome: (taxRate) => this.isYearOver ? budget.taxFund + gifts.lastRepayment :
+        estimateIncome(census.totalPop, census.landValueAverage, taxRate, level) + gifts.income,
+      getRepayment: (available) => this.isYearOver ? gifts.lastRepayment : gifts.getRepayment(available),
+      giftIncome: gifts.income,
       isDue: this.isYearOver,
       isInhabited: this.isYearOver || this.population > 0 && census.totalPop > 0,
       isShort: this.isShort,
@@ -363,13 +378,34 @@ export class City {
     return GIFTS.map((gift) => ({
       hasNoPower: gifts.isPowered(gift.id) === false,
       id: gift.id,
-      progress: gifts.getProgress(gift, this.date.year),
+      progress: gifts.getProgress(gift, this.date.year, this.funds),
       state: placed.indexOf(gift.id) !== -1 ? 'placed' : gifts.isEarned(gift.id) ? 'earned' : 'locked',
     }));
   }
 
-  canPlaceGift(id: GiftId): boolean {
+  getLandfill(): LandfillStatus {
+    const {landfillLeft: left, landfillStages: stages} = this.simulation.gifts;
+    return {freeLand: countFreeLand(this.map), left, stages};
+  }
+
+  canPlaceGift(id: PresentId): boolean {
+    if (id === 'landfill') {
+      return this.hasGifts && this.simulation.gifts.landfillLeft > 0;
+    }
     return this.hasGifts && this.getGifts().some((gift) => gift.id === id && gift.state === 'earned');
+  }
+
+  // One of them has just been built. The bank pays out its loan, and there is less left of the landfill
+  notePlacedGift(id: PresentId) {
+    const amount = this.simulation.gifts.notePlaced(id);
+    if (amount > 0) {
+      this.simulation.budget.spend(-amount);
+    }
+  }
+
+  // What the city owes the bank. Null if it has never borrowed
+  get debt(): number | null {
+    return this.simulation.gifts.debt;
   }
 
   // Is there something going on that takes the player's attention? Fires are too common, and may smoulder for long
@@ -410,7 +446,7 @@ export class City {
 
   // What the player gets to know about a place on the map
   inspect(x: number, y: number): Inspection {
-    return inspect(this.map, x, y, this.simulation.blockMaps);
+    return inspect(this.map, x, y, this.simulation.blockMaps, this.debt);
   }
 
   setPaused(paused: boolean) {
@@ -462,6 +498,9 @@ export class City {
     }
     if (this.isYearOver) {
       state.taxesDue = this.simulation.budget.taxFund;
+      if (this.simulation.gifts.lastRepayment > 0) {
+        state.repaymentDue = this.simulation.gifts.lastRepayment;
+      }
     }
     data.screen = state;
     Storage.saveGame(data);
@@ -489,7 +528,7 @@ export class City {
       this.isYearOver = true;
     });
 
-    simulation.addEventListener(Messages.GIFT_EARNED, (id: GiftId) => this.onGift(id));
+    simulation.addEventListener(Messages.GIFT_EARNED, (id: PresentId) => this.onGift(id));
 
     simulation.addEventListener(Messages.FRONT_END_MESSAGE, (announcement: Announcement) => {
       this.lastAnnouncement = announcement;

@@ -20,6 +20,8 @@ export interface Inspection {
   zone: string;
   // Which one, if the zone is "gift"
   gift: GiftId | null;
+  // What the city owes the bank, or null if it has never borrowed
+  debt: number | null;
   density: number;
   landValue: number;
   crime: number;
@@ -32,13 +34,14 @@ const ZONES = ['clear', 'water', 'trees', 'rubble', 'flood', 'radiation', 'fire'
                'commercial', 'industrial', 'port', 'airport', 'coal', 'fireStation', 'police', 'stadium', 'nuclear',
                'bridge', 'airport', 'park', 'industrial', 'stadium', 'bridge', 'nuclear'];
 
-export function inspect(map: any, x: number, y: number, blockMaps: any): Inspection {
+export function inspect(map: any, x: number, y: number, blockMaps: any, debt: number | null = null): Inspection {
   const found = new QueryTool(map).inspect(x, y, blockMaps);
   const {pollution, rate} = found.raw;
   const gift = findGiftByTile(map.getTileValue(x, y));
 
   return {
     crime: found.crime,
+    debt,
     density: found.density,
     gift: gift === null ? null : gift.id,
     // For these two, the Javascript version dropped some cases of the original, micropolis-engine/src/tool.cpp,

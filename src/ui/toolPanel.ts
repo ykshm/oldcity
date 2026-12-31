@@ -87,7 +87,8 @@ export class ToolPanel {
 
     if (plan !== null) {
       const isBulldozer = tool === 'bulldozer';
-      const text = isBuildable ? (isBulldozer ? strings.bulldozeFor : strings.buildFor)(plan.cost) :
+      // This one is always free
+      const text = tool === 'landfill' ? strings.gifts.landfill.build : isBuildable ? (isBulldozer ? strings.bulldozeFor : strings.buildFor)(plan.cost) :
         isBulldozer ? strings.bulldoze : strings.build;
       setText(this.buildButton, text);
       this.buildButton.disabled = !isBuildable;

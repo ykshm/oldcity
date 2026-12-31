@@ -1239,22 +1239,6 @@ svg {
 }
 
 
-/* The speed of the tiles. Temporary, see tileRateSetting.ts */
-
-.tileRate {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.tileRate span {
-  flex: 1 1 auto;
-  font-size: var(--medium, 16px);
-  line-height: var(--medium-line, 20px);
-  font-variant-numeric: tabular-nums;
-}
-
-
 /* The state of the city */
 
 .approvalBar {

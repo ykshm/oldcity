@@ -1,12 +1,14 @@
-# Request: pictures of nine buildings
+# Request: pictures of twelve buildings
 
 This folder has everything needed for the work. The Japanese version is [README.md](README.md). The content is the same; if they differ, the Japanese version is right.
 
 ## 1. What to make
 
-Pictures of nine buildings to add to Old City, a town-building game that runs in the browser (pixel art, seen almost from above). One building is **48×48 pixels** and may use **only 14 colours**. Make 2 or 3 proposals for each building.
+Pictures of twelve buildings to add to Old City, a town-building game that runs in the browser (pixel art, seen almost from above). One building is **48×48 pixels** and may use **only 14 colours**. Make 2 or 3 proposals for each building.
 
 Start with `mayor-house` only, show it to the person who asked, and wait for the answer. Make the other eight after that.
+
+Three more were added on 2026-12-31: `bank`, `casino` and `crab-statue`. Make them in the order you are asked to.
 
 ## 2. Reference pictures
 
@@ -135,7 +137,7 @@ Positions are pixels counted from the left and from the top (0 to 47), and all s
 - Tent: a circle or an octagon seen from above, in alternating `r` and `w`. A flag in `y` at the top.
 - Turning ride: a circle about 10 pixels across, divided into `y` and `b`, with dots around it.
 - Entrance: a gate in `o` or `y` and a path at the middle of the bottom edge.
-- What sets it apart: the Ferris wheel. It has the most colours of the nine.
+- What sets it apart: the Ferris wheel. It has the most colours of the twelve.
 
 ### `expo` (exposition ground)
 
@@ -160,6 +162,33 @@ Positions are pixels counted from the left and from the top (0 to 47), and all s
 - Clock face: a disc in `w`, 9 to 11 pixels across, in the upper part of the front. Two hands in `k` (at about ten past ten). Dots of `d` at 12, 3, 6 and 9. No numbers. It faces the front, so that it looks round.
 - Square: a small square in `m` below the tower. 2 to 4 benches (short lines of `s`) and 2 or 3 trees. A path to the bottom edge.
 - What sets it apart: the white clock face. The monument is thin and white; the clock tower is thick and reddish brown. It must not resemble a real clock tower.
+
+### `bank`
+
+- Layout: a heavy stone building, about 32 pixels wide and 18 deep. Taller than the library, and narrower.
+- Walls and roof: left wall `w`, front `l`. Four thick columns along the front. The roof is `d`, with a line of stone in `m` along its edge.
+- Entrance: the shape of a large round vault door in the middle (a ring of `m` with lines of `k`, about 8 pixels across).
+- Forecourt: a path in `m` (4 to 8 pixels wide) from the entrance to the bottom edge. Flower beds with dots of `y` at both sides.
+- What sets it apart: the round door and the thick columns. No currency signs and no marks of real banks. Do not repeat the wide steps and the gable of the library.
+
+### `casino`
+
+- Layout: an angular building in the middle, about 30 pixels wide, with a large sign board above the front.
+- Colours: walls `r` and `B`. The sign is `k` with lights along its edge, as dots of `y` and `o`.
+- Roof: `d`, with one die on it (a square of 8×8 pixels in `w` with dots of `k`).
+- Forecourt: a driveway in `m`, and a row of trees with dots of `y`. A road of 6 to 8 pixels to the bottom edge.
+- What sets it apart: the die on the roof and the sign with lights. Do not write anything on the sign. No names or marks of real places, and no people.
+
+### `crab-statue` (statue of a crab)
+
+**A statue of a crab on a pedestal: an original picture that does not imitate any existing character, mascot or logo.**
+
+- Layout: a square stone pedestal with two steps in the middle of the lot (about 26 pixels wide and 14 deep; `w`, `l`, `m`). On it, one statue of a crab that faces the front.
+- Crab: about 28 pixels wide and 18 high. A wide oval shell, two large raised claws, 3 or 4 legs on each side, two eyes on short stalks. That the claws are easy to recognise matters most.
+- Colours: the shell is `o`, its shaded side `r` or `t`, eyes and mouth `k`. A few dots of `w` or `y` where the light falls, so that it looks like a statue of stone or metal.
+- Surroundings: a round square in `m`, and low trees in the four corners. A path to the bottom edge. One shadow to the lower right.
+- What sets it apart: the two raised claws and the pedestal. The monument is only a thin tower, without a statue.
+- Conditions: invent a new crab. Do not deliver a proposal that reminds you of something that exists. No clothes, no hat, no letters. It must look like a statue on a pedestal, not like a living crab. Do not write names of works, companies or products in prompts.
 
 ## 5. What is not allowed
 
@@ -236,6 +265,8 @@ Write the following in `NOTES.md`. It is the record of where the pictures come f
 
 - Commit to the branch `art/gifts-1` and push it. Create it from `claude/loving-dijkstra-ef79ru`:
   `git fetch origin && git switch -c art/gifts-1 origin/claude/loving-dijkstra-ef79ru`
+- The three that were added later (`bank`, `casino`, `crab-statue`) go to the same branch `art/gifts-1`. If the branch exists already, do not create it again. Bring in the new documents and tools before drawing; without them, `check.py` does not know these three names and refuses them:
+  `git fetch origin && git switch art/gifts-1 && git pull --ff-only origin art/gifts-1 && git merge origin/claude/loving-dijkstra-ef79ru`
 - Do not push to `main` or to branches that begin with `claude/`. No forced push.
 - Change only files in `art/gifts/incoming/`. Do not change `images/`, `src/`, `scripts/`, `docs/` or anything else. We put the pictures into the tiles ourselves. If a tool has a problem, tell us instead of changing it.
 - This repository is public. Do not put personal information (real names, e-mail addresses and so on) into the author of commits, commit messages, `NOTES.md` or metadata of pictures. Before committing, set this for this repository only:

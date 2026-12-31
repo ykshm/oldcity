@@ -49,6 +49,10 @@ export interface BudgetSituation {
   getIncome(taxRate: number): number;
   // How much of the income comes from the buildings that the city was given
   giftIncome: number;
+  // What the city owes the bank, before this year's payment. Null if it has never borrowed
+  debt: number | null;
+  // What it pays back this year, if it had this much left with every service fully funded. When due, that is settled
+  getRepayment(available: number): number;
   needs: Amounts;
   settings: BudgetSettings;
 }
@@ -56,6 +60,8 @@ export interface BudgetSituation {
 export interface BudgetResult {
   income: number;
   allocated: Amounts;
+  // To the bank. A part of the spending
+  repayment: number;
   spending: number;
   balance: number;
   fundsAfter: number;
@@ -82,7 +88,9 @@ export function calculateBudget(situation: BudgetSituation, {taxRate, funding}: 
   const {funds, isInhabited, needs} = situation;
   const income = isInhabited ? situation.getIncome(taxRate) : 0;
   const allocated: Amounts = {fire: 0, police: 0, road: 0};
-  let remaining = funds + income;
+  // The services come first
+  const repayment = isInhabited ? situation.getRepayment(funds + income - needs.road - needs.police - needs.fire) : 0;
+  let remaining = funds + income - repayment;
   let isShort = false;
 
   if (isInhabited) {
@@ -94,6 +102,6 @@ export function calculateBudget(situation: BudgetSituation, {taxRate, funding}: 
     });
   }
 
-  const spending = allocated.road + allocated.police + allocated.fire;
-  return {allocated, balance: income - spending, fundsAfter: remaining, income, isShort, spending};
+  const spending = allocated.road + allocated.police + allocated.fire + repayment;
+  return {allocated, balance: income - spending, fundsAfter: remaining, income, isShort, repayment, spending};
 }

@@ -72,6 +72,10 @@ export class MapLabels {
       if (end !== null) {
         notes.push(tool === 'bulldozer' ? strings.nothingToClear : strings.alreadyThere);
       }
+    } else if (plan.verdict === 'notWater') {
+      notes.push(strings.gifts.landfill.waterOnly);
+    } else if (plan.verdict === 'nearChannel') {
+      notes.push(strings.gifts.landfill.nearChannel);
     } else if (plan.verdict === 'blocked') {
       notes.push(strings.cannotBuild);
     } else if (plan.blockedCount > 0) {
@@ -101,7 +105,7 @@ export class MapLabels {
     const gift = found.gift === null ? null : getGift(found.gift) as Gift;
     setText(byId('inspectedZone'), gift === null ? strings.zones[found.zone] : strings.gifts.names[gift.id]);
     const note = byId('inspectedNote');
-    const effects = gift === null ? '' : describeEffects(gift).join('\n');
+    const effects = gift === null ? '' : describeEffects(gift, found.debt).join('\n');
     if (note.textContent !== effects) {
       setText(note, effects);
       setVisible(note, effects !== '');

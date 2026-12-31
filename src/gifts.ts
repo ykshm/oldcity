@@ -6,7 +6,8 @@
  */
 
 import { EmergencyServices } from './emergencyServices.js';
-import { findGiftByTile, getGift, getGiftCentre, Gift, GiftId, GiftMeasure, GiftRequirement, GIFTS } from './giftTable';
+import { findGiftByTile, getGift, getGiftCentre, Gift, GiftId, GiftMeasure, GiftRequirement, GIFTS, LANDFILL, LOAN, PresentId } from './giftTable';
+import { DIRT, LASTRUBBLE, RUBBLE, WOODS_HIGH, WOODS_LOW } from './tileValues';
 
 /*
  * Which gifts the city has been given, and what those on the map do.
@@ -23,12 +24,25 @@ interface GameMap {
 }
 
 // Counted at the end of a scan of the map. The census itself is halfway through its next count most of the time
-type Counts = {[measure in Exclude<GiftMeasure, 'year'>]: number};
+type Counts = {[measure in Exclude<GiftMeasure, 'year' | 'funds'>]: number};
+
+// What the city still owes the bank. Null if it has never borrowed. It stays when the bank is gone
+export interface Loan {
+  remaining: number;
+}
+
+// How many of LANDFILL.stages the city has been given, and how many places it has yet to fill
+export interface Landfill {
+  stages: number;
+  left: number;
+}
 
 export interface SavedGifts {
   earned: GiftId[];
-  waiting: GiftId[];
+  waiting: PresentId[];
   counts?: Counts;
+  loan: Loan | null;
+  landfill: Landfill;
 }
 
 export interface GiftProgress extends GiftRequirement {
@@ -39,11 +53,16 @@ export interface GiftProgress extends GiftRequirement {
 export class Gifts {
   // Whether the city can earn any more. What it already has keeps working
   enabled = false;
+  // What the bank got at the end of the last year
+  lastRepayment = 0;
 
   // In the order in which they were given
   private earned: GiftId[] = [];
-  // Met their requirements, but there is only one gift a month
-  private waiting: GiftId[] = [];
+  // Met their requirements, but there is only one gift a month. The landfill may be in here several times
+  private waiting: PresentId[] = [];
+
+  private loan: Loan | null = null;
+  private landfill: Landfill = {left: 0, stages: 0};
 
   private counts: Counts = countFrom(null);
   // Those on the map, and whether they had power, as of the last scan of the map and as of the one under way
@@ -88,47 +107,108 @@ export class Gifts {
     return this.earned.indexOf(id) !== -1;
   }
 
-  getProgress(gift: Gift, year: number): GiftProgress[] {
+  // Null if the city has never borrowed, and 0 if everything is paid back
+  get debt(): number | null {
+    return this.loan && this.loan.remaining;
+  }
+
+  // Call when one has been built. Returns the money that comes with it, which is up to the caller to hand over
+  notePlaced(id: PresentId): number {
+    if (id === 'landfill') {
+      this.landfill.left = Math.max(0, this.landfill.left - 1);
+      return 0;
+    }
+    const {loan} = (getGift(id) as Gift).effects;
+    if (loan === undefined || this.loan !== null) {
+      return 0;
+    }
+    this.loan = {remaining: loan.total};
+    return loan.amount;
+  }
+
+  // What the bank would get, if the city had this much left after paying for everything else. One dollar stays, as
+  // automatic budgeting gives up when there is nothing left. What the city can't pay is still owed the year after
+  getRepayment(available: number): number {
+    return Math.max(0, Math.min(LOAN.payment, this.debt || 0, available - 1));
+  }
+
+  // Pays it. Budget.prototype.collectTax calls this once a year
+  repay(available: number): number {
+    this.lastRepayment = this.getRepayment(available);
+    if (this.loan !== null) {
+      this.loan.remaining -= this.lastRepayment;
+    }
+    return this.lastRepayment;
+  }
+
+  get landfillLeft(): number {
+    return this.landfill.left;
+  }
+
+  get landfillStages(): number {
+    return this.landfill.stages;
+  }
+
+  getProgress(gift: Gift, year: number, funds: number): GiftProgress[] {
     return gift.requirements.map((requirement) => {
-      const {isMore, measure, needed} = requirement;
-      const current = measure === 'year' ? year : this.counts[measure];
-      return {...requirement, current, isMet: isMore ? current > needed : current >= needed};
+      const {isLess, isMore, measure, needed} = requirement;
+      const current = measure === 'year' ? year : measure === 'funds' ? funds : this.counts[measure];
+      return {...requirement, current,
+              isMet: isLess ? current < needed : isMore ? current > needed : current >= needed};
     });
   }
 
   // Call once a month. Returns the gift that the city receives, or null
-  judge(year: number): GiftId | null {
+  judge(year: number, funds: number, map: GameMap): PresentId | null {
     if (!this.enabled) {
       return null;
     }
 
     GIFTS.forEach((gift) => {
       const isKnown = this.isEarned(gift.id) || this.waiting.indexOf(gift.id) !== -1;
-      if (!isKnown && this.getProgress(gift, year).every(({isMet}) => isMet)) {
+      if (!isKnown && this.getProgress(gift, year, funds).every(({isMet}) => isMet)) {
         this.waiting.push(gift.id);
       }
     });
+
+    // The stages are passed in their order, so it is enough to know how many
+    const passed = this.landfill.stages + this.waiting.filter((id) => id === 'landfill').length;
+    if (passed < LANDFILL.stages.length) {
+      const freeLand = countFreeLand(map);
+      LANDFILL.stages.slice(passed).filter((stage) => freeLand < stage).forEach(() => this.waiting.push('landfill'));
+    }
 
     const next = this.waiting.shift();
     if (next === undefined) {
       return null;
     }
-    this.earned.push(next);
+    if (next === 'landfill') {
+      this.landfill.stages++;
+      this.landfill.left += LANDFILL.places;
+    } else {
+      this.earned.push(next);
+    }
     return next;
   }
 
   save(saveData: any) {
-    const saved: SavedGifts = {counts: {...this.counts}, earned: this.earned.slice(), waiting: this.waiting.slice()};
+    const {counts, earned, landfill, loan, waiting} = this;
+    const saved: SavedGifts = {counts: {...counts}, earned: earned.slice(), landfill: {...landfill},
+                               loan: loan && {...loan}, waiting: waiting.slice()};
     saveData.gifts = saved;
   }
 
   // The map and the census must have been loaded already
   load(saveData: any, map: GameMap, census: any) {
-    const {earned = [], waiting = [], counts}: Partial<SavedGifts> = saveData.gifts || {};
-    const clean = (ids: GiftId[]) => ids.filter((id, i) => getGift(id) !== null && ids.indexOf(id) === i);
-    this.earned = clean(earned);
-    this.waiting = clean(waiting).filter((id) => !this.isEarned(id));
+    const {earned = [], waiting = [], counts, landfill, loan}: Partial<SavedGifts> = saveData.gifts || {};
+    this.earned = earned.filter((id, i) => getGift(id) !== null && earned.indexOf(id) === i);
+    this.landfill = {left: 0, stages: 0, ...landfill};
+    let stagesLeft = LANDFILL.stages.length - this.landfill.stages;
+    this.waiting = waiting.filter((id, i) => id === 'landfill' ? stagesLeft-- > 0 :
+      getGift(id) !== null && waiting.indexOf(id) === i && !this.isEarned(id));
     this.counts = counts ? {...countFrom(null), ...counts} : countFrom(census);
+    this.loan = loan ? {...loan} : null;
+    this.lastRepayment = 0;
 
     this.found = {};
     findGiftsOnMap(map).forEach(({id, isPowered}) => { this.found[id] = isPowered; });
@@ -166,13 +246,32 @@ function countFrom(census: any): Counts {
 // What the scan of the map does when it comes to the middle of one of the buildings
 function giftFound(map: GameMap, x: number, y: number, simData: any) {
   const {effects, id} = findGiftByTile(map.getTileValue(x, y)) as Gift;
-  simData.gifts.note(id, map.getTile(x, y).isPowered());
+  const isPowered = map.getTile(x, y).isPowered();
+  simData.gifts.note(id, isPowered);
   if (effects.police) {
     EmergencyServices.addCover(map, x, y, simData, 'policeStationMap', effects.police);
   }
   if (effects.fire) {
     EmergencyServices.addCover(map, x, y, simData, 'fireStationMap', effects.fire);
   }
+  if (effects.crime && isPowered) {
+    EmergencyServices.addCover(map, x, y, simData, 'policeStationMap', -effects.crime);
+  }
+}
+
+
+// Land that is bare, or takes no more than the bulldozer: trees and rubble, but not parks. What burns isn't free
+export function countFreeLand(map: GameMap): number {
+  let count = 0;
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const value = map.getTileValue(x, y);
+      if (value === DIRT || (value >= WOODS_LOW && value <= WOODS_HIGH) || (value >= RUBBLE && value <= LASTRUBBLE)) {
+        count++;
+      }
+    }
+  }
+  return count;
 }
 
 

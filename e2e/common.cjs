@@ -131,10 +131,10 @@ const buildTown = (page) => page.evaluate(() => {
 });
 
 
-async function open(browser, url, device, {storageState, query = '?debug=1', cpu = 1, isEmpty = false} = {}) {
+async function open(browser, url, device, {storageState, query = '?debug=1', cpu = 1, isEmpty = false, isMobile = true} = {}) {
   const context = await browser.newContext({
     viewport: {width: device.width, height: device.height}, deviceScaleFactor: device.scale,
-    hasTouch: true, isMobile: true, storageState,
+    hasTouch: true, isMobile, storageState,
   });
   await context.addInitScript((font) => {
     try {

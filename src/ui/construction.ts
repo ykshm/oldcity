@@ -6,11 +6,11 @@
  */
 
 import { GameTools as UntypedGameTools } from '../gameTools';
-import { GiftId } from '../giftTable';
+import { PresentId } from '../giftTable';
 import { Random } from '../random';
 import { TileUtils } from '../tileUtils';
 import { AIRPORT, BRWH, DIRT, HRAILROAD, HROADPOWER, LASTPOWER, LASTRAIL, POWERBASE, RAILBASE, RAILHPOWERV, RAILVPOWERH,
-         RESBASE, ROADBASE, SOMETINYEXP, TINYEXP, VRAILROAD, VROADPOWER } from '../tileValues';
+         RESBASE, ROADBASE, SOMETINYEXP, TINYEXP, VRAILROAD, VROADPOWER, WATER_HIGH, WATER_LOW } from '../tileValues';
 import { ZoneUtils } from '../zoneUtils';
 
 /*
@@ -24,7 +24,7 @@ import { ZoneUtils } from '../zoneUtils';
 const GameTools = UntypedGameTools as any;
 
 export type ToolName = 'airport' | 'bulldozer' | 'coal' | 'commercial' | 'fire' | 'industrial' | 'nuclear' | 'park' |
-                       'police' | 'port' | 'rail' | 'residential' | 'road' | 'stadium' | 'wire' | GiftId;
+                       'police' | 'port' | 'rail' | 'residential' | 'road' | 'stadium' | 'wire' | PresentId;
 
 export interface Place {
   x: number;
@@ -39,7 +39,8 @@ export interface Cell extends Place {
   state: CellState;
 }
 
-export type Verdict = 'ok' | 'noMoney' | 'needsClearing' | 'blocked' | 'nothing';
+// notWater: this only works on water. nearChannel: there is water, but it is too close to where the ships go
+export type Verdict = 'ok' | 'noMoney' | 'needsClearing' | 'blocked' | 'nothing' | 'notWater' | 'nearChannel';
 
 export interface Plan {
   verdict: Verdict;
@@ -293,6 +294,12 @@ export class Construction {
   private explainFailure(tool: ToolName, plan: Plan): Verdict {
     if (isLineTool(tool)) {
       return plan.blockedCount === 0 ? 'nothing' : 'blocked';
+    }
+
+    if (tool === 'landfill') {
+      const isWater = plan.cells.map(({x, y}) => this.map.getTileValue(x, y))
+        .every((value) => value >= WATER_LOW && value <= WATER_HIGH);
+      return isWater ? 'nearChannel' : 'notWater';
     }
 
     // Only things that the bulldozer can clear are in the way

@@ -6,15 +6,16 @@
  */
 
 import { BudgetSettings, BudgetSituation, calculateBudget, estimateIncome, estimateNeeds } from "../src/ui/budgetPlan";
+import { Gifts } from "../src/gifts";
 const { Budget } = require("../src/budget.js");
 
 // A year's budget, as the simulation has it
-function setUp(level: number, funds: number, census: any, taxRate: number = 7) {
+function setUp(level: number, funds: number, census: any, taxRate: number = 7, gifts: Gifts = new Gifts()) {
     const budget = new Budget();
     budget.autoBudget = false;
     budget.totalFunds = funds;
     budget.cityTax = taxRate;
-    budget.collectTax(level, census);
+    budget.collectTax(level, census, 0, (left: number) => gifts.repay(left));
     return budget;
 }
 
@@ -23,7 +24,9 @@ const makeCensus = (roads: number, rails: number, policeStations: number, fireSt
       roadTotal: roads, totalPop});
 
 const makeSituation = (budget: any): BudgetSituation => ({
+    debt: null,
     funds: budget.totalFunds,
+    getRepayment: () => 0,
     getIncome: () => budget.taxFund,
     giftIncome: 0,
     isDue: true,
@@ -70,6 +73,76 @@ describe("the figures of the budget screen", () => {
                 }
             }
         }
+    });
+
+    describe("with a loan", () => {
+        const makeDebtor = (remaining: number) => {
+            const gifts = new Gifts();
+            (gifts as any).loan = {remaining};
+            return gifts;
+        };
+
+        // As City.prototype.getBudget does, before and after the year is over
+        const estimate = (level: number, funds: number, census: any, taxRate: number, gifts: Gifts): BudgetSituation => ({
+            ...makeSituation(new Budget()),
+            debt: gifts.debt,
+            funds,
+            getIncome: (rate) => estimateIncome(census.totalPop, census.landValueAverage, rate, level),
+            getRepayment: (available) => gifts.getRepayment(available),
+            isDue: false,
+            needs: estimateNeeds({fireStations: census.fireStationPop, policeStations: census.policeStationPop,
+                                  rails: census.railTotal, roads: census.roadTotal}, level),
+            settings: {funding: {fire: 100, police: 100, road: 100}, taxRate},
+        });
+        const due = (budget: any, gifts: Gifts): BudgetSituation => ({
+            ...makeSituation(budget),
+            debt: gifts.debt as number + gifts.lastRepayment,
+            getIncome: () => budget.taxFund + gifts.lastRepayment,
+            getRepayment: () => gifts.lastRepayment,
+        });
+
+        it("should be what happens to the funds, both as an estimate and when the year is over", () => {
+            const census = makeCensus(737, 41, 7, 3);
+            const repayments: number[] = [];
+            for (const remaining of [10500, 499, 0]) {
+                // Maintenance is 1737. Around that, and that and the full payment, without any taxes
+                for (const funds of [0, 1000, 1736, 1737, 1738, 1900, 2236, 2237, 2238, 20000]) {
+                    for (const taxRate of [0, 3, 20]) {
+                        for (const [road, police, fire] of [[100, 100, 100], [57, 29, 83], [0, 0, 0]]) {
+                            const settings = {funding: {fire, police, road}, taxRate};
+                            const gifts = makeDebtor(remaining);
+                            const before = calculateBudget(estimate(1, funds, census, taxRate, gifts), settings);
+                            expect(gifts.debt).toBe(remaining); // Nothing is paid by looking
+                            const budget = setUp(1, funds, census, taxRate, gifts);
+                            const after = calculateBudget(due(budget, gifts), settings);
+                            settle(budget, settings);
+                            expect(after).toEqual(before);
+                            expect(budget.totalFunds).toBe(before.fundsAfter);
+                            expect(before.fundsAfter).toBe(Math.max(0, funds + before.balance));
+                            expect(gifts.debt).toBe(remaining - before.repayment);
+                            repayments.push(before.repayment);
+                        }
+                    }
+                }
+            }
+            expect(repayments.filter((amount, i) => repayments.indexOf(amount) === i).sort((a, b) => a - b))
+                .toEqual([0, 162, 498, 499, 500]);
+        });
+
+        it("should count the payment as spending", () => {
+            const census = makeCensus(100, 0, 1, 1);
+            const gifts = makeDebtor(10500);
+            const settings = {funding: {fire: 100, police: 100, road: 100}, taxRate: 7};
+            const without = calculateBudget(estimate(1, 5000, census, 7, new Gifts()), settings);
+            expect(calculateBudget(estimate(1, 5000, census, 7, gifts), settings)).toEqual(
+                {...without, balance: without.balance - 500, fundsAfter: without.fundsAfter - 500, repayment: 500,
+                 spending: without.spending + 500});
+        });
+
+        it("should not take anything without residents", () => {
+            const situation = {...estimate(1, 5000, makeCensus(100, 0, 1, 1), 7, makeDebtor(10500)), isInhabited: false};
+            expect(calculateBudget(situation, situation.settings)).toMatchObject({fundsAfter: 5000, repayment: 0});
+        });
     });
 
     it("should pay for roads first, then fire departments, then the police", () => {

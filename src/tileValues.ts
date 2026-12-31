@@ -295,11 +295,17 @@ export const NUKESWIRL4     = 955;
 // export const  956-959 unused (originally)
 // original tile count = 960;
 
-// Extended zones: 956-1019
+// Extended zones: 956-1018
 // Seven more churches that no version ever built. Now buildings in giftTable.ts
 
-// tiles 1020-1023 unused
+// tiles 1019-1023 unused
 
-export const TILE_COUNT     = 1024;
+// From here on, a value doesn't fit below the flags. See packValue in tileFlags.ts
+// Extended zones: 1024-1050
+// More of the buildings in giftTable.ts, and one that is still to come
+
+// tiles 1051-1087 unused
+
+export const TILE_COUNT     = 1088; // As many as there are pictures in images/tiles.png
 
 export const TILE_INVALID   = -1; // Invalid tile (not used in the world map).

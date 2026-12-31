@@ -5,21 +5,22 @@
  *
  */
 
-import { getGift, Gift, GiftId } from '../giftTable';
+import { getGift, Gift, PresentId } from '../giftTable';
 import { makeBudgetPage } from './budgetSheet';
 import { City, Disaster, DISASTERS, SPEEDS } from './city';
 import { askConfirmation } from './confirmation';
 import { Place } from './construction';
 import { create, createButton, setVisible } from './dom';
 import { setFont } from './fonts';
-import { makeGiftPage, makeGiftsPage } from './giftSheet';
+import { makeGiftPage, makeGiftsPage, makeLandfillPage } from './giftSheet';
 import { HistoryEntry, Notices } from './notices';
 import { FontName, preferences } from './preferences';
 import { createScreenInfo } from './screenInfo';
 import { createChoice, createHeading, createLink, createNote, createSwitch, Sheet, SheetPage } from './sheet';
+import { sounds } from './sounds';
+import { getSpeedCue } from './soundTable';
 import { makeStatusPage } from './statusSheet';
 import { strings } from './strings';
-import { createTileRateSetting } from './tileRateSetting';
 
 /*
  * The menu and everything it leads to, and the sheets that come up by themselves.
@@ -34,8 +35,8 @@ export interface GameSheetsListener {
   // The place is null if nothing came of it
   onDisaster(disaster: Disaster, place: Place | null): void;
   onNewCity(): void;
-  // The player wants to put one of the buildings that the city was given on the map
-  onPlaceGift(id: GiftId): void;
+  // The player wants to put something that the city was given on the map
+  onPlaceGift(id: PresentId): void;
   // Is the city being saved without trouble?
   isSaved(): boolean;
 }
@@ -72,6 +73,7 @@ export class GameSheets {
           city.setSpeed(value);
         }
         showSpeed();
+        sounds.play(getSpeedCue(value));
         listener.onChanged();
       });
     const showSpeed = () => speed.select(city.isPaused ? PAUSED : city.speedSetting);
@@ -79,7 +81,8 @@ export class GameSheets {
 
     const links = create('div', 'rows');
     if (city.hasGifts) {
-      const count = city.getGifts().filter(({state}) => state === 'earned').length;
+      const count = city.getGifts().filter(({state}) => state === 'earned').length +
+        (city.getLandfill().left > 0 ? 1 : 0);
       const link = createLink(strings.menuItems.gifts(count), this.openGifts);
       link.setAttribute('data-link', 'gifts');
       links.appendChild(link);
@@ -135,18 +138,22 @@ export class GameSheets {
     });
   }
 
-  // The city has just been given a building
-  openGift(id: GiftId) {
-    const page = makeGiftPage(getGift(id) as Gift, this.tileImage, () => this.sheet.close(), () => this.placeGift(id));
-    this.sheet.open(page);
+  // The city has just been given a building, or landfill
+  openGift(id: PresentId) {
+    const {city, tileImage} = this;
+    const later = () => this.sheet.close();
+    const place = () => this.placeGift(id);
+    this.sheet.open(id === 'landfill' ? makeLandfillPage(city.getLandfill(), tileImage, later, place) :
+                    makeGiftPage(getGift(id) as Gift, city.debt, tileImage, later, place));
   }
 
   private openGifts = () => {
-    this.sheet.open({...makeGiftsPage(this.city.getGifts(), this.tileImage, (id) => this.placeGift(id)),
-                     onBack: this.openMenu});
+    const {city, tileImage} = this;
+    const page = makeGiftsPage(city.getGifts(), city.getLandfill(), city.debt, tileImage, (id) => this.placeGift(id));
+    this.sheet.open({...page, onBack: this.openMenu});
   }
 
-  private placeGift(id: GiftId) {
+  private placeGift(id: PresentId) {
     this.sheet.close();
     this.listener.onPlaceGift(id);
   }
@@ -197,7 +204,7 @@ export class GameSheets {
 
   private openSettings = () => {
     const {city, listener} = this;
-    const {autoBudget, autoBulldoze, disasters, font, gifts, grid} = strings.settings;
+    const {autoBudget, autoBulldoze, disasters, font, gifts, grid, sounds: soundTexts} = strings.settings;
     const list = create('div', 'rows');
     const add = (name: string, texts: {title: string, note: string}, isOn: boolean, set: (isOn: boolean) => void) => {
       const button = createSwitch(texts.title, texts.note, isOn, (value) => {
@@ -211,6 +218,7 @@ export class GameSheets {
     add('autoBudget', autoBudget, city.isAutoBudget, (value) => { city.isAutoBudget = value; });
     add('disasters', disasters, city.hasDisasters, (value) => { city.hasDisasters = value; });
     add('grid', grid, preferences.hasGrid, (value) => { preferences.hasGrid = value; });
+    add('sounds', soundTexts, sounds.isOn, (value) => sounds.setOn(value));
     add('gifts', gifts, city.hasGifts, (value) => { city.hasGifts = preferences.hasGifts = value; });
 
     const fonts = createChoice(font.title, (['pixel', 'smooth'] as FontName[]).map((value) =>
@@ -224,7 +232,7 @@ export class GameSheets {
 
     const info = createScreenInfo();
     this.sheet.open({
-      content: [list, createHeading(font.title), fonts.element, ...createTileRateSetting(), info.element],
+      content: [list, createHeading(font.title), fonts.element, info.element],
       name: 'settings',
       onBack: this.openMenu,
       onLeave: info.dispose,

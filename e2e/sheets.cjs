@@ -7,7 +7,7 @@
 
 // The menu, the budget and the other sheets, and making a new city. See README.md
 
-const {DEVICES, FONT, buildTown, camera, check, checkLayout, finish, near, newCity, open, pause, picture, run, settled, text} =
+const {DEVICES, buildTown, camera, check, checkLayout, finish, near, newCity, open, pause, picture, run, settled, text} =
   require('./common.cjs');
 
 const GUARD = 450; // ms for which a sheet that just opened, and the map after it closed, ignore presses
@@ -315,13 +315,13 @@ async function checkSheets(browser, url) {
   await openFromMenu(page, 'settings');
   const states = async () => (await page.locator('[role="switch"]').all()
     .then((all) => Promise.all(all.map((b) => b.getAttribute('aria-checked'))))).join();
-  check('settings: as the game starts', await states() === 'true,true,false,true,false', await states());
-  for (const name of ['autoBulldoze', 'autoBudget', 'disasters', 'grid'])
+  check('settings: as the game starts', await states() === 'true,true,false,true,true,false', await states());
+  for (const name of ['autoBulldoze', 'autoBudget', 'disasters', 'grid', 'sounds'])
     await page.locator(`[data-setting="${name}"]`).tap();
   check('settings: apply at once', await page.evaluate(() => {
     const {city} = window.oldCity;
     return !city.isAutoBulldoze && !city.simulation.budget.autoBudget && city.simulation.disasterManager.disastersEnabled;
-  }) && await states() === 'false,false,true,false,false');
+  }) && await states() === 'false,false,true,false,false,false');
   const info = await text(page, 'screenInfo');
   check('settings: tell about the screen', /^画面 \d+×\d+ .*余白 上0 右0 下0 左0 .*タブ .*版 [0-9a-f]{12}$/.test(info), info);
   await picture(page, 'settings-changed');
@@ -346,7 +346,7 @@ async function checkSheets(browser, url) {
   await page.goto(url + '?debug=1');
   await page.locator('#continueButton').tap();
   await openFromMenu(page, 'settings');
-  check('settings: are kept', await states() === 'false,false,true,false,false', await states());
+  check('settings: are kept', await states() === 'false,false,true,false,false,false', await states());
   await closeSheet(page);
   await page.locator('#figures').tap();
   await waitForPage(page, 'status');
@@ -537,10 +537,16 @@ async function checkNewCity(browser, url) {
 }
 
 
-// How fast the animated tiles are, measured on what is painted. Temporary, as is the setting: see tileRateSetting.ts
+// How fast the animated tiles are, measured on what is painted
 async function checkTileRate(browser, url) {
   const s = await open(browser, url, DEVICES.iphoneSE);
   const {page} = s;
+  // An earlier version let the player choose, and stored it
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('oldcityPreferences')) || {};
+    localStorage.setItem('oldcityPreferences', JSON.stringify({...stored, hasGrid: false, tileRate: 10}));
+  });
+  await page.reload();
   await newCity(page);
   await page.evaluate(() => {
     const {camera, city, gestures} = window.oldCity;
@@ -579,65 +585,27 @@ async function checkTileRate(browser, url) {
     };
     requestAnimationFrame(look);
   }), [x, y, time]);
-  const setting = page.locator('[data-setting="tileRate"]');
-  const rate = () => setting.locator('span').innerText();
-  const press = (label) => setting.locator(`button[aria-label="${label}"]`).tap();
-  const measure = async (expected) => {
-    // The sheet covers the lower half, and the city waits for it. The tiles don't
-    const {times} = await watch(60, 44, 6000);
-    const gaps = times.slice(1).map((t, i) => t - times[i]);
-    const measured = 1000 * gaps.length / (times[times.length - 1] - times[0]);
-    check(`speed of the tiles: ${expected} pictures a second`, near(measured, expected, expected * 0.03) &&
-          Math.max(...gaps) - Math.min(...gaps) < 40, `${measured.toFixed(2)}, ${Math.min(...gaps).toFixed(0)} to ${Math.max(...gaps).toFixed(0)}ms apart`);
-  };
 
   await openFromMenu(page, 'settings');
-  check('speed of the tiles: 5 a second at first', await rate() === '1秒に5枚', await rate());
-  await measure(5);
-  const seen = [await rate()];
-  while (await setting.locator('button[aria-label="遅くする"]').isEnabled()) {
-    await press('遅くする');
-    seen.push(await rate());
-  }
-  await measure(2);
+  const settings = await page.locator('#sheet [data-setting]').evaluateAll((all) => all.map((e) => e.dataset.setting));
+  check('speed of the tiles: is not among the settings',
+        settings.join() === 'autoBulldoze,autoBudget,disasters,grid,sounds,gifts,font', settings.join());
+  check('speed of the tiles: the other settings stored with it are kept',
+        await page.locator('[data-setting="grid"]').getAttribute('aria-checked') === 'false');
 
-  // An explosion takes as long as ever
+  // The sheet covers the lower half, and the city waits for it. The tiles don't
+  const {times} = await watch(60, 44, 6000);
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  const measured = 1000 * gaps.length / (times[times.length - 1] - times[0]);
+  check('speed of the tiles: 5 pictures a second, whatever is stored', near(measured, 5, 0.15) &&
+        Math.max(...gaps) - Math.min(...gaps) < 40,
+        `${measured.toFixed(2)}, ${Math.min(...gaps).toFixed(0)} to ${Math.max(...gaps).toFixed(0)}ms apart`);
+
   await page.evaluate(() => window.oldCity.city.map.setTile(62, 44, 860, 0x0800));
   const explosion = await watch(62, 44, 5000);
   check('speed of the tiles: an explosion soon leaves rubble', explosion.value >= 44 && explosion.value <= 47 &&
         explosion.duration < 1000, `${explosion.duration.toFixed(0)}ms`);
-
-  while (await setting.locator('button[aria-label="速くする"]').isEnabled()) {
-    await press('速くする');
-    seen.push(await rate());
-  }
-  check('speed of the tiles: goes through all values', seen.join() ===
-        [5, 4, 3, 2, 3, 4, 5, 6, 8, 10].map((n) => `1秒に${n}枚`).join(), seen.join());
-  await measure(10);
-  await press('遅くする');
-  await press('遅くする');
-
-  await page.goto('about:blank');
-  await page.goto(url + '?debug=1');
-  await page.locator('#continueButton').tap();
-  await openFromMenu(page, 'settings');
-  check('speed of the tiles: is kept', await rate() === '1秒に6枚', await rate());
   await finish(s, 'speed of the tiles');
-
-  for (const name of ['iphoneSE', 'iphone14', 'proMax', 'landscapeSE']) {
-    const other = await open(browser, url, DEVICES[name]);
-    await newCity(other.page);
-    await openFromMenu(other.page, 'settings');
-    await other.page.locator('[data-setting="tileRate"]').scrollIntoViewIfNeeded();
-    await pause(200);
-    const faults = await checkLayout(other.page);
-    const sizes = await other.page.locator('[data-setting="tileRate"] button').evaluateAll((all) =>
-      all.map((b) => [b.offsetWidth, b.offsetHeight]));
-    check(`speed of the tiles: fits on ${name}`, faults.length === 0 && sizes.length === 2 && sizes.flat().every((n) => n >= 44),
-          `${sizes.join(' and ')}; ${faults.join('; ')}`);
-    await picture(other.page, `tile-rate-${FONT}-${name}`);
-    await finish(other, `speed of the tiles on ${name}`);
-  }
 }
 
 

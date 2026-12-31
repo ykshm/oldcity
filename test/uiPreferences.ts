@@ -43,6 +43,18 @@ describe("preferences", () => {
         expect(new Preferences().hasGifts).toBe(true);
     });
 
+    it("should have sounds unless they were turned off", () => {
+        expect(new Preferences().hasSounds).toBe(true);
+        stored[KEY] = '{"hasGrid":false}';
+        const preferences = new Preferences();
+        expect(preferences.hasSounds).toBe(true);
+        preferences.hasSounds = false;
+        expect(new Preferences().hasSounds).toBe(false);
+        expect(JSON.parse(stored[KEY])).toEqual({hasGrid: false, hasSounds: false});
+        new Preferences().hasSounds = true;
+        expect(new Preferences().hasSounds).toBe(true);
+    });
+
     it("should be remembered, without losing one another", () => {
         // As an earlier version stored it
         stored[KEY] = '{"hasGrid":false}';
@@ -76,14 +88,15 @@ describe("preferences", () => {
         expect(preferences.hasGrid).toBe(false);
     });
 
-    it("should only take speeds of the tiles that can be chosen", () => {
-        const preferences = new Preferences();
-        expect(preferences.tileRate).toBe(5);
-        preferences.tileRate = 8;
-        expect(new Preferences().tileRate).toBe(8);
-        ["7", '"8"', "null", "1000"].forEach((text) => {
-            stored[KEY] = `{"tileRate":${text}}`;
-            expect(new Preferences().tileRate).toBe(5);
+    it("should not mind the speed of the tiles that an earlier version let the player choose", () => {
+        ["2", "10", "1000", '"8"', "null"].forEach((text) => {
+            stored[KEY] = `{"tileRate":${text},"hasGrid":false,"font":"smooth"}`;
+            const preferences = new Preferences();
+            expect(preferences.hasGrid).toBe(false);
+            expect(preferences.font).toBe("smooth");
+            preferences.hasGrid = true;
+            expect(new Preferences().hasGrid).toBe(true);
+            expect(new Preferences().font).toBe("smooth");
         });
     });
 

@@ -36,6 +36,7 @@ function copyStaticAssets() {
       recursivelyCopy('css'),
       recursivelyCopy('fonts'),
       recursivelyCopy('images'),
+      recursivelyCopy('sounds'),
       'manifest.webmanifest',
       // With an extension, or browsers would download them instead of showing them
       {from: 'LICENSE', to: 'LICENSE.txt', toType: 'file'},

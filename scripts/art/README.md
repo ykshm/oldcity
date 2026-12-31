@@ -21,10 +21,12 @@
 | `python3 -I scripts/art/from_text.py --reverse 絵.png 出力.txt` | 絵を文字の並びに戻す |
 | `python3 -I scripts/art/install.py images/tiles.png 出力.png ID=絵.png ...` | 縁取りを描いて9枚に分け、タイル画像の**写し**に書き込む。書き込んだ所以外が変わっていないことも確かめる |
 | `python3 -I scripts/art/install.py --compare images/tiles.png 出力.png ID ...` | 2つのタイル画像の違いが、その建物の番号だけかを確かめる |
-| `python3 -I scripts/art/build_placeholders.py art/gifts/placeholder` | 仮の絵(斜線の地に英字2字)を9枚作る |
+| `python3 -I scripts/art/extend.py images/tiles.png 出力.png 枚数` | 空のタイルの行を下に足した**写し**を作る。元のタイルが1画素も変わっていないことも確かめる |
+| `python3 -I scripts/art/extend.py --compare images/tiles.png 出力.png` | 元のタイルが、2つの画像で同じかを確かめる(足したタイルは見ない) |
+| `python3 -I scripts/art/build_placeholders.py art/gifts/placeholder` | 仮の絵(斜線の地に英字2字)を12枚作る。`images/tiles.png` と `art/gifts/accepted/` には触れない |
 | `python3 -I scripts/art/build_refs.py images/tiles.png docs/art-brief/reference` | 参考画像を作り直す |
 
-`install.py` は、元のタイル画像への上書きを断る。出力を見て確かめてから、手で置き換える。
+`install.py` と `extend.py` は、元のタイル画像への上書きを断る。出力を見て確かめてから、手で置き換える。
 
 - `gifts.json`: 建物のID、名前、タイルの番号、縁取りの色。番号は `docs/design/gifts.md` の表と同じ。変えるときは両方を直す。ゲームの側の表は `src/giftTable.ts` で、IDと番号と名前が一致することを `test/gifts.ts` が確かめる。
 - `artlib.py`: 共通の処理。14色の値もここにある。
@@ -49,7 +51,7 @@
 
 ## 今の状態
 
-`images/tiles.png` には、9種類とも仮の絵(`art/gifts/placeholder/`)が入っている(2026-12-30)。本物の絵を入れるときは、下の手順で同じ番号に上書きする。
+`images/tiles.png` には、市長公邸と図書館は採用した絵(`art/gifts/accepted/mayor-house.png`、`library.png`、2026-12-31)が入っている。残りは仮の絵(`art/gifts/placeholder/`)のまま。2026-12-31 に、画像を512×544画素(1088枚)に伸ばし、`bank`、`casino`、`crab-statue` の仮の絵を 1024〜1050 に入れた。1051〜1087 は空き。本物の絵を入れるときは、下の手順で同じ番号に上書きする。
 
 ## 採用の手順
 

@@ -1,6 +1,7 @@
 import { Tile } from "../src/tile";
 import * as TileFlags from "../src/tileFlags";
 import { DIRT, FLOOD, LIGHTNINGBOLT, TILE_COUNT, TILE_INVALID } from "../src/tileValues";
+const { GameMap } = require("../src/gameMap.js");
 
 describe("The Tile constructor", () => {
 
@@ -590,5 +591,102 @@ describe("the isZone predicate", () => {
         const tile = new Tile(FLOOD, TileFlags.ANIMBIT | TileFlags.ZONEBIT);
 
         expect(tile.isZone()).toBe(true);
+    });
+});
+
+describe("values that don't fit below the flags", () => {
+
+    const range = (from: number, to: number) => Array.from({length: to - from}, (_, i) => from + i);
+    const HIGH_VALUES = range(1024, TILE_COUNT);
+    const ALL_FLAGS = range(0, 64).map((n) => n * TileFlags.BIT_START);
+
+    it("should leave the numbers for smaller values as they have always been", () => {
+        // Compared in one go, as there are 65536
+        const wrong: any[] = [];
+        range(0, 1024).forEach((value) => ALL_FLAGS.forEach((flags) => {
+            const made = new Tile(value, flags);
+            const set = new Tile(DIRT, TileFlags.ANIMBIT);
+            set.set(value, flags);
+            const loaded = new Tile();
+            loaded.setValue(value | flags);
+            for (const tile of [made, set, loaded]) {
+                if (tile.getRawValue() !== (value | flags) || tile.getValue() !== value || tile.getFlags() !== flags) {
+                    wrong.push([value, flags, tile.getRawValue()]);
+                }
+            }
+        }));
+        expect(wrong).toEqual([]);
+        expect(new Tile(TILE_INVALID).getRawValue()).toBe(TILE_INVALID);
+        // Not a value that any code should rely on, but what it has always been
+        expect(new Tile(TILE_INVALID).getValue()).toBe(1023);
+    });
+
+    it("should give back the value and the flags", () => {
+        const numbers = new Set<number>();
+        HIGH_VALUES.forEach((value) => ALL_FLAGS.forEach((flags) => {
+            const tile = new Tile(value, flags);
+            numbers.add(tile.getRawValue());
+            expect([tile.getValue(), tile.getFlags()]).toEqual([value, flags]);
+            expect(TileFlags.unpackValue(tile.getRawValue())).toBe(value);
+        }));
+        expect(numbers.size).toBe(HIGH_VALUES.length * ALL_FLAGS.length);
+        expect(Math.min(...Array.from(numbers))).toBe(0x10000);
+        expect(new Tile(1028, TileFlags.ZONEBIT).getRawValue()).toBe(0x10404);
+        expect([1024, 1500, 2047].map((value) => TileFlags.unpackValue(TileFlags.packValue(value) | TileFlags.ALLBITS)))
+            .toEqual([1024, 1500, 2047]);
+    });
+
+    it("should keep the value when flags come and go", () => {
+        for (const value of HIGH_VALUES) {
+            const tile = new Tile(value);
+            expect(tile.isZone() || tile.isPowered() || tile.isAnimated()).toBe(false);
+            tile.addFlags(TileFlags.ZONEBIT | TileFlags.POWERBIT);
+            expect([tile.getValue(), tile.isZone(), tile.isPowered()]).toEqual([value, true, true]);
+            tile.removeFlags(TileFlags.ZONEBIT);
+            expect([tile.getValue(), tile.getFlags()]).toEqual([value, TileFlags.POWERBIT]);
+            tile.setFlags(TileFlags.BLBNCNBIT);
+            expect([tile.getValue(), tile.getFlags()]).toEqual([value, TileFlags.BLBNCNBIT]);
+            tile.setFlags(TileFlags.NOFLAGS);
+            expect([tile.getValue(), tile.getFlags()]).toEqual([value, TileFlags.NOFLAGS]);
+
+            const copy = new Tile(DIRT, TileFlags.ANIMBIT);
+            copy.setFrom(tile);
+            expect([copy.getValue(), copy.getFlags()]).toEqual([value, TileFlags.NOFLAGS]);
+            copy.set(DIRT, TileFlags.NOFLAGS);
+            expect(copy.getRawValue()).toBe(DIRT);
+        }
+    });
+
+    it("should survive being saved and loaded", () => {
+        const map = new GameMap(HIGH_VALUES.length, ALL_FLAGS.length);
+        HIGH_VALUES.forEach((value, x) => ALL_FLAGS.forEach((flags, y) => map.setTile(x, y, value, flags)));
+        const saved: any = {};
+        map.save(saved);
+        const loaded = new GameMap(HIGH_VALUES.length, ALL_FLAGS.length);
+        loaded.load(JSON.parse(JSON.stringify(saved)));
+        HIGH_VALUES.forEach((value, x) => ALL_FLAGS.forEach((flags, y) => {
+            expect([loaded.getTileValue(x, y), loaded.getTileFlags(x, y)]).toEqual([value, flags]);
+        }));
+    });
+
+    it("should be given to setValue together with the flags only", () => {
+        const tile = new Tile();
+        tile.setValue(TileFlags.packValue(1028) | TileFlags.ZONEBIT);
+        expect([tile.getValue(), tile.getFlags()]).toEqual([1028, TileFlags.ZONEBIT]);
+        // The value alone can't be told from a smaller one with flags. No code may do this
+        tile.setValue(1028);
+        expect([tile.getValue(), tile.getFlags()]).toEqual([4, TileFlags.ZONEBIT]);
+    });
+
+    it("should be refused beyond the last picture", () => {
+        expect(TILE_COUNT).toBe(1088);
+        const tile = new Tile();
+        expect(() => new Tile(TILE_COUNT - 1)).not.toThrow();
+        for (const value of [TILE_COUNT, 2047, 2048, 0x10000]) {
+            expect(() => new Tile(value)).toThrow("out-of-range value");
+            expect(() => tile.set(value, TileFlags.NOFLAGS)).toThrow("out-of-range value");
+        }
+        expect(() => tile.setValue(TileFlags.packValue(TILE_COUNT))).toThrow("out-of-range value");
+        expect(tile.getRawValue()).toBe(DIRT);
     });
 });

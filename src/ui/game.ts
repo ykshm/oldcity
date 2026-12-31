@@ -5,7 +5,7 @@
  *
  */
 
-import { getGift, GiftId } from '../giftTable';
+import { isPresent, PresentId } from '../giftTable';
 import { WELCOME } from '../messages';
 import { AutoSave } from './autoSave';
 import { Camera } from './camera';
@@ -25,6 +25,8 @@ import { guardMap } from './pageGuards';
 import { OutlineUse, Placement } from './placement';
 import { preferences } from './preferences';
 import { findRevealingPosition } from './reveal';
+import { sounds } from './sounds';
+import { CANCEL_CUE, CLEAR_FIRST_CUE, getSpeedCue, getToolCue, INSPECT_CUE, NO_MONEY_CUE } from './soundTable';
 import { strings } from './strings';
 import { ToolPanel } from './toolPanel';
 
@@ -76,7 +78,7 @@ export class Game {
   private isStale = false;
   private isPressingBuild = false;
   // Given to the city, but the player hasn't been told yet, as there was something else on the screen
-  private newGifts: GiftId[] = [];
+  private newGifts: PresentId[] = [];
   // Where the camera was for the card with information. It goes when the map is moved
   private inspectedFrom = {x: 0, y: 0, tileSize: 0};
 
@@ -316,7 +318,11 @@ export class Game {
 
     const {tool} = this.placement;
     if (tool === null) {
-      this.inspect(this.labels.isOnCard(screen.left, screen.top) ? null : place);
+      const isOnCard = this.labels.isOnCard(screen.left, screen.top);
+      this.inspect(isOnCard ? null : place);
+      if (!isOnCard) {
+        sounds.play(INSPECT_CUE);
+      }
       return;
     }
 
@@ -332,7 +338,7 @@ export class Game {
         this.build();
         break;
       case 'useButton':
-        this.hud.showNotice(this.isGiftChosen ? strings.gifts.useBuildButton : strings.useBuildButton);
+        this.hud.showNotice(this.isGiftChosen ? strings.gifts.useBuildButton(tool === 'landfill') : strings.useBuildButton);
         break;
     }
   }
@@ -401,6 +407,7 @@ export class Game {
     }
 
     this.lastDecision = performance.now();
+    sounds.play(CANCEL_CUE);
     if (this.isGiftChosen) {
       this.selectTool(null);
       return;
@@ -420,13 +427,18 @@ export class Game {
     this.checkGifts();
     const built = this.placement.build();
     if (built !== null) {
+      if (isGift) {
+        this.city.notePlacedGift(built.tool as PresentId);
+      }
       this.marks.celebrate(built, now);
+      sounds.play(getToolCue(built.tool));
       this.hasUnsavedChanges = true;
       this.autoSave.scheduleAfterBuilding();
       this.lastDecision = now;
       this.hud.update();
     } else {
       this.hud.showNotice(strings.planChanged);
+      this.playRefusal();
     }
     if (isGift && built !== null) {
       this.selectTool(null);
@@ -435,14 +447,26 @@ export class Game {
     this.updatePlan();
   }
 
+  private playRefusal() {
+    const {plan} = this.placement;
+    if (plan === null) {
+      return;
+    }
+    if (plan.verdict === 'noMoney') {
+      sounds.play(NO_MONEY_CUE);
+    } else if (['needsClearing', 'blocked', 'notWater', 'nearChannel'].indexOf(plan.verdict) !== -1) {
+      sounds.play(CLEAR_FIRST_CUE);
+    }
+  }
+
   private get isGiftChosen(): boolean {
     const {tool} = this.placement;
-    return tool !== null && getGift(tool) !== null;
+    return tool !== null && isPresent(tool);
   }
 
   // Marks a place in the middle of the screen, to be moved from there. There is no button for these at the bottom, so this
   // is also what shows that something is about to be built, and how to stop
-  private placeGift(id: GiftId) {
+  private placeGift(id: PresentId) {
     if (!this.city.canPlaceGift(id)) {
       return;
     }
@@ -454,13 +478,13 @@ export class Game {
     this.placement.moveBuilding({x: Math.floor(x), y: Math.floor(y)}, performance.now());
     this.updatePlan();
     this.revealMark();
-    this.hud.showNotice(strings.gifts.placeHint);
+    this.hud.showNotice(id === 'landfill' ? strings.gifts.landfill.placeHint : strings.gifts.placeHint);
   }
 
   // Gifts may have been disabled in the meantime
   private checkGifts() {
     const {tool} = this.placement;
-    if (this.isGiftChosen && !this.city.canPlaceGift(tool as GiftId)) {
+    if (this.isGiftChosen && !this.city.canPlaceGift(tool as PresentId)) {
       this.selectTool(null);
     }
     if (!this.city.hasGifts) {
@@ -474,7 +498,7 @@ export class Game {
         now - this.lastDecision < GIFT_DELAY || this.city.isInDisaster || this.notices.isDisasterRecent(now)) {
       return;
     }
-    this.sheets.openGift(this.newGifts.shift() as GiftId);
+    this.sheets.openGift(this.newGifts.shift() as PresentId);
   }
 
   // What is marked on the map has changed
@@ -572,6 +596,7 @@ export class Game {
     }
 
     this.city.setPaused(!this.city.isPaused);
+    sounds.play(getSpeedCue(this.city.isPaused ? 0 : this.city.speedSetting));
     this.hasUnsavedChanges = true;
     this.hud.update();
   }

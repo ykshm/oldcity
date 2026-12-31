@@ -118,6 +118,14 @@ export class Camera {
     this.y = clamp(place.y * size - screen.y, ry.min, ry.max);
   }
 
+  // Makes the map larger or smaller, keeping the place at the given point on the screen where it is
+  zoomAt(screen: Point, scale: number) {
+    const size = this.clampTileSize(this.tileSize * scale);
+    if (size !== this.tileSize) {
+      this.hold(this.screenToMap(screen.x, screen.y), screen, size);
+    }
+  }
+
   // Changes the size of the screen, keeping the same place in the middle
   setViewport(viewport: Viewport) {
     const centre = this.getCentre();

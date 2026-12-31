@@ -11,7 +11,7 @@
  *
  */
 
-import { ANIMBIT, BIT_MASK, POWERBIT, ZONEBIT } from './tileFlags.ts';
+import { ANIMBIT, POWERBIT, unpackValue, ZONEBIT } from './tileFlags.ts';
 import { TileHistory } from './tileHistory.js';
 import { LASTTINYEXP, LIGHTNINGBOLT, TILE_COUNT, TILE_INVALID } from "./tileValues.ts";
 import { TileUtils } from './tileUtils.js';
@@ -111,11 +111,11 @@ AnimationManager.prototype.getTiles = function(tileValues, offsetX, offsetY, xBo
       }
 
       if (!(tile & ANIMBIT)) {
-        tileValues[index] = tile & BIT_MASK;
+        tileValues[index] = unpackValue(tile);
         continue;
       }
 
-      var tileValue = tile & BIT_MASK;
+      var tileValue = unpackValue(tile);
       var newTile = TILE_INVALID;
       var last;
       if (this._lastPainted)

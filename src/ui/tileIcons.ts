@@ -6,8 +6,8 @@
  */
 
 import { GIFT_SIZE, GIFTS } from '../giftTable';
-import { AIRPORTBASE, COALBASE, CZB, FIRESTBASE, FOUNTAIN, FULLSTADIUM, IZB, LHPOWER, LHRAIL, NUCLEARBASE,
-         POLICESTBASE, PORTBASE, ROADS, RZB } from '../tileValues';
+import { AIRPORTBASE, COALBASE, CZB, DIRT, FIRESTBASE, FOUNTAIN, FULLSTADIUM, IZB, LHPOWER, LHRAIL, NUCLEARBASE,
+         POLICESTBASE, PORTBASE, RIVER, ROADS, RZB } from '../tileValues';
 import { TILE_PIXELS } from './camera';
 import { ToolName } from './construction';
 import { drawTile } from './mapView';
@@ -39,12 +39,19 @@ const ICONS: {[tool: string]: Icon} = {
 };
 GIFTS.forEach(({firstTile, id}) => { ICONS[id] = {tile: firstTile, size: GIFT_SIZE}; });
 
+// An island. The banks are those of new maps, see riverEdges in mapGenerator.js
+const LANDFILL_TILES = [
+  RIVER, 13, RIVER,
+  9, DIRT, 17,
+  RIVER, 5, RIVER,
+];
+
 export function paintIcon(canvas: HTMLCanvasElement, tileImage: HTMLImageElement, tool: ToolName) {
-  const {tile, size} = ICONS[tool];
+  const {tile, size} = tool === 'landfill' ? {tile: 0, size: 3} : ICONS[tool];
   canvas.width = canvas.height = size * TILE_PIXELS;
   const context = canvas.getContext('2d') as CanvasRenderingContext2D;
 
   for (let i = 0; i < size * size; i++) {
-    drawTile(context, tileImage, tile + i, i % size * TILE_PIXELS, Math.floor(i / size) * TILE_PIXELS);
+    drawTile(context, tileImage, tool === 'landfill' ? LANDFILL_TILES[i] : tile + i, i % size * TILE_PIXELS, Math.floor(i / size) * TILE_PIXELS);
   }
 }

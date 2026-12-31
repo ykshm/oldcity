@@ -16,6 +16,7 @@ import { BulldozerTool } from './bulldozerTool.js';
 import { EventEmitter } from './eventEmitter.js';
 import { QUERY_WINDOW_NEEDED } from './messages.ts';
 import { getGiftCentre, GIFT_SIZE, GIFTS } from './giftTable.ts';
+import { LandfillTool } from './landfillTool.js';
 import { MiscUtils } from './miscUtils.js';
 import { ParkTool } from './parkTool.js';
 import { RailTool } from './railTool.js';
@@ -32,6 +33,7 @@ function GameTools(map) {
     commercial: new BuildingTool(100, TileValues.COMCLR, map, 3, false),
     fire: new BuildingTool(500, TileValues.FIRESTATION, map, 3, false),
     industrial: new BuildingTool(100, TileValues.INDCLR, map, 3, false),
+    landfill: new LandfillTool(map),
     nuclear: new BuildingTool(5000, TileValues.NUCLEAR, map, 4, true),
     park: new ParkTool(map),
     police: new BuildingTool(500, TileValues.POLICESTATION, map, 3, false),
