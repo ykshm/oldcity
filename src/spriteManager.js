@@ -104,6 +104,11 @@ SpriteManager.prototype.makeSprite = function(type, x, y) {
   if (type == SpriteConstants.SPRITE_HELICOPTER)
     newSprite.addEventListener(Messages.HEAVY_TRAFFIC, MiscUtils.reflectEvent.bind(this, Messages.HEAVY_TRAFFIC));
 
+  // Whether a sound can be heard may depend on where it comes from
+  for (i = 0, l = Messages.SPRITE_SOUNDS.length; i < l; i++)
+    newSprite.addEventListener(Messages.SPRITE_SOUNDS[i],
+                               MiscUtils.reflectEvent.bind(this, Messages.SPRITE_SOUNDS[i], {sprite: newSprite}));
+
   this.spriteList.push(newSprite);
   return newSprite;
 };

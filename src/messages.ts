@@ -76,7 +76,7 @@ export const SETTINGS_WINDOW_CLOSED = "Settings window closed";
 export const SETTINGS_WINDOW_REQUESTED = "Settings window requested";
 export const SHIP_CRASHED = "Shipwrecked";
 export const SOUND_EXPLOSIONHIGH = "Explosion! Bang!";
-export const SOUND_EXPLOSIONLOW = "Explosion! Bang!";
+export const SOUND_EXPLOSIONLOW = "Explosion! Boom!";
 export const SOUND_HEAVY_TRAFFIC = "Heavy Traffic sound";
 export const SOUND_HONKHONK = "HonkHonk sound";
 export const SOUND_MONSTER = "Monster sound";
@@ -107,4 +107,12 @@ export const CRASHES = [
   PLANE_CRASHED,
   SHIP_CRASHED,
   TRAIN_CRASHED,
+];
+
+// The sounds that sprites ask for
+export const SPRITE_SOUNDS = [
+  SOUND_EXPLOSIONHIGH,
+  SOUND_HEAVY_TRAFFIC,
+  SOUND_HONKHONK,
+  SOUND_MONSTER,
 ];

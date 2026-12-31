@@ -12,13 +12,14 @@ import { Camera } from './camera';
 import { City, SavedCity } from './city';
 import { Place, ToolName } from './construction';
 import { byId, setVisible } from './dom';
+import { getEventCue, getNoticeCues } from './eventSounds';
 import { onFontChanged } from './fonts';
 import { GameSheets } from './gameSheets';
 import { Draggable, Gestures } from './gestures';
 import { paintGrid } from './grid';
 import { Hud } from './hud';
 import { MapLabels, NOTICE_HEIGHT } from './mapLabels';
-import { MapView } from './mapView';
+import { MapView, Sprite } from './mapView';
 import { Marks } from './marks';
 import { getGiftSubject, Notices } from './notices';
 import { guardMap } from './pageGuards';
@@ -26,7 +27,7 @@ import { OutlineUse, Placement } from './placement';
 import { preferences } from './preferences';
 import { findRevealingPosition } from './reveal';
 import { sounds } from './sounds';
-import { CANCEL_CUE, CLEAR_FIRST_CUE, getSpeedCue, getToolCue, INSPECT_CUE, NO_MONEY_CUE } from './soundTable';
+import { CANCEL_CUE, CLEAR_FIRST_CUE, Cue, getSpeedCue, getToolCue, INSPECT_CUE, NO_MONEY_CUE } from './soundTable';
 import { strings } from './strings';
 import { ToolPanel } from './toolPanel';
 
@@ -188,6 +189,8 @@ export class Game {
       }
       this.newGifts.push(id);
     };
+    city.onSound = (message, sprite) => this.playEvent(message, sprite);
+    this.notices.onShown = (subject) => getNoticeCues(subject).forEach((cue) => this.playCue(cue));
     city.onBudgetDue = () => this.sheets.openBudget();
 
     this.listen();
@@ -456,6 +459,20 @@ export class Game {
       sounds.play(NO_MONEY_CUE);
     } else if (['needsClearing', 'blocked', 'notWater', 'nearChannel'].indexOf(plan.verdict) !== -1) {
       sounds.play(CLEAR_FIRST_CUE);
+    }
+  }
+
+  private playEvent(message: string, sprite: Sprite | null) {
+    const cue = getEventCue(message, sprite, this.camera);
+    if (cue !== null) {
+      this.playCue(cue);
+    }
+  }
+
+  // For what happens by itself. A sheet covers the city, and vehicles move on behind it: nobody could tell what that was
+  private playCue(cue: Cue) {
+    if (!this.sheets.isOpen) {
+      sounds.play(cue);
     }
   }
 

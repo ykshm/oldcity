@@ -161,6 +161,8 @@ export class City {
   onStep: () => void = () => undefined;
   // Called when the simulation has news for the player
   onAnnouncement: (announcement: Announcement) => void = () => undefined;
+  // Called when something can be heard, with the message for it, and the sprite it comes from, if any
+  onSound: (message: string, sprite: Sprite | null) => void = () => undefined;
   // Called when the city is given a building, or landfill
   onGift: (id: PresentId) => void = () => undefined;
   // Called when a year is over and time waits for settleBudget
@@ -529,6 +531,11 @@ export class City {
     });
 
     simulation.addEventListener(Messages.GIFT_EARNED, (id: PresentId) => this.onGift(id));
+
+    Messages.SPRITE_SOUNDS.forEach((message) => {
+      simulation.spriteManager.addEventListener(message, ({sprite}: {sprite: Sprite}) => this.onSound(message, sprite));
+    });
+    this.construction.onSound = (message) => this.onSound(message, null);
 
     simulation.addEventListener(Messages.FRONT_END_MESSAGE, (announcement: Announcement) => {
       this.lastAnnouncement = announcement;

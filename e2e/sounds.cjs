@@ -9,7 +9,8 @@
 
 const {DEVICES, check, checkLayout, finish, newCity, open, pause, picture, run} = require('./common.cjs');
 
-const FILES = ['a', 'boing', 'e', 'o', 'oop', 'rumble', 'sorry', 'uhuh'];
+const FILES = ['a', 'boing', 'e', 'explosion-high', 'explosion-low', 'heavytraffic', 'honkhonk-high', 'honkhonk-low',
+               'honkhonk-med', 'monster', 'o', 'oop', 'rumble', 'siren', 'sorry', 'uhuh'];
 const GUARD = 450; // ms for which the game ignores presses after some of them
 
 // Keeps a record of what the page does with sounds, in window.sounds
@@ -269,6 +270,109 @@ async function checkOn(browser, url) {
 }
 
 
+// What happens in the city by itself
+async function checkEvents(browser, url) {
+  const s = await openPage(browser, url);
+  const {page} = s;
+  await newCity(page);
+  await page.waitForFunction((n) => Object.keys(window.sounds.decoded).length === n, FILES.length, {timeout: 5000})
+    .catch(() => undefined);
+  const {decoded} = await log(page);
+  // Of the originals, in seconds
+  const lengths = {'explosion-high': 1.61, 'explosion-low': 5.14, heavytraffic: 2.08, 'honkhonk-high': 0.66,
+                   'honkhonk-low': 0.95, 'honkhonk-med': 0.8, monster: 0.74, siren: 2.34};
+  check('events: the MP3 files are as long as the originals', Object.entries(lengths).every(([name, length]) =>
+        decoded[name] !== undefined && Math.abs(decoded[name].duration - length) < 0.1), JSON.stringify(decoded));
+  await clearMap(page);
+  await page.evaluate(() => {
+    const {map} = window.oldCity.city;
+    map.putZone(57, 47, 244, 3);
+    map.putZone(62, 47, 750, 4);
+    map.putZone(60, 53, 716, 6);
+  });
+  await takePlayed(page);
+
+  // Blowing up buildings
+  await chooseTool(page, 'bulldoze');
+  let heard = '';
+  const blowUp = async (x, y) => {
+    await tapTile(s, x, y);
+    const before = await takePlayed(page);
+    await tapButton(page, '#buildButton');
+    heard = before + await takePlayed(page);
+    return heard;
+  };
+  check('blowing up a house: is heard', await blowUp(57, 47) === 'explosion-high 100,rumble 100', heard);
+  check('blowing up an airport: both are heard', await blowUp(61, 53) === 'explosion-high 100,explosion-low 100,rumble 100',
+        heard);
+  // The low one lasts five seconds
+  await pause(5300);
+  check('blowing up a power plant: is heard', await blowUp(62, 47) === 'explosion-low 100,rumble 100', heard);
+  await chooseTool(page, 'view');
+  await takePlayed(page);
+
+  // Vehicles. What they do is left to chance, so they are told to
+  const honk = (x, y) => page.evaluate(([mx, my]) => {
+    const {spriteManager} = window.oldCity.city.simulation;
+    const ship = spriteManager.makeSprite(4, mx * 16, my * 16);
+    ship._emitEvent('HonkHonk sound');
+    spriteManager.spriteList = [];
+  }, [x, y]);
+  await honk(10, 10);
+  check('a ship out of view: silent', await takePlayed(page) === '');
+  await tapButton(page, '#menuButton');
+  await takePlayed(page);
+  await honk(60, 50);
+  check('a ship behind a sheet: silent', await takePlayed(page) === '');
+  await tapButton(page, '#sheetClose');
+  await honk(60, 50);
+  heard = await takePlayed(page);
+  check('a ship in view: is heard', heard === 'honkhonk-low 100', heard);
+  await page.evaluate(() => window.oldCity.city.map.putZone(60, 50, 816, 4));
+
+  // Disasters, the first one as the player does it
+  await tapButton(page, '#menuButton');
+  await page.locator('#sheetBody button', {hasText: '災害'}).first().tap();
+  await pause(GUARD);
+  await page.locator('[data-disaster="monster"]').tap();
+  await page.locator('#sheetFooter .danger').tap();
+  await pause(GUARD);
+  await takePlayed(page);
+  await page.locator('#confirmationBox .danger').tap();
+  await pause(GUARD);
+  heard = await takePlayed(page);
+  const speed = Number((/^monster (\d+)$/.exec(heard) || [])[1]);
+  check('a monster: is heard', speed >= 70 && speed <= 110, heard);
+
+  const start = async (code) => {
+    await page.evaluate((c) => new Function('city', c)(window.oldCity.city), code);
+    await pause(100);
+    return heard = await takePlayed(page);
+  };
+  await start('city.simulation.spriteManager.spriteList = []');
+  // The low one may still last
+  await pause(5300);
+  check('a meltdown: is heard', await start('city.startDisaster("meltdown")') === 'explosion-high 100,explosion-low 100,siren 100',
+        heard);
+  check('another siren too soon: silent', await start('city.startDisaster("tornado")') === '', heard);
+  // Sirens are ten seconds apart. Earthquakes don't happen in this version, but could be reported
+  await pause(10200);
+  check('an earthquake: is heard', await start('city.simulation.disasterManager._emitEvent("Earthquake", {x: 60, y: 50})') ===
+        'explosion-low 100,siren 100', heard);
+  await pause(10200);
+  check('a fire: is heard', await start(`for (let y = 0; y < 40; y++) for (let x = 0; x < 120; x++) city.map.setTile(x, y, 37, 0x3000);
+        city.simulation.spriteManager.spriteList = []; city.startDisaster("fire")`) === 'siren 100', heard);
+  check('the same announcement again: silent', await start('city.startDisaster("fire")') === '', heard);
+  await pause(10200);
+  await start('city.startDisaster("crash")');
+  check('a crash: the siren is heard', heard === 'siren 100', heard);
+  await tapButton(page, '#pauseButton');
+  heard = await takePlayed(page);
+  check('a crash: so is the explosion, once time passes', /explosion-high 100/.test(heard), heard);
+  await finish(s, 'events');
+}
+
+
 async function checkOff(browser, url) {
   const s = await openPage(browser, url, {preferences: {hasSounds: false}});
   const {page} = s;
@@ -280,6 +384,7 @@ async function checkOff(browser, url) {
   await setHidden(page, true);
   await setHidden(page, false);
   await tapButton(page, '#pauseButton');
+  await page.evaluate(() => ['monster', 'tornado', 'crash'].forEach((name) => window.oldCity.city.startDisaster(name)));
   await pause(500);
   const l = await log(page);
   check('off: nothing is made, read or played', l.states.length === 0 && s.requests.length === 0 && l.played.length === 0);
@@ -305,7 +410,10 @@ async function checkWithout(browser, url) {
     const isBuilt = await page.evaluate(() => window.oldCity.city.map.getTileValue(60, 50) === 244);
     check(`${name}: building works, silently`, isBuilt && await takePlayed(page) === '');
     check(`${name}: as expected`, s.requests.length === (options.isMissing ? FILES.length : 0), s.requests.join());
+    await page.evaluate(() => ['monster', 'crash'].forEach((name) => window.oldCity.city.startDisaster(name)));
     await tapButton(page, '#pauseButton');
+    check(`${name}: disasters work, silently`, await takePlayed(page) === '' &&
+          await page.evaluate(() => window.oldCity.notices.current !== null));
     await tapButton(page, '#menuButton');
     check(`${name}: the menu works`, await page.locator('#sheetTitle').innerText() === 'メニュー');
     // The answers of 404 are what is being tried here
@@ -317,6 +425,7 @@ async function checkWithout(browser, url) {
 
 run(async (browser, url) => {
   await checkOn(browser, url);
+  await checkEvents(browser, url);
   await checkOff(browser, url);
   await checkWithout(browser, url);
 });

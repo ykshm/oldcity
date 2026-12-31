@@ -12,7 +12,10 @@ import { ToolName } from './construction';
  * Which sounds there are, and what they are for. The original game's choices, see docs/sound-survey.md
  */
 
-export type SoundName = 'a' | 'boing' | 'e' | 'o' | 'oop' | 'rumble' | 'sorry' | 'uhuh';
+export type SoundName = 'a' | 'boing' | 'e' | 'explosion-high' | 'explosion-low' | 'heavytraffic' | 'honkhonk-high' |
+                        'honkhonk-low' | 'honkhonk-med' | 'monster' | 'o' | 'oop' | 'rumble' | 'siren' | 'sorry' | 'uhuh';
+
+export const enum Priority { Vehicle, News, Main }
 
 export interface Sound {
   file: string; // In sounds/
@@ -20,6 +23,8 @@ export interface Sound {
   volume: number;
   // Seconds from one start to the next. Sooner than that, it isn't played again
   gap: number;
+  // When there are too many at once, one of a lower priority makes room
+  priority: Priority;
 }
 
 export interface Cue {
@@ -29,16 +34,26 @@ export interface Cue {
 }
 
 const PRESS_GAP = 0.08;
+const VEHICLE_GAP = 20;
 
 export const SOUNDS: {[name in SoundName]: Sound} = {
-  a: {file: 'a.wav', gap: PRESS_GAP, volume: 1.15},
-  boing: {file: 'boing.wav', gap: PRESS_GAP, volume: 0.45},
-  e: {file: 'e.wav', gap: PRESS_GAP, volume: 2},
-  o: {file: 'o.wav', gap: PRESS_GAP, volume: 1.6},
-  oop: {file: 'oop.wav', gap: PRESS_GAP, volume: 0.6},
-  rumble: {file: 'rumble.wav', gap: PRESS_GAP, volume: 1.15},
-  sorry: {file: 'sorry.wav', gap: PRESS_GAP, volume: 0.5},
-  uhuh: {file: 'uhuh.wav', gap: PRESS_GAP, volume: 0.35},
+  'a': {file: 'a.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 1.15},
+  'boing': {file: 'boing.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 0.45},
+  'e': {file: 'e.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 2},
+  'explosion-high': {file: 'explosion-high.mp3', gap: 0.15, priority: Priority.Main, volume: 0.9},
+  // As long as it lasts, so that it is never heard twice at once
+  'explosion-low': {file: 'explosion-low.mp3', gap: 5.2, priority: Priority.Main, volume: 0.9},
+  'heavytraffic': {file: 'heavytraffic.mp3', gap: VEHICLE_GAP, priority: Priority.Vehicle, volume: 1.1},
+  'honkhonk-high': {file: 'honkhonk-high.mp3', gap: VEHICLE_GAP, priority: Priority.Vehicle, volume: 0.8},
+  'honkhonk-low': {file: 'honkhonk-low.mp3', gap: VEHICLE_GAP, priority: Priority.Vehicle, volume: 0.8},
+  'honkhonk-med': {file: 'honkhonk-med.mp3', gap: VEHICLE_GAP, priority: Priority.Vehicle, volume: 0.8},
+  'monster': {file: 'monster.mp3', gap: 3, priority: Priority.News, volume: 0.4},
+  'o': {file: 'o.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 1.6},
+  'oop': {file: 'oop.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 0.6},
+  'rumble': {file: 'rumble.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 1.15},
+  'siren': {file: 'siren.mp3', gap: 10, priority: Priority.News, volume: 0.8},
+  'sorry': {file: 'sorry.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 0.5},
+  'uhuh': {file: 'uhuh.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 0.35},
 };
 
 const TOOL_CUES: {[tool in Exclude<ToolName, PresentId>]: Cue} = {

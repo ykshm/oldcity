@@ -21,18 +21,38 @@ const CLOCK_WAIT = 1000; // ms after which the clock of the sounds must have mov
 // For each time the page comes back, in case it is something else that keeps them from working
 const MOST_REPLACEMENTS = 2;
 
-// Decides whether a sound may join in. Times are in seconds, from any moment on
+const ignore = () => undefined;
+
+interface Playing {
+  end: number;
+  priority: number;
+  stop: () => void;
+}
+
+// Decides whether a sound may join in, and ends another for it if need be. Times are in seconds, from any moment on
 export class SoundLimiter {
   private starts: {[name: string]: number} = {};
-  private ends: number[] = [];
+  private playing: Playing[] = [];
 
-  admit(name: SoundName, now: number, duration: number): boolean {
-    this.ends = this.ends.filter((end) => end > now);
-    if (this.ends.length >= MOST_AT_ONCE || now - this.starts[name] < SOUNDS[name].gap) {
+  admit(name: SoundName, now: number, duration: number, stop: () => void = ignore): boolean {
+    const {gap, priority} = SOUNDS[name];
+    if (now - this.starts[name] < gap) {
       return false;
     }
+
+    this.playing = this.playing.filter(({end}) => end > now);
+    if (this.playing.length >= MOST_AT_ONCE) {
+      // The oldest of the least important
+      const least = this.playing.reduce((a, b) => b.priority < a.priority ? b : a);
+      if (least.priority >= priority) {
+        return false;
+      }
+      this.playing.splice(this.playing.indexOf(least), 1);
+      least.stop();
+    }
+
     this.starts[name] = now;
-    this.ends.push(now + duration);
+    this.playing.push({end: now + duration, priority, stop});
     return true;
   }
 }
@@ -41,7 +61,6 @@ export class SoundLimiter {
 type Files = {[name in SoundName]?: 'loading' | AudioBuffer};
 
 const NAMES = Object.keys(SOUNDS) as SoundName[];
-const ignore = () => undefined;
 
 // Some of what is asked of the browser takes time. Older versions don't tell how it went
 function attempt(run: () => Promise<unknown> | void) {
@@ -136,14 +155,20 @@ export class Sounds {
   play({sound, speed}: Cue) {
     const {context} = this;
     const buffer = this.files[sound];
+    let source: AudioBufferSourceNode | null = null;
+    const stop = () => attempt(() => {
+      if (source !== null) {
+        source.stop();
+      }
+    });
     // While it isn't running, sounds would pile up and all be heard at once later
     if (!this.isOn || this.isAsleep || context === null || context.state !== 'running' || buffer === undefined ||
-        buffer === 'loading' || !this.limiter.admit(sound, performance.now() / 1000, buffer.duration / speed)) {
+        buffer === 'loading' || !this.limiter.admit(sound, performance.now() / 1000, buffer.duration / speed, stop)) {
       return;
     }
 
     attempt(() => {
-      const source = context.createBufferSource();
+      source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;
       source.playbackRate.value = speed;

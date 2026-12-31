@@ -11,11 +11,20 @@ They were added to Old City on 2026-12-31:
 
   a.wav boing.wav e.wav o.wav oop.wav rumble.wav sorry.wav uhuh.wav
 
-The files are exact copies: none has been converted or edited. The game plays
-them faster or slower, and louder or softer, than they were recorded. Old City
-is a modified version of micropolisJS, not the original program, and is neither
-affiliated with nor endorsed by Electronic Arts. Where the files came from, and
-how to get them again, is in scripts/sounds/ of
+    These are exact copies: they have been neither converted nor edited.
+
+  explosion-high.mp3 explosion-low.mp3 heavytraffic.mp3 honkhonk-high.mp3
+  honkhonk-low.mp3 honkhonk-med.mp3 monster.mp3 siren.mp3
+
+    These have been changed: they were converted from the WAV files of the same
+    names to MP3 (48 kbit/s) with ffmpeg on 2026-12-31. They have not been
+    edited in any other way.
+
+The game plays them faster or slower, and louder or softer, than they were
+recorded. Old City is a modified version of micropolisJS, not the original
+program, and is neither affiliated with nor endorsed by Electronic Arts. Where
+the files came from, and how to get and convert them again, is in
+scripts/sounds/ of
 https://github.com/ykshm/oldcity
 
 ------------------------------------------------------------------------------

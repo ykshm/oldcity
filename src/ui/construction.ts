@@ -7,6 +7,7 @@
 
 import { GameTools as UntypedGameTools } from '../gameTools';
 import { PresentId } from '../giftTable';
+import { SOUND_EXPLOSIONHIGH, SOUND_EXPLOSIONLOW } from '../messages';
 import { Random } from '../random';
 import { TileUtils } from '../tileUtils';
 import { AIRPORT, BRWH, DIRT, HRAILROAD, HROADPOWER, LASTPOWER, LASTRAIL, POWERBASE, RAILBASE, RAILHPOWERV, RAILVPOWERH,
@@ -169,14 +170,22 @@ export function findBulldozerTarget(map: TileMap, place: Place): Place {
 
 
 export class Construction {
+  // Called with the message for a sound when a building is blown up
+  onSound: (message: string) => void = () => undefined;
+
   private overlay: OverlayMap;
   private tools: any;
   private previewTools: any;
+  // The sounds asked for by the bulldozer, which doesn't know yet whether there is money for it
+  private explosions: string[] = [];
 
   constructor(private map: TileMap, private budget: Budget) {
     this.overlay = new OverlayMap(map);
     this.tools = GameTools(map);
     this.previewTools = GameTools(this.overlay);
+    [SOUND_EXPLOSIONHIGH, SOUND_EXPLOSIONLOW].forEach((message) => {
+      this.tools.bulldozer.addEventListener(message, () => { this.explosions.push(message); });
+    });
   }
 
   // The price in the list of tools. What is charged depends on the place too
@@ -236,8 +245,13 @@ export class Construction {
     return places.map((place) => {
       const target = name === 'bulldozer' ? findBulldozerTarget(map, place) : place;
       const state = this.isPresent(name, map, target) ? 'present' : 'blocked';
+      this.explosions = [];
       tool.doTool(target.x, target.y);
-      return tool.modifyIfEnoughFunding(budget) ? 'build' : state;
+      if (!tool.modifyIfEnoughFunding(budget)) {
+        return state;
+      }
+      this.explosions.forEach((message) => this.onSound(message));
+      return 'build';
     });
   }
 

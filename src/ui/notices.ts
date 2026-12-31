@@ -77,6 +77,8 @@ export class Notices {
   // Most recent first
   readonly history: HistoryEntry[] = [];
   current: Notice | null = null;
+  // Called when one appears. Not when what it says is repeated while it is there
+  onShown: (subject: string) => void = () => undefined;
 
   private next: Notice | null = null;
   private shownAt = 0;
@@ -176,6 +178,7 @@ export class Notices {
     this.shownAt = now;
     this.endsAt = now + getShowTime(notice.kind);
     this.lastSeen[notice.subject] = {month: this.month, time: now};
+    this.onShown(notice.subject);
   }
 
   private wasSeenRecently(subject: string, now: number): boolean {

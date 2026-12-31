@@ -161,6 +161,13 @@ export class Camera {
             right: area.right * tileSize - x, bottom: area.bottom * tileSize - y};
   }
 
+  // Is any of a rectangle of the map to be seen?
+  isInView(area: Area): boolean {
+    const clear = this.getClearArea();
+    const {left, top, right, bottom} = this.mapToScreen(area);
+    return left < clear.right && right > clear.left && top < clear.bottom && bottom > clear.top;
+  }
+
   // The position with the given place in the middle of the clear area
   getPositionCentring(mapX: number, mapY: number, tileSize: number = this.tileSize): Point {
     const {left, top, right, bottom} = this.getClearArea();
