@@ -5,7 +5,7 @@
  *
  */
 
-import { getGift, GiftId } from '../giftTable';
+import { isPresent, PresentId } from '../giftTable';
 import { WELCOME } from '../messages';
 import { AutoSave } from './autoSave';
 import { Camera } from './camera';
@@ -78,7 +78,7 @@ export class Game {
   private isStale = false;
   private isPressingBuild = false;
   // Given to the city, but the player hasn't been told yet, as there was something else on the screen
-  private newGifts: GiftId[] = [];
+  private newGifts: PresentId[] = [];
   // Where the camera was for the card with information. It goes when the map is moved
   private inspectedFrom = {x: 0, y: 0, tileSize: 0};
 
@@ -338,7 +338,7 @@ export class Game {
         this.build();
         break;
       case 'useButton':
-        this.hud.showNotice(this.isGiftChosen ? strings.gifts.useBuildButton : strings.useBuildButton);
+        this.hud.showNotice(this.isGiftChosen ? strings.gifts.useBuildButton(tool === 'landfill') : strings.useBuildButton);
         break;
     }
   }
@@ -428,7 +428,7 @@ export class Game {
     const built = this.placement.build();
     if (built !== null) {
       if (isGift) {
-        this.city.notePlacedGift(built.tool as GiftId);
+        this.city.notePlacedGift(built.tool as PresentId);
       }
       this.marks.celebrate(built, now);
       sounds.play(getToolCue(built.tool));
@@ -454,19 +454,19 @@ export class Game {
     }
     if (plan.verdict === 'noMoney') {
       sounds.play(NO_MONEY_CUE);
-    } else if (plan.verdict === 'needsClearing' || plan.verdict === 'blocked') {
+    } else if (plan.verdict === 'needsClearing' || plan.verdict === 'blocked' || plan.verdict === 'notWater') {
       sounds.play(CLEAR_FIRST_CUE);
     }
   }
 
   private get isGiftChosen(): boolean {
     const {tool} = this.placement;
-    return tool !== null && getGift(tool) !== null;
+    return tool !== null && isPresent(tool);
   }
 
   // Marks a place in the middle of the screen, to be moved from there. There is no button for these at the bottom, so this
   // is also what shows that something is about to be built, and how to stop
-  private placeGift(id: GiftId) {
+  private placeGift(id: PresentId) {
     if (!this.city.canPlaceGift(id)) {
       return;
     }
@@ -478,13 +478,13 @@ export class Game {
     this.placement.moveBuilding({x: Math.floor(x), y: Math.floor(y)}, performance.now());
     this.updatePlan();
     this.revealMark();
-    this.hud.showNotice(strings.gifts.placeHint);
+    this.hud.showNotice(id === 'landfill' ? strings.gifts.landfill.placeHint : strings.gifts.placeHint);
   }
 
   // Gifts may have been disabled in the meantime
   private checkGifts() {
     const {tool} = this.placement;
-    if (this.isGiftChosen && !this.city.canPlaceGift(tool as GiftId)) {
+    if (this.isGiftChosen && !this.city.canPlaceGift(tool as PresentId)) {
       this.selectTool(null);
     }
     if (!this.city.hasGifts) {
@@ -498,7 +498,7 @@ export class Game {
         now - this.lastDecision < GIFT_DELAY || this.city.isInDisaster || this.notices.isDisasterRecent(now)) {
       return;
     }
-    this.sheets.openGift(this.newGifts.shift() as GiftId);
+    this.sheets.openGift(this.newGifts.shift() as PresentId);
   }
 
   // What is marked on the map has changed

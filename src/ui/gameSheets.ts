@@ -5,14 +5,14 @@
  *
  */
 
-import { getGift, Gift, GiftId } from '../giftTable';
+import { getGift, Gift, PresentId } from '../giftTable';
 import { makeBudgetPage } from './budgetSheet';
 import { City, Disaster, DISASTERS, SPEEDS } from './city';
 import { askConfirmation } from './confirmation';
 import { Place } from './construction';
 import { create, createButton, setVisible } from './dom';
 import { setFont } from './fonts';
-import { makeGiftPage, makeGiftsPage } from './giftSheet';
+import { makeGiftPage, makeGiftsPage, makeLandfillPage } from './giftSheet';
 import { HistoryEntry, Notices } from './notices';
 import { FontName, preferences } from './preferences';
 import { createScreenInfo } from './screenInfo';
@@ -35,8 +35,8 @@ export interface GameSheetsListener {
   // The place is null if nothing came of it
   onDisaster(disaster: Disaster, place: Place | null): void;
   onNewCity(): void;
-  // The player wants to put one of the buildings that the city was given on the map
-  onPlaceGift(id: GiftId): void;
+  // The player wants to put something that the city was given on the map
+  onPlaceGift(id: PresentId): void;
   // Is the city being saved without trouble?
   isSaved(): boolean;
 }
@@ -81,7 +81,8 @@ export class GameSheets {
 
     const links = create('div', 'rows');
     if (city.hasGifts) {
-      const count = city.getGifts().filter(({state}) => state === 'earned').length;
+      const count = city.getGifts().filter(({state}) => state === 'earned').length +
+        (city.getLandfill().left > 0 ? 1 : 0);
       const link = createLink(strings.menuItems.gifts(count), this.openGifts);
       link.setAttribute('data-link', 'gifts');
       links.appendChild(link);
@@ -137,19 +138,22 @@ export class GameSheets {
     });
   }
 
-  // The city has just been given a building
-  openGift(id: GiftId) {
-    const page = makeGiftPage(getGift(id) as Gift, this.city.debt, this.tileImage, () => this.sheet.close(),
-                              () => this.placeGift(id));
-    this.sheet.open(page);
+  // The city has just been given a building, or landfill
+  openGift(id: PresentId) {
+    const {city, tileImage} = this;
+    const later = () => this.sheet.close();
+    const place = () => this.placeGift(id);
+    this.sheet.open(id === 'landfill' ? makeLandfillPage(city.getLandfill(), tileImage, later, place) :
+                    makeGiftPage(getGift(id) as Gift, city.debt, tileImage, later, place));
   }
 
   private openGifts = () => {
-    this.sheet.open({...makeGiftsPage(this.city.getGifts(), this.city.debt, this.tileImage, (id) => this.placeGift(id)),
-                     onBack: this.openMenu});
+    const {city, tileImage} = this;
+    const page = makeGiftsPage(city.getGifts(), city.getLandfill(), city.debt, tileImage, (id) => this.placeGift(id));
+    this.sheet.open({...page, onBack: this.openMenu});
   }
 
-  private placeGift(id: GiftId) {
+  private placeGift(id: PresentId) {
     this.sheet.close();
     this.listener.onPlaceGift(id);
   }

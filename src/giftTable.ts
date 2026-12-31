@@ -17,6 +17,9 @@
 export type GiftId = 'mayor-house' | 'library' | 'zoo' | 'police-hq' | 'fire-hq' | 'amusement-park' | 'expo' | 'monument' |
                      'clock-tower' | 'casino' | 'crab-statue' | 'bank';
 
+// Also given to the city, but not a building: the right to turn some water into land. See LANDFILL
+export type PresentId = GiftId | 'landfill';
+
 // What the city is measured by
 export type GiftMeasure = 'population' | 'year' | 'roads' | 'policeStations' | 'fireStations' | 'stadiums' | 'ports' |
                           'airports' | 'funds';
@@ -143,6 +146,14 @@ export const GIFTS: Gift[] = [
   },
 ];
 
+// Each time that the free land of the city falls below the next of the stages, it is given a few places. A place is water
+// of size by size tiles. It is used up when it is filled, and never comes back
+export const LANDFILL = {
+  places: 3,
+  size: 3,
+  stages: [1500, 1000, 500],
+};
+
 const giftsByTile: {[tile: number]: Gift} = {};
 GIFTS.forEach((gift) => {
   for (let i = 0; i < GIFT_SIZE * GIFT_SIZE; i++) {
@@ -159,6 +170,9 @@ export const isGiftTile = (tile: number): boolean => giftsByTile[tile] !== undef
 export const LOAN = GIFTS.map(({effects}) => effects.loan).filter((loan) => loan !== undefined)[0] as GiftLoan;
 
 export const getGift = (id: string): Gift | null => GIFTS.filter((gift) => gift.id === id)[0] || null;
+
+// One of these buildings, or the landfill
+export const isPresent = (id: string): id is PresentId => id === 'landfill' || getGift(id) !== null;
 
 // The tile in the middle carries the flag of a zone
 export const getGiftCentre = ({firstTile}: Gift): number => firstTile + GIFT_SIZE + 1;

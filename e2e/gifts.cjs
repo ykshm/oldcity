@@ -127,8 +127,8 @@ async function checkPlay(browser, url) {
   await setPaused(page, true);
   await toggleGifts(page);
   await openGifts(page);
-  check('list: has twelve buildings, none of them given yet', await page.locator('[data-gift]').count() === 12 &&
-        await page.locator('.giftState', {hasText: /^まだ$/}).count() === 12);
+  check('list: has twelve buildings and the landfill, none of them given yet', await page.locator('[data-gift]').count() === 13 &&
+        await page.locator('.giftState', {hasText: /^まだ$/}).count() === 13);
   check('list: tells how far the city is', (await page.locator('[data-gift="police-hq"]').innerText()).includes('警察署 3 / 3') &&
         (await page.locator('[data-gift="library"]').innerText()).includes('人口 0 / 5,000'));
   await closeSheet(page);
@@ -443,6 +443,7 @@ async function checkBank(browser, url) {
     gifts.earned = ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument',
                     'clock-tower', 'casino', 'crab-statue'];
     gifts.waiting = [];
+    gifts.landfill.stages = 3; // Some maps have little land
     gifts.counts.population = 10000;
     simulation.budget.setFunds(2000);
     simulation._cityTime += (6 - simulation._cityTime % 4) % 4; // The time of the month for it
@@ -580,6 +581,119 @@ async function checkBank(browser, url) {
 }
 
 
+// Turning water into land
+async function checkLandfill(browser, url) {
+  const s = await open(browser, url, DEVICES.iphoneSE);
+  const {page} = s;
+  await enable(page);
+  await page.reload();
+  await newCity(page);
+  await setPaused(page, true);
+  // A coast in the west, with 1,400 tiles of land, and a channel in the sea
+  await page.evaluate(() => {
+    const {map} = window.oldCity.city;
+    for (let y = 0; y < 100; y++)
+      for (let x = 0; x < 120; x++)
+        map.setTile(x, y, x < 14 ? 0 : x === 14 ? 17 : x === 30 ? 4 : 2, x === 14 ? 0x1000 : 0);
+  });
+  await lookAt(page, 20, 50);
+  await passMonths(page, 2);
+  await waitForPage(page, 'gift');
+  const LEFT = (count) => `残り ${count} 区画`;
+  check('landfill: is given when there is little land', await text(page, 'sheetTitle') === '埋立地をもらいました' &&
+        (await text(page, 'sheetBody')).includes('空き地が1,500、1,000、500マスを下回るごとに、3区画') &&
+        (await text(page, 'sheetBody')).includes(LEFT(3)), await text(page, 'sheetBody'));
+  await picture(page, 'show/landfill-given');
+  await pressFooter(page, '後で');
+  await openMenu(page);
+  check('landfill: the menu tells that there is something', (await link(page).innerText()).includes('置けるもの 1'));
+  await closeSheet(page);
+  await openGifts(page);
+  check('landfill: the list tells how much, and how much land there is', await stateOf(page, 'landfill') === LEFT(3) &&
+        (await page.locator('[data-gift="landfill"]').innerText()).includes('今の空き地 1,400マス') &&
+        await page.locator('.giftButton').count() === 1);
+  await page.locator('[data-gift="landfill"]').scrollIntoViewIfNeeded();
+  await picture(page, 'show/landfill-list');
+
+  await placeButton(page, 'landfill').tap();
+  await pause(GUARD);
+  await settled(page);
+  const money = await funds(page);
+  const before = await tiles(page);
+  await pressMap(page, 18, 50);
+  check('landfill: marks some water', await tool(page) === 'landfill' && await page.locator('#buildButton').isEnabled() &&
+        await text(page, 'buildButton') === '埋め立てる' && await text(page, 'planTitle') === '埋立地 $0', await text(page, 'planTitle'));
+  let faults = await checkLayout(page);
+  check('landfill: everything fits', faults.length === 0, faults.join('; '));
+  await picture(page, 'show/landfill-before');
+  await pressMap(page, 18, 50);
+  check('landfill: pressing the outline does nothing', await tiles(page) === before &&
+        (await text(page, 'noticeText')).includes('埋め立てる'), await text(page, 'noticeText'));
+
+  const isRefused = async () => await text(page, 'planNote') === '水の上だけに置けます' &&
+    await page.locator('#buildButton').isDisabled() && await text(page, 'buildButton') === '埋め立てる';
+  await pressMap(page, 14, 54);
+  check('landfill: partly on land, it is refused', await isRefused(), await text(page, 'planNote'));
+  await picture(page, 'show/landfill-refused');
+  await pressMap(page, 12, 46);
+  check('landfill: on land, it is refused', await isRefused());
+  await lookAt(page, 28, 50);
+  await pressMap(page, 29, 50);
+  check('landfill: on the channel, it is refused', await isRefused());
+
+  await lookAt(page, 20, 50);
+  await pressMap(page, 18, 50);
+  await page.locator('#buildButton').tap();
+  await pause(GUARD);
+  const after = (await tiles(page)).split(',');
+  const changed = before.split(',').reduce((all, tile, i) => tile === after[i] ? all :
+    [...all, `${i % 120},${Math.floor(i / 120)}:${tile}>${after[i]}`], []);
+  const expected = [49, 50, 51].reduce((all, y) => [...all, ...[17, 18, 19].map((x) => `${x},${y}:2>0`)], []);
+  check('landfill: turns nine tiles of water into land, for free', changed.join() === expected.join() &&
+        await funds(page) === money && await tool(page) === null, changed.join(' '));
+  await pause(1500);
+  await picture(page, 'show/landfill-after');
+  await openGifts(page);
+  check('landfill: there is one less', await stateOf(page, 'landfill') === LEFT(2));
+  await placeButton(page, 'landfill').tap();
+  await pause(GUARD);
+  await pressMap(page, 18, 51);
+  check('landfill: what is land now is no water', await isRefused());
+  await page.locator('#cancelPlanButton').tap();
+  await pause(GUARD);
+
+  await page.evaluate(() => window.oldCity.save());
+  await page.goto('about:blank');
+  await page.goto(url + '?debug=1');
+  await page.locator('#continueButton').tap();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  await setPaused(page, true);
+  await pause(GUARD);
+  check('landfill: the land is there after coming back', (await tiles(page)).split(',').join() === after.join());
+  for (const count of [2, 1]) {
+    await openGifts(page);
+    check(`landfill: ${count} left`, await stateOf(page, 'landfill') === LEFT(count));
+    await placeButton(page, 'landfill').tap();
+    await pause(GUARD);
+    await pressMap(page, 18, 50 + 3 * (3 - count));
+    await page.locator('#buildButton').tap();
+    await pause(GUARD);
+  }
+  await openGifts(page);
+  check('landfill: is used up', await stateOf(page, 'landfill') === LEFT(0) && await page.locator('.giftButton').count() === 0);
+  await closeSheet(page);
+  await openMenu(page);
+  check('landfill: the menu knows', !(await link(page).innerText()).includes('置けるもの'));
+  await closeSheet(page);
+
+  // It is land like any other
+  await page.locator('#toolbar [data-tool="zones"]').tap();
+  await pressMap(page, 18, 50);
+  check('landfill: can be built on', await page.locator('#buildButton').isEnabled());
+  await finish(s, 'landfill');
+}
+
+
 // A town that grows by itself, and the budget. Also takes the pictures for the owner
 async function checkTown(browser, url) {
   const s = await open(browser, url, TALL);
@@ -674,6 +788,7 @@ async function checkScreens(browser, url) {
       gifts.earned = ['mayor-house', 'zoo', 'amusement-park', 'expo', 'library'];
       gifts.counts = {airports: 1, fireStations: 2, policeStations: 1, population: 234560, ports: 1, roads: 12345, stadiums: 1};
       gifts.found = {library: false};
+      gifts.landfill = {left: 3, stages: 1};
       window.oldCity.city.map.putZone(20, 20, 969, 3);
       window.oldCity.city.map.putZone(30, 20, 960, 3);
     });
@@ -692,7 +807,7 @@ async function checkScreens(browser, url) {
     await report('list-end');
     await closeSheet(page);
     for (const id of ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument', 'clock-tower',
-                      'casino', 'crab-statue', 'bank']) {
+                      'casino', 'crab-statue', 'bank', 'landfill']) {
       await page.evaluate((i) => window.oldCity.sheets.openGift(i), id);
       await pause(GUARD);
       await report(`given-${id}`);
@@ -711,6 +826,7 @@ run(async (browser, url) => {
   await checkPlay(browser, url);
   await checkHighTiles(browser, url);
   await checkBank(browser, url);
+  await checkLandfill(browser, url);
   await checkTown(browser, url);
   await checkScreens(browser, url);
 });

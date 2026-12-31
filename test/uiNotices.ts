@@ -26,7 +26,7 @@ describe("announcements", () => {
             expect(strings.announcements[message]).toMatch(/[ぁ-ん]/);
             expect(getNoticeKind(message)).not.toBeNull();
         }
-        const gifts = GIFTS.map(({id}) => getGiftSubject(id));
+        const gifts = GIFTS.map(({id}) => id as string).concat("landfill").map(getGiftSubject);
         expect(Object.keys(strings.announcements).sort()).toEqual(Object.keys(Text.messageText).concat(gifts).sort());
     });
 

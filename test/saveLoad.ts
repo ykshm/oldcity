@@ -153,6 +153,22 @@ describe("saving and loading", () => {
         expect(again.map).toEqual(saveData.map);
     });
 
+    // The first version of the program to write these had neither the bank nor the landfill
+    it("should open a version 6 game with its gifts, without a loan and landfill", () => {
+        const saveData: any = {};
+        newSimulation(null).save(saveData);
+        saveData.gifts = {...saveData.gifts, earned: ["library", "casino"], landfill: {left: 0, stages: 0}, loan: null,
+                          waiting: ["crab-statue"]};
+        store.oldcityGame = JSON.stringify({...saveData, name: "Old", version: 6});
+
+        const again: any = {};
+        const {gifts} = newSimulation(modules.Storage.getSavedGame());
+        gifts.save(again);
+        expect(again.gifts).toEqual(saveData.gifts);
+        expect([gifts.debt, gifts.landfillStages, gifts.landfillLeft]).toEqual([null, 0, 0]);
+        expect(gifts.notePlaced("bank")).toBe(10000);
+    });
+
     // What a version of the program does with a game from a later one. It must not guess, as it can't read the tiles
     it("should refuse a game from a later version", () => {
         modules.Storage.saveGame({name: "Test"});

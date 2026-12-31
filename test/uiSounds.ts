@@ -29,6 +29,7 @@ describe("the table of sounds", () => {
 
     it("should have one for gifts", () => {
         GIFTS.forEach(({id}) => expect(getToolCue(id)).toEqual({sound: "a", speed: 1.3}));
+        expect(getToolCue("landfill")).toEqual({sound: "a", speed: 1.3});
     });
 
     it("should tell how fast time goes by the pitch", () => {

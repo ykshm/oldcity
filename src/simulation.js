@@ -558,7 +558,7 @@ Simulation.prototype._judgeGifts = function() {
   if ((this._cityTime & 3) !== 2)
     return;
 
-  var gift = this.gifts.judge(this.getDate().year, this.budget.totalFunds);
+  var gift = this.gifts.judge(this.getDate().year, this.budget.totalFunds, this._map);
   if (gift !== null)
     this._emitEvent(Messages.GIFT_EARNED, gift);
 };

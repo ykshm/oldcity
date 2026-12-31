@@ -5,10 +5,11 @@
  *
  */
 
-import { findGiftByTile, getGift, getGiftCentre, Gift, GiftId, GIFTS } from "../src/giftTable";
-import { findGiftsOnMap, Gifts } from "../src/gifts";
+import { findGiftByTile, getGift, getGiftCentre, Gift, GiftId, GIFTS, PresentId } from "../src/giftTable";
+import { countFreeLand, findGiftsOnMap, Gifts } from "../src/gifts";
 import * as F from "../src/tileFlags";
 import * as T from "../src/tileValues";
+import { Construction } from "../src/ui/construction";
 import { describeEffects } from "../src/ui/giftSheet";
 import { strings } from "../src/ui/strings";
 
@@ -28,9 +29,6 @@ const drawn = require("../scripts/art/gifts.json");
 const X = 41; // With this place in the middle, a building lies within one of the 4 by 4 blocks that measure the terrain
 const Y = 41;
 
-// As long as the city has more than the bank asks for
-const judge = (gifts: Gifts, year: number, funds: number = 20000) => gifts.judge(year, funds);
-
 const giftOf = (id: GiftId) => getGift(id) as Gift;
 
 const makeMap = () => {
@@ -42,6 +40,10 @@ const makeMap = () => {
     }
     return map;
 };
+
+// As long as the city has more than the bank asks for, and plenty of land
+const EMPTY_MAP = makeMap();
+const judge = (gifts: Gifts, year: number, funds: number = 20000, map: any = EMPTY_MAP) => gifts.judge(year, funds, map);
 
 const simulate = (map: any, saved: any = null) =>
     new Simulation(map, Simulation.LEVEL_MED, Simulation.SPEED_MED, saved);
@@ -160,7 +162,7 @@ describe("earning gifts", () => {
         const all = (counts: any, inYear: number) => {
             const gifts = makeGifts();
             gifts.endScan(censusOf(counts));
-            const given: Array<GiftId | null> = [];
+            const given: Array<PresentId | null> = [];
             for (let i = 0; i < GIFTS.length + 1; i++) {
                 given.push(judge(gifts, inYear));
             }
@@ -174,7 +176,7 @@ describe("earning gifts", () => {
         const isGiven = (population: number, funds: number) => {
             const gifts = makeGifts();
             gifts.endScan(censusOf(people(population)));
-            const given: Array<GiftId | null> = [];
+            const given: Array<PresentId | null> = [];
             for (let i = 0; i < GIFTS.length + 1; i++) {
                 given.push(judge(gifts, 1900, funds));
             }
@@ -692,22 +694,22 @@ describe("the loan of the bank", () => {
     it("should be paid once a year in a city, with the bank there or not, and gifts enabled or not", () => {
         const map = makeMap();
         const simulation = simulate(map);
-        for (let x = 10; x < 40; x += 3) {
-            map.putZone(x, 10, T.HOUSE + 4, 3); // Some residents
-            map.putZone(x, 13, T.RZB + 9 * 8, 3);
-        }
+        // They would leave, as there is no power
+        const runWithResidents = (months: number) => {
+            for (let i = 0; i < months; i++) {
+                for (let x = 10; x < 40; x += 3) {
+                    map.putZone(x, 13, T.RZB + 9 * 15, 3);
+                }
+                run(simulation, 1);
+            }
+        };
         simulation.budget.setFunds(20000);
         place(map, "bank");
         simulation.gifts.notePlaced("bank");
-        run(simulation, 12);
-        const first = simulation.gifts.debt;
-        expect(first).toBe(10000);
+        runWithResidents(12);
+        expect(simulation.gifts.debt).toBe(10000);
         map.setTile(X, Y, T.RUBBLE, F.BULLBIT);
-        run(simulation, 11);
-        for (let x = 10; x < 40; x += 3) {
-            map.putZone(x, 13, T.RZB + 9 * 8, 3);
-        }
-        run(simulation, 1);
+        runWithResidents(12);
         expect(simulation.gifts.enabled).toBe(false);
         expect(simulation.gifts.debt).toBe(9500);
     });
@@ -723,6 +725,233 @@ describe("the loan of the bank", () => {
         expect(loaded.gifts.repay(5000)).toBe(500);
         // Not in what was read
         expect(data.gifts.loan).toEqual({remaining: 9123});
+    });
+});
+
+describe("the landfill", () => {
+    beforeEach(() => BaseTool.setAutoBulldoze(true));
+    afterEach(() => jest.restoreAllMocks());
+
+    const fill = (map: any, left: number, top: number, right: number, bottom: number, tile: number, flags: number = 0) => {
+        for (let x = left; x <= right; x++) {
+            for (let y = top; y <= bottom; y++) {
+                map.setTile(x, y, tile, flags);
+            }
+        }
+    };
+    // A map of nothing but water, except for this much land
+    const makeSea = (land: number) => {
+        const map = makeMap();
+        for (let i = land; i < 12000; i++) {
+            map.setTile(i % 120, Math.floor(i / 120), T.RIVER, 0);
+        }
+        return map;
+    };
+    const makeGifts = () => {
+        const gifts = new Gifts();
+        gifts.enabled = true;
+        return gifts;
+    };
+    const stateOf = (gifts: Gifts) => [gifts.landfillStages, gifts.landfillLeft];
+
+    it("should count land that is bare, or has trees or rubble, but no parks", () => {
+        const map = makeSea(0);
+        expect(countFreeLand(map)).toBe(0);
+        for (let tile = 0; tile < T.TILE_COUNT; tile++) {
+            map.setTile(tile % 120, Math.floor(tile / 120), tile, tile === 30 ? F.BULLBIT | F.BURNBIT : 0);
+        }
+        expect(countFreeLand(map)).toBe(1 + 19 + 4);
+        const counted = Array.from({length: T.TILE_COUNT}, (_, tile) => tile).filter((tile) => {
+            const single = makeSea(0);
+            single.setTile(5, 5, tile, 0);
+            return countFreeLand(single) === 1;
+        });
+        expect(counted).toEqual([0, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 44, 45, 46, 47]);
+    });
+
+    it("should not draw any random numbers", () => {
+        const random = jest.spyOn(Math, "random");
+        const gifts = makeGifts();
+        judge(gifts, 1900, 20000, makeSea(400));
+        expect(random).not.toHaveBeenCalled();
+    });
+
+    it("should come each time that the free land falls below the next stage, three places at a time", () => {
+        const gifts = makeGifts();
+        const month = (land: number) => judge(gifts, 1900, 20000, makeSea(land));
+        expect([month(1501), month(1500)]).toEqual([null, null]);
+        expect(month(1499)).toBe("landfill");
+        expect(stateOf(gifts)).toEqual([1, 3]);
+        expect([month(1499), month(1000)]).toEqual([null, null]);
+        // More land doesn't take it back, and coming down again doesn't bring it again
+        expect([month(5000), month(1200)]).toEqual([null, null]);
+        expect(month(999)).toBe("landfill");
+        expect(month(500)).toBeNull();
+        expect(month(499)).toBe("landfill");
+        expect(stateOf(gifts)).toEqual([3, 9]);
+        expect([month(5000), month(1499), month(0)]).toEqual([null, null, null]);
+        expect(stateOf(gifts)).toEqual([3, 9]);
+        expect(gifts.isEarned("landfill" as any)).toBe(false);
+    });
+
+    it("should come one a month if there are several stages at once, and after the buildings", () => {
+        const gifts = makeGifts();
+        gifts.endScan(censusOf({policeStationPop: 3}));
+        const small = makeSea(499);
+        expect(judge(gifts, 1900, 20000, small)).toBe("police-hq");
+        // They were due then, whatever the land is now
+        expect([1, 2, 3, 4].map(() => judge(gifts, 1900))).toEqual(["landfill", "landfill", "landfill", null]);
+        expect(stateOf(gifts)).toEqual([3, 9]);
+    });
+
+    it("should only come if enabled", () => {
+        const gifts = new Gifts();
+        expect(judge(gifts, 1900, 20000, makeSea(0))).toBeNull();
+        gifts.enabled = true;
+        expect(judge(gifts, 1900, 20000, makeSea(0))).toBe("landfill");
+    });
+
+    it("should happen in a city", () => {
+        const simulation = simulate(makeSea(1100));
+        const news: any[] = [];
+        simulation.addEventListener(Messages.GIFT_EARNED, (id: any) => news.push(id));
+        run(simulation, 2);
+        simulation.gifts.enabled = true;
+        run(simulation, 2);
+        expect(news).toEqual(["landfill"]);
+    });
+
+    it("should have one less for each that is placed", () => {
+        const gifts = makeGifts();
+        judge(gifts, 1900, 20000, makeSea(1400));
+        expect([gifts.notePlaced("landfill"), gifts.landfillLeft]).toEqual([0, 2]);
+        gifts.notePlaced("landfill");
+        gifts.notePlaced("landfill");
+        gifts.notePlaced("landfill");
+        expect(stateOf(gifts)).toEqual([1, 0]);
+    });
+
+    // Tries it in the middle of the water
+    const tryOn = (change: (map: any) => void, place: {x: number, y: number} = {x: X, y: Y}) => {
+        const map = makeSea(0);
+        change(map);
+        const read = () => Array.from({length: 12000}, (_, i) => map.getTile(i % 120, Math.floor(i / 120)).getRawValue());
+        const before = read();
+        const budget = {spend: jest.fn(), totalFunds: 0};
+        const construction = new Construction(map, budget);
+        const plan = construction.preview("landfill", [place]);
+        expect(read()).toEqual(before);
+        construction.build("landfill", [place]);
+        const changed: string[] = [];
+        read().forEach((tile, i) => {
+            if (tile !== before[i]) {
+                changed.push([i % 120 - place.x, Math.floor(i / 120) - place.y, tile].join());
+            }
+        });
+        return {changed, cost: plan.cost, spent: budget.spend.mock.calls.length > 0 ? budget.spend.mock.calls[0][0] : null,
+                verdict: plan.verdict};
+    };
+    const NINE = ["-1,-1,0", "0,-1,0", "1,-1,0", "-1,0,0", "0,0,0", "1,0,0", "-1,1,0", "0,1,0", "1,1,0"];
+    const DONE = {changed: NINE, cost: 0, spent: 0, verdict: "ok"};
+    const REFUSED = {changed: [], cost: 0, spent: null, verdict: "notWater"};
+
+    it("should turn water and its banks into land for free, and leave everything around alone", () => {
+        expect(tryOn(() => undefined)).toEqual(DONE);
+        for (let bank = T.FIRSTRIVEDGE; bank <= T.LASTRIVEDGE; bank++) {
+            expect(tryOn((map) => map.setTile(X, Y, bank, F.BULLBIT))).toEqual(DONE);
+        }
+        // Next to a road, which must not try to connect, banks and the channel
+        expect(tryOn((map) => {
+            fill(map, X - 2, Y - 2, X - 2, Y + 2, T.ROADS + 1, F.BULLBIT | F.BURNBIT);
+            fill(map, X - 1, Y - 2, X + 2, Y - 2, 13, F.BULLBIT);
+            fill(map, X + 2, Y - 1, X + 2, Y + 2, T.CHANNEL);
+        })).toEqual(DONE);
+        // Whether the bulldozer works by itself doesn't matter
+        BaseTool.setAutoBulldoze(false);
+        expect(tryOn((map) => map.setTile(X, Y, 9, F.BULLBIT))).toEqual(DONE);
+    });
+
+    it.each([["land", T.DIRT], ["trees", 37], ["rubble", T.RUBBLE], ["a channel", T.CHANNEL], ["a bridge", T.HBRIDGE],
+             ["another bridge", T.VBRIDGE], ["an open bridge", T.BRWV], ["a railway", T.HRAIL], ["another railway", T.VRAIL],
+             ["a wire", T.HPOWER], ["another wire", T.VPOWER], ["a road", T.ROADS], ["a flood", T.FLOOD],
+             ["a building", 1028]] as Array<[string, number]>)("should not work with %s among it", (_, tile) => {
+        for (const [dx, dy] of [[0, 0], [-1, -1], [1, 1], [1, -1]]) {
+            expect(tryOn((map) => map.setTile(X + dx, Y + dy, tile, tile > 47 ? F.BULLBIT | F.BURNBIT : 0))).toEqual(REFUSED);
+        }
+        // Next to it, it is no obstacle
+        expect(tryOn((map) => map.setTile(X + 2, Y, tile, 0))).toEqual(DONE);
+    });
+
+    it("should not reach beyond the map", () => {
+        for (const [x, y] of [[0, 5], [119, 5], [5, 0], [5, 99]]) {
+            const map = makeSea(0);
+            const tool = GameTools(map).landfill;
+            tool.doTool(x, y);
+            expect(tool.modifyIfEnoughFunding({spend: () => undefined, totalFunds: 0})).toBe(false);
+        }
+        expect(tryOn(() => undefined, {x: 118, y: 98})).toEqual(DONE);
+    });
+
+    it("should not make a difference to ships on a channel that leads from one end of the map to another", () => {
+        const sail = (hasLandfill: boolean) => {
+            const map = makeSea(0);
+            // A channel with some turns, from one end of the map to another
+            fill(map, 0, 20, 60, 20, T.CHANNEL);
+            fill(map, 60, 20, 60, 70, T.CHANNEL);
+            fill(map, 60, 70, 119, 70, T.CHANNEL);
+            if (hasLandfill) {
+                const {landfill} = GameTools(map);
+                for (const [x, y] of [[20, 18], [23, 22], [40, 18], [58, 40], [62, 43], [80, 68], [90, 72]]) {
+                    landfill.doTool(x, y);
+                    expect(landfill.modifyIfEnoughFunding({spend: () => undefined, totalFunds: 0})).toBe(true);
+                }
+            }
+            const simulation = simulate(map);
+            const {spriteManager} = simulation;
+            let seed = 5;
+            jest.spyOn(Math, "random").mockImplementation(() => {
+                seed = seed * 16807 % 2147483647;
+                return seed / 2147483647;
+            });
+            // It doesn't come every time
+            while (spriteManager.spriteList.length === 0) {
+                spriteManager.generateShip();
+            }
+            const log: string[] = [];
+            for (let i = 0; i < 1500; i++) {
+                spriteManager.moveObjects(simulation._constructSimData());
+                log.push(spriteManager.spriteList.map((sprite: any) => [sprite.type, sprite.x, sprite.y, sprite.frame].join()).join(";"));
+            }
+            jest.restoreAllMocks();
+            return log;
+        };
+        const log = sail(false);
+        expect(new Set(log).size).toBeGreaterThan(500);
+        expect(sail(true)).toEqual(log);
+    });
+
+    it("should be saved", () => {
+        const map = makeSea(400);
+        const simulation = simulate(map);
+        simulation.gifts.enabled = true;
+        expect(judge(simulation.gifts, 1900, 20000, map)).toBe("landfill");
+        simulation.gifts.notePlaced("landfill");
+        const data = saveOf(simulation);
+        expect(data.gifts).toMatchObject({landfill: {left: 2, stages: 1}, waiting: ["landfill", "landfill"]});
+
+        const loaded = simulate(new GameMap(120, 100), data);
+        loaded.load(data); // As the game does, see City
+        expect(saveOf(loaded).gifts).toEqual(data.gifts);
+        loaded.gifts.enabled = true;
+        expect([1, 2, 3].map(() => judge(loaded.gifts, 1900, 20000, map))).toEqual(["landfill", "landfill", null]);
+        expect(stateOf(loaded.gifts)).toEqual([3, 8]);
+
+        // More than there are
+        data.gifts.waiting = ["landfill", "zoo", "landfill", "landfill", "zoo"];
+        const {gifts} = simulate(new GameMap(120, 100), data);
+        const saved: any = {};
+        gifts.save(saved);
+        expect(saved.gifts.waiting).toEqual(["landfill", "zoo", "landfill"]);
     });
 });
 

@@ -5,7 +5,7 @@
  *
  */
 
-import { GiftId, GiftLoan, GiftMeasure, GiftRequirement } from '../giftTable';
+import { GiftLoan, GiftMeasure, GiftRequirement, PresentId } from '../giftTable';
 import * as Messages from '../messages';
 import { getGiftSubject } from './notices';
 import { ScreenInfo } from './screenInfo';
@@ -18,8 +18,8 @@ const groupDigits = (n: number) => Math.round(Math.abs(n)).toString().replace(/\
 const MINUS = '−';
 const signOf = (n: number) => Math.round(n) < 0 ? MINUS : Math.round(n) > 0 ? '+' : '';
 
-// scripts/art/gifts.json has these too
-const GIFT_NAMES: {[id in GiftId]: string} = {
+// scripts/art/gifts.json has these too, except for the landfill
+const GIFT_NAMES: {[id in PresentId]: string} = {
   'amusement-park': '遊園地',
   'bank': '銀行',
   'casino': 'カジノ',
@@ -27,6 +27,7 @@ const GIFT_NAMES: {[id in GiftId]: string} = {
   'crab-statue': 'カニの像',
   'expo': '博覧会場',
   'fire-hq': '消防本部',
+  'landfill': '埋立地',
   'library': '図書館',
   'mayor-house': '市長公邸',
   'monument': '記念塔',
@@ -35,7 +36,7 @@ const GIFT_NAMES: {[id in GiftId]: string} = {
 };
 const giftEarned = (name: string) => `${name}をもらいました`;
 const giftAnnouncements: {[subject: string]: string} = {};
-(Object.keys(GIFT_NAMES) as GiftId[]).forEach((id) => {
+(Object.keys(GIFT_NAMES) as PresentId[]).forEach((id) => {
   giftAnnouncements[getGiftSubject(id)] = giftEarned(GIFT_NAMES[id]);
 });
 
@@ -370,7 +371,18 @@ export const strings = {
     debt: (remaining: number, payment: number) => remaining === 0 ? '返済は終わりました' :
       `返済の残り $${groupDigits(remaining)}(毎年 $${groupDigits(payment)})`,
     placeHint: '場所を選んで「建てる」を押してください',
-    useBuildButton: 'プレゼントは「建てる」ボタンで建てます',
+    useBuildButton: (isLandfill: boolean) => isLandfill ? '「埋め立てる」ボタンで埋め立てます' :
+      'プレゼントは「建てる」ボタンで建てます',
+    landfill: {
+      left: (count: number) => `残り ${count} 区画`,
+      requirement: (stages: number[], places: number, freeLand: number | null) => [
+        `空き地が${stages.map(groupDigits).join('、')}マスを下回るごとに、${places}区画`,
+      ].concat(freeLand === null ? [] : `今の空き地 ${groupDigits(freeLand)}マス`),
+      effects: ['水を3×3マスずつ平地にする', '船の通る水路は埋められない'],
+      build: '埋め立てる',
+      placeHint: '水の上で場所を選んで「埋め立てる」を押してください',
+      waterOnly: '水の上だけに置けます',
+    },
   },
 
   // For finding out what is wrong with the display from a screenshot

@@ -72,6 +72,8 @@ export class MapLabels {
       if (end !== null) {
         notes.push(tool === 'bulldozer' ? strings.nothingToClear : strings.alreadyThere);
       }
+    } else if (plan.verdict === 'notWater') {
+      notes.push(strings.gifts.landfill.waterOnly);
     } else if (plan.verdict === 'blocked') {
       notes.push(strings.cannotBuild);
     } else if (plan.blockedCount > 0) {
