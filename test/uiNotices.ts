@@ -183,8 +183,13 @@ describe("inspecting a place", () => {
             expect(strings.zones[zones[tile]]).toBeDefined();
         }
         expect([0, 2, 37, 66, 150, 208, 226, 409, 418, 427, 616, 716, 765, 774, 816, 840, 862, 1055].map((t) => zones[t]))
-            .toEqual(["clear", "water", "trees", "road", "road", "wire", "rail", "hospital", "hospital", "commercial",
+            .toEqual(["clear", "water", "trees", "road", "road", "wire", "rail", "hospital", "school", "commercial",
                       "industrial", "airport", "fireStation", "police", "nuclear", "park", "rubble", "gift"]);
+
+        const schools = Object.keys(zones).map(Number).filter((tile) => zones[tile] === "school");
+        expect(schools).toEqual([414, 415, 416, 417, 418, 419, 420, 421, 422]);
+        expect(strings.zones.school).toBe("学校");
+        expect(JSON.stringify(strings)).not.toMatch(/教会|church/i);
     });
 });
 

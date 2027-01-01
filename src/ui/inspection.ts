@@ -7,7 +7,7 @@
 
 import { findGiftByTile, GiftId, isGiftTile } from '../giftTable';
 import { QueryTool as UntypedQueryTool } from '../queryTool';
-import { COMBASE, HOSPITALBASE, LASTTINYEXP, TINYEXP } from '../tileValues';
+import { CHURCHBASE, COMBASE, HOSPITALBASE, LASTTINYEXP, TINYEXP } from '../tileValues';
 
 /*
  * What is known about a place on the map.
@@ -60,8 +60,12 @@ function findSpecialZone(tile: number): string | null {
   if (isGiftTile(tile)) {
     return 'gift';
   }
-  if (tile >= HOSPITALBASE && tile < COMBASE) {
+  if (tile >= HOSPITALBASE && tile < CHURCHBASE) {
     return 'hospital';
+  }
+  // The church of the original. This game shows it as a school (decided by the owner on 2027-01-01)
+  if (tile >= CHURCHBASE && tile < COMBASE) {
+    return 'school';
   }
   return tile >= TINYEXP && tile <= LASTTINYEXP ? 'rubble' : null;
 }

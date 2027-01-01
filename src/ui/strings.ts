@@ -163,6 +163,7 @@ export const strings = {
     residential: '住宅地',
     road: '道路',
     rubble: 'がれき',
+    school: '学校',
     stadium: 'スタジアム',
     trees: '木',
     water: '水面',
