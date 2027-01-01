@@ -61,6 +61,27 @@ var moveClockTower = function(savedGame) {
 };
 
 
+// Up to version 7, amusement parks and casinos were given one by one, for reasons of their own. Now the city is given the
+// right to build either of them, up to three times. It keeps as many as it has on its map, or has been given before
+var shareLeisure = function(savedGame) {
+  var gifts = savedGame.gifts;
+  var share = function(ids) {
+    return (ids || []).map(function(id) { return id === 'amusement-park' || id === 'casino' ? 'leisure' : id; });
+  };
+  var isLeisure = function(id) { return id === 'leisure'; };
+  var CENTRES_IN_VERSION_7 = [1005, 1037];
+  var onMap = (savedGame.map || []).filter(function(tile) {
+    return tile.value >= 0 && CENTRES_IN_VERSION_7.indexOf(unpackValue(tile.value)) !== -1;
+  }).length;
+
+  var earned = share(gifts.earned);
+  while (earned.filter(isLeisure).length < Math.min(onMap, 3))
+    earned.push('leisure');
+
+  savedGame.gifts = Object.assign({}, gifts, {earned: earned, waiting: share(gifts.waiting)});
+};
+
+
 var transitionOldSave = function(savedGame) {
   switch (savedGame.version) {
     case 1:
@@ -89,6 +110,10 @@ var transitionOldSave = function(savedGame) {
       /* falls through */
     case 6:
       moveClockTower(savedGame);
+
+      /* falls through */
+    case 7:
+      shareLeisure(savedGame);
 
       break;
 
@@ -120,7 +145,7 @@ var Storage = {
 };
 
 
-Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(7));
+Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(8));
 Object.defineProperty(Storage, 'KEY', MiscUtils.makeConstantDescriptor('oldcityGame'));
 Object.defineProperty(Storage, 'canStore', MiscUtils.makeConstantDescriptor(canStore()));
 

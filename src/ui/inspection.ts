@@ -5,7 +5,7 @@
  *
  */
 
-import { findGiftByTile, GiftId, isGiftTile } from '../giftTable';
+import { findGiftByTile, GiftBuildingId, isGiftTile } from '../giftTable';
 import { QueryTool as UntypedQueryTool } from '../queryTool';
 import { CHURCHBASE, COMBASE, HOSPITALBASE, LASTTINYEXP, TINYEXP } from '../tileValues';
 
@@ -19,7 +19,7 @@ const QueryTool = UntypedQueryTool as any;
 export interface Inspection {
   zone: string;
   // Which one, if the zone is "gift"
-  gift: GiftId | null;
+  gift: GiftBuildingId | null;
   // What the city owes the bank, or null if it has never borrowed
   debt: number | null;
   density: number;

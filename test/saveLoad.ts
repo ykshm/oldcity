@@ -164,7 +164,7 @@ describe("saving and loading", () => {
         const again: any = {};
         const {gifts} = newSimulation(modules.Storage.getSavedGame());
         gifts.save(again);
-        expect(again.gifts).toEqual(saveData.gifts);
+        expect(again.gifts).toEqual({...saveData.gifts, earned: ["library", "leisure"]});
         expect([gifts.debt, gifts.landfillStages, gifts.landfillLeft]).toEqual([null, 0, 0]);
         expect(gifts.notePlaced("bank")).toBe(10000);
     });
@@ -212,6 +212,66 @@ describe("saving and loading", () => {
         expect(load().getTileValue(20, 20)).toBe(1055);
     });
 
+    describe("amusement parks and casinos, which are now given together", () => {
+        const PARK = 1005;
+        const CASINO = 1037;
+        // centres: what is on the map. Returns what the city has after opening it
+        const open = (version: number, earned: string[], waiting: string[], centres: number[], flags: number = 0) => {
+            const simulation = newSimulation(null);
+            for (let x = 0; x < 120; x++) {
+                for (let y = 8; y < 13; y++) {
+                    simulation._map.setTile(x, y, 0, 0);
+                }
+            }
+            centres.forEach((centre, i) => {
+                simulation._map.putZone(10 + 4 * i, 10, centre, 3);
+                simulation._map.addTileFlags(10 + 4 * i, 10, flags);
+            });
+            const saveData: any = {};
+            simulation.save(saveData);
+            saveData.gifts = {...saveData.gifts, earned, waiting};
+            store.oldcityGame = JSON.stringify({...saveData, version});
+            const saved = modules.Storage.getSavedGame();
+            const loaded = newSimulation(saved);
+            loaded.load(saved); // As the game does, see City
+            const again: any = {};
+            loaded.save(again);
+            return [again.gifts.earned, again.gifts.waiting];
+        };
+
+        it.each([5, 6, 7])("should be counted in a version %s game", (version) => {
+            expect(open(version, [], [], [])).toEqual([[], []]);
+            expect(open(version, ["amusement-park"], [], [PARK])).toEqual([["leisure"], []]);
+            expect(open(version, ["amusement-park"], [], [])).toEqual([["leisure"], []]);
+            expect(open(version, ["zoo", "casino", "expo", "amusement-park"], [], [PARK]))
+                .toEqual([["zoo", "leisure", "expo", "leisure"], []]);
+            expect(open(version, ["casino"], ["fire-hq", "amusement-park"], [CASINO]))
+                .toEqual([["leisure"], ["fire-hq", "leisure"]]);
+        });
+
+        it("should be counted on the map if there are more, up to three", () => {
+            expect(open(7, [], [], [PARK, CASINO])).toEqual([["leisure", "leisure"], []]);
+            expect(open(7, ["zoo", "casino"], [], [CASINO, CASINO])).toEqual([["zoo", "leisure", "leisure"], []]);
+            expect(open(7, ["casino"], ["amusement-park"], [PARK, PARK, CASINO, CASINO])).toEqual([["leisure", "leisure", "leisure"], []]);
+            // With and without power
+            expect(open(7, [], [], [PARK], require("../src/tileFlags").POWERBIT)).toEqual([["leisure"], []]);
+            // Only once
+            expect(open(8, ["leisure"], [], [PARK, CASINO])).toEqual([["leisure"], []]);
+        });
+
+        it("should leave the other gifts to the city, as one of each", () => {
+            const earned = ["police-hq", "fire-hq", "zoo", "expo", "monument", "crab-statue", "library", "mayor-house", "clock-tower", "bank"];
+            expect(open(7, earned, [], [])).toEqual([earned, []]);
+            const saved = modules.Storage.getSavedGame();
+            const {gifts} = newSimulation(saved);
+            gifts.enabled = true;
+            earned.forEach((id) => expect(gifts.getGiven(id)).toBe(1));
+            // No more of them before the city is large enough for the second
+            const map = {getTileValue: () => 0, height: 100, width: 120};
+            expect(gifts.judge(1900, 20000, map)).toBeNull();
+        });
+    });
+
     // What a version of the program does with a game from a later one. It must not guess, as it can't read the tiles
     it("should refuse a game from a later version", () => {
         modules.Storage.saveGame({name: "Test"});
@@ -222,9 +282,9 @@ describe("saving and loading", () => {
         expect(JSON.parse(store.oldcityGame)).toEqual({...saved, version: saved.version + 1});
     });
 
-    it("should store games as version 7", () => {
+    it("should store games as version 8", () => {
         modules.Storage.saveGame({name: "Test"});
-        expect(JSON.parse(store.oldcityGame).version).toBe(7);
+        expect(JSON.parse(store.oldcityGame).version).toBe(8);
     });
 
     it("should reject an unknown version", () => {

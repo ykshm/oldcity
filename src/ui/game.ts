@@ -5,7 +5,7 @@
  *
  */
 
-import { isPresent, PresentId } from '../giftTable';
+import { GiftToolId, isGiftTool, PresentId } from '../giftTable';
 import { EARTHQUAKE, WELCOME } from '../messages';
 import { AutoSave } from './autoSave';
 import { Camera } from './camera';
@@ -437,7 +437,7 @@ export class Game {
     const built = this.placement.build();
     if (built !== null) {
       if (isGift) {
-        this.city.notePlacedGift(built.tool as PresentId);
+        this.city.notePlacedGift(built.tool as GiftToolId);
       }
       this.marks.celebrate(built, now);
       sounds.play(getToolCue(built.tool));
@@ -484,12 +484,12 @@ export class Game {
 
   private get isGiftChosen(): boolean {
     const {tool} = this.placement;
-    return tool !== null && isPresent(tool);
+    return tool !== null && isGiftTool(tool);
   }
 
   // Marks a place in the middle of the screen, to be moved from there. There is no button for these at the bottom, so this
   // is also what shows that something is about to be built, and how to stop
-  private placeGift(id: PresentId) {
+  private placeGift(id: GiftToolId) {
     if (!this.city.canPlaceGift(id)) {
       return;
     }
@@ -507,7 +507,7 @@ export class Game {
   // Gifts may have been disabled in the meantime
   private checkGifts() {
     const {tool} = this.placement;
-    if (this.isGiftChosen && !this.city.canPlaceGift(tool as PresentId)) {
+    if (this.isGiftChosen && !this.city.canPlaceGift(tool as GiftToolId)) {
       this.selectTool(null);
     }
     if (!this.city.hasGifts) {

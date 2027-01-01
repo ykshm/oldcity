@@ -231,10 +231,10 @@ var pollutionTerrainLandValueScan = function(map, census, blockMaps) {
             continue;
           }
 
-          var gift = findGiftByTile(tileValue);
-          if (gift !== null && gift.effects.landValue) {
+          var building = findGiftByTile(tileValue);
+          if (building !== null && building.effects.landValue) {
             // Some of the buildings that the city is given are as good to live near as a park, or better
-            tempMap3.worldSet(mapX, mapY, tempMap3.worldGet(mapX, mapY) + gift.effects.landValue);
+            tempMap3.worldSet(mapX, mapY, tempMap3.worldGet(mapX, mapY) + building.effects.landValue);
           }
 
           pollutionLevel += getPollutionValue(tileValue);

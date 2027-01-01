@@ -11,7 +11,7 @@ import { byId, setText, setVisible } from './dom';
 import { Inspection } from './inspection';
 import { overlaps, placeLabel, Size } from './labelLayout';
 import { Placement } from './placement';
-import { getGift, Gift } from '../giftTable';
+import { getGiftBuilding, GiftBuilding } from '../giftTable';
 import { describeEffects } from './giftSheet';
 import { strings } from './strings';
 
@@ -107,7 +107,7 @@ export class MapLabels {
       return;
     }
 
-    const gift = found.gift === null ? null : getGift(found.gift) as Gift;
+    const gift = found.gift === null ? null : getGiftBuilding(found.gift) as GiftBuilding;
     setText(byId('inspectedZone'), gift === null ? strings.zones[found.zone] : strings.gifts.names[gift.id]);
     const note = byId('inspectedNote');
     const effects = gift === null ? '' : describeEffects(gift, found.debt).join('\n');

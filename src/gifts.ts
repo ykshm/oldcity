@@ -6,7 +6,8 @@
  */
 
 import { EmergencyServices } from './emergencyServices.js';
-import { findGiftByTile, getGift, getGiftCentre, getStages, Gift, GiftId, GiftMeasure, GiftRequirement, GIFTS, LANDFILL, LOAN, PresentId } from './giftTable';
+import { findGiftByTile, getGift, getGiftBuilding, getGiftCentre, getStages, Gift, GIFT_BUILDINGS, GiftBuilding, GiftBuildingId,
+         GiftId, GiftMeasure, GiftRequirement, GIFTS, GiftToolId, LANDFILL, LOAN, PresentId } from './giftTable';
 import { DIRT, LASTRUBBLE, RUBBLE, WOODS_HIGH, WOODS_LOW } from './tileValues';
 
 /*
@@ -89,17 +90,17 @@ export class Gifts {
     mapScanner.addAction((tile: any) => isCentre(tile.getValue()), giftFound);
   }
 
-  note(id: GiftId, isPowered: boolean) {
+  note(id: GiftBuildingId, isPowered: boolean) {
     addTo(this.scanned, id, isPowered);
   }
 
   // What the buildings bring in each year
   get income(): number {
-    return this.sumPowered((gift) => gift.effects.income);
+    return this.sumPowered(({effects}) => effects.income);
   }
 
   // Whether all of them are. Null if there is none, or it was built just now
-  isPowered(id: GiftId): boolean | null {
+  isPowered(id: GiftBuildingId): boolean | null {
     return id in this.found ? this.found[id].powered === this.found[id].count : null;
   }
 
@@ -107,7 +108,7 @@ export class Gifts {
     return this.getGiven(id) > 0;
   }
 
-  // How many the city has been given so far, wherever they are now
+  // How many the city has been given so far, wherever they are now, and whichever of two the player has chosen
   getGiven(id: GiftId): number {
     return countOf(this.earned, id);
   }
@@ -118,12 +119,12 @@ export class Gifts {
   }
 
   // Call when one has been built. Returns the money that comes with it, which is up to the caller to hand over
-  notePlaced(id: PresentId): number {
+  notePlaced(id: GiftToolId): number {
     if (id === 'landfill') {
       this.landfill.left = Math.max(0, this.landfill.left - 1);
       return 0;
     }
-    const {loan} = (getGift(id) as Gift).effects;
+    const {loan} = (getGiftBuilding(id) as GiftBuilding).effects;
     if (loan === undefined || this.loan !== null) {
       return 0;
     }
@@ -225,14 +226,14 @@ export class Gifts {
     findGiftsOnMap(map).forEach(({id, isPowered}) => addTo(this.found, id, isPowered));
   }
 
-  private sumPowered(getValue: (gift: Gift) => number | undefined): number {
-    return GIFTS.reduce((sum, gift) => gift.id in this.found ?
-      sum + this.found[gift.id].powered * (getValue(gift) || 0) : sum, 0);
+  private sumPowered(getValue: (building: GiftBuilding) => number | undefined): number {
+    return GIFT_BUILDINGS.reduce((sum, building) => building.id in this.found ?
+      sum + this.found[building.id].powered * (getValue(building) || 0) : sum, 0);
   }
 }
 
 
-function addTo(found: Found, id: GiftId, isPowered: boolean) {
+function addTo(found: Found, id: GiftBuildingId, isPowered: boolean) {
   const {count, powered} = found[id] || {count: 0, powered: 0};
   found[id] = {count: count + 1, powered: powered + (isPowered ? 1 : 0)};
 }
@@ -242,8 +243,8 @@ const countOf = (ids: string[], wanted: string): number => ids.filter((id) => id
 
 
 function isCentre(tile: number): boolean {
-  const gift = findGiftByTile(tile);
-  return gift !== null && getGiftCentre(gift) === tile;
+  const building = findGiftByTile(tile);
+  return building !== null && getGiftCentre(building) === tile;
 }
 
 
@@ -268,7 +269,7 @@ function countFrom(census: any): Counts {
 
 // What the scan of the map does when it comes to the middle of one of the buildings
 function giftFound(map: GameMap, x: number, y: number, simData: any) {
-  const {effects, id} = findGiftByTile(map.getTileValue(x, y)) as Gift;
+  const {effects, id} = findGiftByTile(map.getTileValue(x, y)) as GiftBuilding;
   const isPowered = map.getTile(x, y).isPowered();
   simData.gifts.note(id, isPowered);
   if (effects.police) {
@@ -299,13 +300,13 @@ export function countFreeLand(map: GameMap): number {
 
 
 // Looks at the map itself, so it is right even between two scans. A building whose middle is gone doesn't count
-export function findGiftsOnMap(map: GameMap): Array<{id: GiftId, x: number, y: number, isPowered: boolean}> {
-  const found: Array<{id: GiftId, x: number, y: number, isPowered: boolean}> = [];
+export function findGiftsOnMap(map: GameMap): Array<{id: GiftBuildingId, x: number, y: number, isPowered: boolean}> {
+  const found: Array<{id: GiftBuildingId, x: number, y: number, isPowered: boolean}> = [];
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       const value = map.getTileValue(x, y);
       if (isCentre(value)) {
-        found.push({id: (findGiftByTile(value) as Gift).id, isPowered: map.getTile(x, y).isPowered(), x, y});
+        found.push({id: (findGiftByTile(value) as GiftBuilding).id, isPowered: map.getTile(x, y).isPowered(), x, y});
       }
     }
   }

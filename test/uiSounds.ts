@@ -7,7 +7,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import { GIFTS } from "../src/giftTable";
+import { GIFT_BUILDINGS } from "../src/giftTable";
 import * as Messages from "../src/messages";
 import { Random } from "../src/random";
 import { Camera } from "../src/ui/camera";
@@ -36,7 +36,7 @@ describe("the table of sounds", () => {
     });
 
     it("should have one for gifts", () => {
-        GIFTS.forEach(({id}) => expect(getToolCue(id)).toEqual({sound: "a", speed: 1.3}));
+        GIFT_BUILDINGS.forEach(({id}) => expect(getToolCue(id)).toEqual({sound: "a", speed: 1.3}));
         expect(getToolCue("landfill")).toEqual({sound: "a", speed: 1.3});
     });
 

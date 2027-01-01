@@ -5,7 +5,7 @@
  *
  */
 
-import { GiftLoan, GiftMeasure, GiftRequirement, PresentId } from '../giftTable';
+import { GiftLoan, GiftMeasure, GiftRequirement, GIFTS, GiftToolId, PresentId } from '../giftTable';
 import * as Messages from '../messages';
 import { getGiftSubject } from './notices';
 import { ScreenInfo } from './screenInfo';
@@ -19,7 +19,7 @@ const MINUS = '−';
 const signOf = (n: number) => Math.round(n) < 0 ? MINUS : Math.round(n) > 0 ? '+' : '';
 
 // scripts/art/gifts.json has these too, except for the landfill
-const GIFT_NAMES: {[id in PresentId]: string} = {
+const GIFT_TOOL_NAMES: {[id in GiftToolId]: string} = {
   'amusement-park': '遊園地',
   'bank': '銀行',
   'casino': 'カジノ',
@@ -34,9 +34,13 @@ const GIFT_NAMES: {[id in PresentId]: string} = {
   'police-hq': '警察本部',
   'zoo': '動物園',
 };
+const GIFT_NAMES: {[id in PresentId | GiftToolId]: string} = {
+  ...GIFT_TOOL_NAMES,
+  leisure: `${GIFT_TOOL_NAMES['amusement-park']}か${GIFT_TOOL_NAMES.casino}`,
+};
 const giftEarned = (name: string) => `${name}をもらいました`;
 const giftAnnouncements: {[subject: string]: string} = {};
-(Object.keys(GIFT_NAMES) as PresentId[]).forEach((id) => {
+GIFTS.map(({id}): PresentId => id).concat('landfill').forEach((id) => {
   giftAnnouncements[getGiftSubject(id)] = giftEarned(GIFT_NAMES[id]);
 });
 
@@ -114,7 +118,7 @@ export const strings = {
     road: '道路',
     stadium: 'スタジアム',
     wire: '送電線',
-    ...GIFT_NAMES,
+    ...GIFT_TOOL_NAMES,
   } as {[tool: string]: string},
   toolList: '建てるもの',
   notAffordable: '資金不足',
@@ -367,6 +371,16 @@ export const strings = {
       state: (given: number, placed: number, hasNoPower: boolean) =>
         `もらった数 ${given} / 置いた数 ${placed}` + (hasNoPower ? '(停電あり)' : ''),
       effect: '効果は、置いた数だけ増える',
+    },
+    // Those for which the player chooses one of two buildings each time
+    choice: {
+      // Short enough for one line on the smallest screens
+      title: (name: string) => `${name}を置けます`,
+      // How many there are of each
+      state: (given: number, placed: number, each: Array<{name: string, placed: number}>, hasNoPower: boolean) =>
+        `もらった数 ${given} / 置いた数 ${placed}` +
+        `(${each.map((building) => `${building.name} ${building.placed}`).join('、')})` + (hasNoPower ? '(停電あり)' : ''),
+      effect: '置くたびに、どちらかを選ぶ',
     },
     requirementLabel: '条件',
     effectLabel: '効果',

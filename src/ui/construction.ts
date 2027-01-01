@@ -6,7 +6,7 @@
  */
 
 import { GameTools as UntypedGameTools } from '../gameTools';
-import { PresentId } from '../giftTable';
+import { GiftToolId } from '../giftTable';
 import { SOUND_EXPLOSIONHIGH, SOUND_EXPLOSIONLOW } from '../messages';
 import { Random } from '../random';
 import { TileUtils } from '../tileUtils';
@@ -25,7 +25,7 @@ import { ZoneUtils } from '../zoneUtils';
 const GameTools = UntypedGameTools as any;
 
 export type ToolName = 'airport' | 'bulldozer' | 'coal' | 'commercial' | 'fire' | 'industrial' | 'nuclear' | 'park' |
-                       'police' | 'port' | 'rail' | 'residential' | 'road' | 'stadium' | 'wire' | PresentId;
+                       'police' | 'port' | 'rail' | 'residential' | 'road' | 'stadium' | 'wire' | GiftToolId;
 
 export interface Place {
   x: number;

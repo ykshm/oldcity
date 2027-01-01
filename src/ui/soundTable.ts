@@ -5,7 +5,7 @@
  *
  */
 
-import { isPresent, PresentId } from '../giftTable';
+import { isGiftTool, GiftToolId } from '../giftTable';
 import { ToolName } from './construction';
 
 /*
@@ -56,7 +56,7 @@ export const SOUNDS: {[name in SoundName]: Sound} = {
   'uhuh': {file: 'uhuh.wav', gap: PRESS_GAP, priority: Priority.Main, volume: 0.35},
 };
 
-const TOOL_CUES: {[tool in Exclude<ToolName, PresentId>]: Cue} = {
+const TOOL_CUES: {[tool in Exclude<ToolName, GiftToolId>]: Cue} = {
   airport: {sound: 'a', speed: 0.5},
   bulldozer: {sound: 'rumble', speed: 1},
   coal: {sound: 'o', speed: 0.75},
@@ -84,7 +84,7 @@ export const NO_MONEY_CUE: Cue = {sound: 'sorry', speed: 1};
 
 // Something was built with this tool
 export const getToolCue = (tool: ToolName): Cue =>
-  isPresent(tool) ? GIFT_CUE : TOOL_CUES[tool];
+  isGiftTool(tool) ? GIFT_CUE : TOOL_CUES[tool];
 
 // Time was stopped (0), or set going slowly (1) to fast (3)
 export const getSpeedCue = (speed: number): Cue =>

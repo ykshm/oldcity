@@ -5,7 +5,7 @@
  *
  */
 
-import { GIFT_SIZE, GIFTS } from '../giftTable';
+import { GIFT_BUILDINGS, GIFT_SIZE } from '../giftTable';
 import { AIRPORTBASE, COALBASE, CZB, DIRT, FIRESTBASE, FOUNTAIN, FULLSTADIUM, IZB, LHPOWER, LHRAIL, NUCLEARBASE,
          POLICESTBASE, PORTBASE, RIVER, ROADS, RZB } from '../tileValues';
 import { TILE_PIXELS } from './camera';
@@ -37,7 +37,7 @@ const ICONS: {[tool: string]: Icon} = {
   stadium: {tile: FULLSTADIUM - 5, size: 4},
   wire: {tile: LHPOWER, size: 1},
 };
-GIFTS.forEach(({firstTile, id}) => { ICONS[id] = {tile: firstTile, size: GIFT_SIZE}; });
+GIFT_BUILDINGS.forEach(({firstTile, id}) => { ICONS[id] = {tile: firstTile, size: GIFT_SIZE}; });
 
 // An island. The banks are those of new maps, see riverEdges in mapGenerator.js
 const LANDFILL_TILES = [

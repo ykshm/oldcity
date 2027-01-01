@@ -5,7 +5,7 @@
  *
  */
 
-import { getGift, Gift, PresentId } from '../giftTable';
+import { getGift, Gift, GiftToolId, PresentId } from '../giftTable';
 import { makeBudgetPage } from './budgetSheet';
 import { City, Disaster, DISASTERS, SPEEDS } from './city';
 import { askConfirmation } from './confirmation';
@@ -36,7 +36,7 @@ export interface GameSheetsListener {
   onDisaster(disaster: Disaster, place: Place | null): void;
   onNewCity(): void;
   // The player wants to put something that the city was given on the map
-  onPlaceGift(id: PresentId): void;
+  onPlaceGift(id: GiftToolId): void;
   // Is the city being saved without trouble?
   isSaved(): boolean;
 }
@@ -142,7 +142,7 @@ export class GameSheets {
   openGift(id: PresentId) {
     const {city, tileImage} = this;
     const later = () => this.sheet.close();
-    const place = () => this.placeGift(id);
+    const place = (tool: GiftToolId) => this.placeGift(tool);
     this.sheet.open(id === 'landfill' ? makeLandfillPage(city.getLandfill(), tileImage, later, place) :
                     makeGiftPage(getGift(id) as Gift, city.getGiven(id), city.debt, tileImage, later, place));
   }
@@ -153,7 +153,7 @@ export class GameSheets {
     this.sheet.open({...page, onBack: this.openMenu});
   }
 
-  private placeGift(id: PresentId) {
+  private placeGift(id: GiftToolId) {
     this.sheet.close();
     this.listener.onPlaceGift(id);
   }

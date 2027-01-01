@@ -8,11 +8,11 @@
     { "id": "police-hq", "name": "警察本部", "firstTile": 983 },
     { "id": "fire-hq", "name": "消防本部", "firstTile": 992 },
     { "id": "amusement-park", "name": "遊園地", "firstTile": 1001 },
+    { "id": "casino", "name": "カジノ", "firstTile": 1033 },
     { "id": "expo", "name": "博覧会場", "firstTile": 1010 },
     { "id": "library", "name": "図書館", "firstTile": 965 },
     { "id": "monument", "name": "記念塔", "firstTile": 870 },
     { "id": "clock-tower", "name": "時計塔", "firstTile": 1051 },
-    { "id": "casino", "name": "カジノ", "firstTile": 1033 },
     { "id": "crab-statue", "name": "カニの像", "firstTile": 1042 },
     { "id": "bank", "name": "銀行", "firstTile": 1024 }
   ]

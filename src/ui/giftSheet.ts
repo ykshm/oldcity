@@ -5,7 +5,7 @@
  *
  */
 
-import { getGift, getStages, Gift, GiftRequirement, LANDFILL, PresentId } from '../giftTable';
+import { getGift, getStages, Gift, GiftBuilding, GiftRequirement, GiftToolId, LANDFILL } from '../giftTable';
 import { GiftStatus, LandfillStatus } from './city';
 import { create, createButton } from './dom';
 import { createNote, SheetPage } from './sheet';
@@ -19,7 +19,7 @@ import { paintIcon } from './tileIcons';
 const STATION_EFFECT = 1000; // What a police or fire station has, see budget.js
 
 // debt: what the city owes the bank, or null if it has never borrowed
-export function describeEffects({effects}: Gift, debt: number | null): string[] {
+export function describeEffects({effects}: GiftBuilding, debt: number | null): string[] {
   const texts = strings.gifts;
   const described: string[] = [];
   if (effects.landValue) {
@@ -56,17 +56,25 @@ export function describeRequirements(gift: Gift, given: number, progress: Array<
       stage(i + 1, describe(requirements, i === given).join('、'), i < given)));
 }
 
+// Does the player choose what to build?
+const isChoice = ({buildings}: Gift): boolean => buildings.length > 1;
+
 // As for describeEffects, for the sheets, which are about the kind and not about one that is on the map
 const describeKind = (gift: Gift, debt: number | null): string[] =>
-  describeEffects(gift, debt).concat(getStages(gift).length > 1 ? strings.gifts.several.effect : []);
+  (isChoice(gift) ? [strings.gifts.choice.effect] : describeEffects(gift.buildings[0], debt))
+    .concat(getStages(gift).length > 1 ? strings.gifts.several.effect : []);
 
-function describeState({given, hasNoPower, id, placed, state}: GiftStatus): string {
-  const {noPower, several, states} = strings.gifts;
+export function describeState({buildings, given, hasNoPower, id, placed, state}: GiftStatus): string {
+  const {choice, names, noPower, several, states} = strings.gifts;
+  if (buildings.length > 1 && state !== 'locked') {
+    return choice.state(given, placed, buildings.map((building) => ({name: names[building.id], placed: building.placed})),
+                        hasNoPower);
+  }
   return getStages(getGift(id) as Gift).length > 1 && state !== 'locked' ? several.state(given, placed, hasNoPower) :
     state === 'placed' && hasNoPower ? noPower : states[state];
 }
 
-function createPicture(tileImage: HTMLImageElement, id: PresentId): HTMLElement {
+function createPicture(tileImage: HTMLImageElement, id: GiftToolId): HTMLElement {
   const picture = create('canvas', 'giftPicture');
   paintIcon(picture, tileImage, id);
   return picture;
@@ -85,13 +93,44 @@ function createDetails(label: string, texts: string[]): HTMLElement {
   return line;
 }
 
+function createPlaceButton(id: GiftToolId, onPlace: (id: GiftToolId) => void): HTMLElement {
+  const button = createButton('giftButton', strings.gifts.place, () => onPlace(id));
+  button.setAttribute('aria-label', strings.gifts.placeLabel(strings.gifts.names[id]));
+  return button;
+}
+
+// The buildings side by side, with what each of them does. onPlace: null if there is none to place
+function createChoices(gift: Gift, debt: number | null, tileImage: HTMLImageElement,
+                       onPlace: ((id: GiftToolId) => void) | null): HTMLElement {
+  const choices = create('span', 'giftChoices');
+  gift.buildings.forEach((building) => {
+    const choice = create('span', 'giftChoice');
+    choice.setAttribute('data-choice', building.id);
+    choice.appendChild(createPicture(tileImage, building.id));
+    choice.appendChild(create('span', 'rowTitle', strings.gifts.names[building.id]));
+    const effects = create('span', 'giftValues');
+    describeEffects(building, debt).forEach((text) => effects.appendChild(create('span', '', text)));
+    choice.appendChild(effects);
+    if (onPlace !== null) {
+      choice.appendChild(createPlaceButton(building.id, onPlace));
+    }
+    choices.appendChild(choice);
+  });
+  return choices;
+}
+
 export function makeGiftsPage(gifts: GiftStatus[], landfill: LandfillStatus, debt: number | null,
-                              tileImage: HTMLImageElement, onPlace: (id: PresentId) => void): SheetPage {
+                              tileImage: HTMLImageElement, onPlace: (id: GiftToolId) => void): SheetPage {
   const list = create('ul', 'rows');
-  const addItem = (id: PresentId, state: GiftStatus['state'], stateText: string, requirements: string[], effects: string[]) => {
+  const addItem = (gift: Gift | 'landfill', state: GiftStatus['state'], stateText: string, requirements: string[],
+                   effects: string[]) => {
+    const id = gift === 'landfill' ? gift : gift.id;
     const item = create('li', `row gift ${state}`);
     item.setAttribute('data-gift', id);
-    item.appendChild(createPicture(tileImage, id));
+    const tool = gift === 'landfill' ? gift : isChoice(gift) ? null : gift.buildings[0].id;
+    if (tool !== null) {
+      item.appendChild(createPicture(tileImage, tool));
+    }
 
     const texts = create('span', 'rowTexts');
     texts.appendChild(create('span', 'rowTitle', strings.gifts.names[id]));
@@ -100,17 +139,18 @@ export function makeGiftsPage(gifts: GiftStatus[], landfill: LandfillStatus, deb
     texts.appendChild(createDetails(strings.gifts.effectLabel, effects));
     item.appendChild(texts);
 
-    if (state === 'earned') {
-      const button = createButton('giftButton', strings.gifts.place, () => onPlace(id));
-      button.setAttribute('aria-label', strings.gifts.placeLabel(strings.gifts.names[id]));
-      item.appendChild(button);
+    if (gift !== 'landfill' && tool === null) {
+      item.classList.add('hasChoices');
+      item.appendChild(createChoices(gift, debt, tileImage, state === 'earned' ? onPlace : null));
+    } else if (tool !== null && state === 'earned') {
+      item.appendChild(createPlaceButton(tool, onPlace));
     }
     list.appendChild(item);
   };
 
   gifts.forEach((status) => {
     const gift = getGift(status.id) as Gift;
-    addItem(gift.id, status.state, describeState(status), describeRequirements(gift, status.given, status.progress),
+    addItem(gift, status.state, describeState(status), describeRequirements(gift, status.given, status.progress),
             describeKind(gift, debt));
   });
 
@@ -127,17 +167,33 @@ export function makeGiftsPage(gifts: GiftStatus[], landfill: LandfillStatus, deb
 }
 
 // given: how many of them the city has, this one included
-export const makeGiftPage = (gift: Gift, given: number, debt: number | null, tileImage: HTMLImageElement,
-                             onLater: () => void, onPlace: () => void): SheetPage =>
-  makeNewsPage(gift.id, describeRequirements(gift, given, null), describeKind(gift, debt), tileImage, onLater, onPlace);
+export function makeGiftPage(gift: Gift, given: number, debt: number | null, tileImage: HTMLImageElement,
+                             onLater: () => void, onPlace: (id: GiftToolId) => void): SheetPage {
+  const requirements = describeRequirements(gift, given, null);
+  const effects = describeKind(gift, debt);
+  if (!isChoice(gift)) {
+    return makeNewsPage(gift.buildings[0].id, requirements, effects, tileImage, onLater, onPlace);
+  }
+
+  // The buttons to place one are next to the pictures
+  const texts = create('div', 'giftTexts');
+  texts.appendChild(createDetails(strings.gifts.requirementLabel, requirements));
+  texts.appendChild(createDetails(strings.gifts.effectLabel, effects));
+  return {
+    content: [createChoices(gift, debt, tileImage, onPlace), texts, createNote(strings.gifts.laterNote)],
+    footer: [createButton('', strings.gifts.later, onLater)],
+    name: 'gift',
+    title: strings.gifts.choice.title(strings.gifts.names[gift.id]),
+  };
+}
 
 export const makeLandfillPage = ({left}: LandfillStatus, tileImage: HTMLImageElement, onLater: () => void,
-                                 onPlace: () => void): SheetPage =>
+                                 onPlace: (id: GiftToolId) => void): SheetPage =>
   makeNewsPage('landfill', describeStages(null), strings.gifts.landfill.effects.concat(strings.gifts.landfill.left(left)),
                tileImage, onLater, onPlace);
 
-function makeNewsPage(id: PresentId, requirements: string[], effects: string[], tileImage: HTMLImageElement,
-                      onLater: () => void, onPlace: () => void): SheetPage {
+function makeNewsPage(id: GiftToolId, requirements: string[], effects: string[], tileImage: HTMLImageElement,
+                      onLater: () => void, onPlace: (id: GiftToolId) => void): SheetPage {
   const box = create('div', 'giftBox');
   box.appendChild(createPicture(tileImage, id));
   const texts = create('div', 'rowTexts');
@@ -147,7 +203,7 @@ function makeNewsPage(id: PresentId, requirements: string[], effects: string[], 
 
   return {
     content: [box, createNote(strings.gifts.laterNote)],
-    footer: [createButton('', strings.gifts.later, onLater), createButton('primary', strings.gifts.place, onPlace)],
+    footer: [createButton('', strings.gifts.later, onLater), createButton('primary', strings.gifts.place, () => onPlace(id))],
     name: 'gift',
     title: strings.gifts.earned(strings.gifts.names[id]),
   };

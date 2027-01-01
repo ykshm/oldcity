@@ -124,7 +124,10 @@ function playScenario(withDisasters: boolean, gifts: string[] | null = null): st
     const messages = recordMessages(simulation, Messages);
     if (gifts !== null) {
         simulation.gifts.enabled = true;
-        simulation.addEventListener(Messages.GIFT_EARNED, (id: string) => gifts.push(id));
+        simulation.addEventListener(Messages.GIFT_EARNED, (id: string) => {
+            const {month, year} = simulation.getDate();
+            gifts.push(`${year}/${month + 1} ${id}`);
+        });
     }
     const tools = GameTools(map);
     const built: {[tool: string]: number} = {};
@@ -326,6 +329,10 @@ const EXPECTED_WITHOUT_DISASTERS: string[] = [
     ' Police station needed; Roads need funding; Tax too high',
 ];
 
+// The gifts, in both scenarios. Recorded again on 2027-01-01, when their requirements were brought in line with the version
+// for consoles. There are 342 tiles of road from the start. Nothing else comes: see docs/gifts-implementation.md
+const EXPECTED_GIFTS: string[] = ["1900/1 leisure", "1900/2 leisure", "1900/3 leisure", "1900/6 mayor-house", "1903/1 zoo", "1903/2 expo"];
+
 describe("the simulation", () => {
 
     beforeEach(() => {
@@ -359,8 +366,7 @@ describe("the simulation", () => {
     it("should not be affected by being given buildings that aren't built", () => {
         const gifts: string[] = [];
         expect(playScenario(true, gifts)).toEqual(EXPECTED_SCENARIO);
-        // Not the library, as there are never more than two schools
-        expect(gifts).toEqual(["mayor-house", "amusement-park", "zoo", "expo"]);
+        expect(gifts).toEqual(EXPECTED_GIFTS);
     });
 
     it("should play the scenario without disasters to the recorded result", () => {
@@ -371,6 +377,6 @@ describe("the simulation", () => {
 
         const gifts: string[] = [];
         expect(playScenario(false, gifts)).toEqual(results);
-        expect(gifts).toEqual(["mayor-house", "amusement-park", "zoo", "expo"]);
+        expect(gifts).toEqual(EXPECTED_GIFTS);
     });
 });

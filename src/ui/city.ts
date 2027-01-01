@@ -7,7 +7,7 @@
 
 import { BaseTool } from '../baseTool';
 import { GameMap } from '../gameMap';
-import { getStages, GiftId, GIFTS, PresentId } from '../giftTable';
+import { getStages, GiftBuildingId, GiftId, GIFTS, GiftToolId, PresentId } from '../giftTable';
 import { countFreeLand, findGiftsOnMap, GiftProgress } from '../gifts';
 import * as Messages from '../messages';
 import { Simulation as UntypedSimulation } from '../simulation';
@@ -91,6 +91,8 @@ export interface GiftStatus {
   // How many the city has been given, and how many of them are on the map
   given: number;
   placed: number;
+  // The same for each of the buildings. There are two if the player can choose
+  buildings: Array<{id: GiftBuildingId, placed: number}>;
   // Whether that goes for any of them
   hasNoPower: boolean;
   // Towards the next one, or the last one if there are no more
@@ -385,10 +387,12 @@ export class City {
     const placed = findGiftsOnMap(this.map).map(({id}) => id);
     return GIFTS.map((gift) => {
       const given = gifts.getGiven(gift.id);
-      const count = placed.filter((id) => id === gift.id).length;
+      const buildings = gift.buildings.map(({id}) => ({id, placed: placed.filter((other) => other === id).length}));
+      const count = buildings.reduce((sum, building) => sum + building.placed, 0);
       return {
+        buildings,
         given,
-        hasNoPower: gifts.isPowered(gift.id) === false,
+        hasNoPower: buildings.some(({id}) => gifts.isPowered(id) === false),
         id: gift.id,
         placed: count,
         progress: gifts.getProgress(gift, this.date.year, this.funds, Math.min(given, getStages(gift).length - 1)),
@@ -407,15 +411,16 @@ export class City {
     return {freeLand: countFreeLand(this.map), left, stages};
   }
 
-  canPlaceGift(id: PresentId): boolean {
+  canPlaceGift(id: GiftToolId): boolean {
     if (id === 'landfill') {
       return this.hasGifts && this.simulation.gifts.landfillLeft > 0;
     }
-    return this.hasGifts && this.getGifts().some((gift) => gift.id === id && gift.state === 'earned');
+    return this.hasGifts && this.getGifts().some(({buildings, state}) =>
+      state === 'earned' && buildings.some((building) => building.id === id));
   }
 
   // One of them has just been built. The bank pays out its loan, and there is less left of the landfill
-  notePlacedGift(id: PresentId) {
+  notePlacedGift(id: GiftToolId) {
     const amount = this.simulation.gifts.notePlaced(id);
     if (amount > 0) {
       this.simulation.budget.spend(-amount);
