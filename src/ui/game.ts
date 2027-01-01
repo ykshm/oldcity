@@ -130,11 +130,12 @@ export class Game {
       },
       onDisaster: (disaster, place) => {
         this.hasUnsavedChanges = this.needsRender = true;
-        if (place === null) {
-          this.hud.showNotice(strings.disasters.failed(strings.disasters.names[disaster]));
-        } else {
+        if (place !== null) {
           this.showPlace(place);
+        } else if (disaster !== 'monster') {
+          this.hud.showNotice(strings.disasters.failed(strings.disasters.names[disaster]));
         }
+        // Else there is a monster already, which has changed its course. As in the original, nothing is said about that
       },
       onNewCity,
       onPlaceGift: (id) => this.placeGift(id),

@@ -222,4 +222,43 @@ describe("vehicles and monsters", () => {
             expect(fly(2)).not.toEqual(first);
         });
     });
+
+    describe("a monster", () => {
+
+        it("should change its course instead of being joined by another one", () => {
+            fill(T.RIVER);
+            manager.makeMonster();
+            expect(news.map(({subject}) => subject)).toEqual([modules.Messages.MONSTER_SIGHTED]);
+            const monster = manager.getSprite(S.SPRITE_MONSTER);
+            monster.count = 3;
+            monster.flag = 1;
+            const {frame, origX, origY, x, y} = monster;
+            map.pollutionMaxX = 33;
+            map.pollutionMaxY = 44;
+            const sounds: string[] = [];
+            modules.Messages.SPRITE_SOUNDS.forEach((message: string) =>
+                manager.addEventListener(message, () => sounds.push(message)));
+            const limits = playDice();
+
+            manager.makeMonster();
+
+            expect(manager.getSpriteList()).toEqual([monster]);
+            expect(monster).toMatchObject({count: 1000, destX: 33 * 16, destY: 44 * 16, flag: 1, frame, origX, origY,
+                                           soundCount: 1, x, y});
+            expect(limits).toEqual([]);
+            expect(news.length).toBe(1);
+            expect(sounds).toEqual([]);
+        });
+
+        it("should be followed by another one only once it is gone", () => {
+            fill(T.RIVER);
+            manager.makeMonster();
+            manager.getSprite(S.SPRITE_MONSTER).frame = 0;
+
+            manager.makeMonster();
+
+            expect(news.length).toBe(2);
+            expect(manager.getSprite(S.SPRITE_MONSTER)).not.toBeNull();
+        });
+    });
 });

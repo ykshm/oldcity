@@ -388,6 +388,30 @@ async function checkSheets(browser, url) {
     check(`disasters: ${name} happens, and is shown`, await openPage(page) === null && (name === 'flood' && failed ||
           near(at.centre.x, notice.last.place.x, 14) && near(at.centre.y, notice.last.place.y, 14)), notice.current);
     await picture(page, `disaster-${name}`);
+    if (name === 'monster') {
+      // Once more. It stays the only one, and nothing claims that it failed
+      const look = () => page.evaluate(() => {
+        const {city, notices} = window.oldCity;
+        const monsters = city.sprites.filter((sprite) => sprite.type === 5);
+        return {count: monsters.length, news: notices.history.length, text: document.getElementById('noticeText').textContent,
+                time: monsters[0].count};
+      });
+      await page.evaluate(() => { window.oldCity.city.sprites.find((sprite) => sprite.type === 5).count = 7; });
+      const before = await look();
+      await openFromMenu(page, 'disasters');
+      await page.locator('[data-disaster="monster"]').tap();
+      await page.locator('#sheetFooter button').tap();
+      await pause(GUARD);
+      await page.locator('#confirmButton').tap();
+      await pause(200);
+      await settled(page);
+      const after = await look();
+      const centre = (await camera(page)).centre;
+      check('disasters: a second monster is not made, the first one turns', before.count === 1 && after.count === 1 &&
+            after.time === 1000 && await openPage(page) === null, JSON.stringify(after));
+      check('disasters: nothing is said about that, and the map stays', after.news === before.news &&
+            !after.text.includes('場所がありません') && near(centre.x, at.centre.x, 0.01) && near(centre.y, at.centre.y, 0.01), after.text);
+    }
     await setSpeed(page, 3);
     await pause(2500);
     await page.evaluate(() => {

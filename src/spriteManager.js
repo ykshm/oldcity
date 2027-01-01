@@ -260,10 +260,12 @@ SpriteManager.prototype.makeMonsterAt = function(x, y) {
 SpriteManager.prototype.makeMonster = function() {
   var sprite = this.getSprite(SpriteConstants.SPRITE_MONSTER);
   if (sprite !== null) {
+    // There is only ever one. It turns to another place, without an announcement
     sprite.soundCount = 1;
     sprite.count = 1000;
     sprite.destX = SpriteUtils.worldToPix(this.map.pollutionMaxX);
     sprite.destY = SpriteUtils.worldToPix(this.map.pollutionMaxY);
+    return;
   }
 
   var done = 0;
