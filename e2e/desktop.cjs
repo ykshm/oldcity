@@ -568,6 +568,8 @@ async function checkWindows(browser, url) {
   await page.evaluate(() => window.oldCity.openSettings());
   check('settings: open', await isOpen(page, 'settings'));
   await fits('settings');
+  check('settings: the sounds don\'t speak of a phone', !(await text(page, 'window')).includes('iPhone') &&
+        (await page.locator('[data-setting="sounds"]').innerText()).includes('音量'));
   await picture(page, 'desktop-settings');
   await page.locator('[data-setting="grid"]').click();
   check('settings: can be changed', await page.locator('[data-setting="grid"]').getAttribute('aria-checked') === 'false');
@@ -625,7 +627,7 @@ async function checkMenus(browser, url) {
   await page.mouse.up();
   check('menus: one pull is enough', !await isListShown() && await isOpen(page, 'history'));
   await closeWindow(page);
-  for (const [name, id] of [['budget', 'window'], ['status', 'statusWindow'], ['history', 'window']]) {
+  for (const [name, id] of [['budget', 'window'], ['status', 'statusWindow'], ['graph', 'graphWindow'], ['history', 'window']]) {
     await title('windows').click();
     await item(name).click();
     check(`menus: lead to ${name}`, await isOpen(page, name, id));
@@ -877,6 +879,434 @@ async function checkArea(browser, url) {
 }
 
 
+// Lets years pass in a moment, as if they had been played
+const passTime = (page, years) => page.evaluate((count) => {
+  const {city} = window.oldCity;
+  const {simulation} = city;
+  window.oldCity.sheets.openCongratulations = () => undefined;
+  city.isAutoBudget = true;
+  city.hasDisasters = false;
+  city.setPaused(false);
+  const end = simulation._cityTime + count * 48;
+  while (simulation._cityTime < end) {
+    if (city.funds < 20000)
+      simulation.budget.setFunds(50000);
+    city.lastStepTime = 0;
+    simulation._lastTickTime = -1;
+    city.tick();
+  }
+  city.setPaused(true);
+  window.oldCity.isStale = true;
+}, years);
+
+// What the small map shows at a place: the colour, and whether it is what the city's figures ask for
+const OVERLAYS = {
+  crime: ['crimeRateMap', 2], density: ['populationDensityMap', 2], landValue: ['landValueMap', 2], pollution: ['pollutionDensityMap', 2],
+  traffic: ['trafficDensityMap', 2], fire: ['fireStationEffectMap', 8], police: ['policeStationEffectMap', 8], growth: ['rateOfGrowthMap', 8],
+};
+// From a copy, as reading the canvas itself would change how the browser draws it
+const readOverview = `(() => {
+  const canvas = document.getElementById('overviewCanvas');
+  const copy = document.createElement('canvas');
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const context = copy.getContext('2d', {willReadFrequently: true});
+  context.drawImage(canvas, 0, 0);
+  return context.getImageData(0, 0, copy.width, copy.height).data;
+})`;
+const compareOverview = (page, kind) => page.evaluate(([[name, size], isGrowth, offset, read]) => {
+  const data = eval(read)();
+  const blocks = window.oldCity.city.simulation.blockMaps[name];
+  const colours = isGrowth ? ['255,0,0', '255,127,0', '0,160,0', '0,255,0'] : ['191,191,191', '255,255,0', '255,127,0', '255,0,0'];
+  let wrong = 0, marked = 0;
+  for (let y = 0; y < 100; y++)
+    for (let x = 0; x < 120; x++) {
+      const v = blocks.get(Math.floor(x / size), Math.floor(y / size)) + offset;
+      const level = isGrowth ? (v < -100 ? 0 : v < -20 ? 1 : v > 100 ? 3 : v > 20 ? 2 : -1) : Math.min(Math.floor(v / 50), 4) - 1;
+      const at = ((y * 2 + 1) * 240 + x * 2 + 1) * 4;
+      const colour = [data[at], data[at + 1], data[at + 2]].join();
+      if (level >= 0)
+        marked++;
+      if (level >= 0 ? colour !== colours[level] : colours.includes(colour))
+        wrong++;
+    }
+  return {marked, wrong};
+}, [OVERLAYS[kind], kind === 'growth', kind === 'pollution' ? 10 : 0, readOverview]);
+
+const overviewState = (page) => page.evaluate((read) => {
+  const canvas = document.getElementById('overviewCanvas');
+  const data = eval(read)();
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4)
+    sum = (sum * 31 + data[i] * 7 + data[i + 1] * 3 + data[i + 2]) % 1000000007;
+  const box = (id) => document.getElementById(id).getBoundingClientRect().toJSON();
+  return {frame: box('overviewFrame'), isShown: canvas.getBoundingClientRect().width > 0, map: box('overviewMap'), panel: box('overview'),
+          kind: document.getElementById('overviewKind').textContent, legend: document.getElementById('overviewLegend').innerText.split(/\s+/).join(' '), sum};
+}, readOverview);
+const findOverviewFaults = (page) => page.evaluate(() => {
+  const faults = [];
+  const panel = document.getElementById('overview').getBoundingClientRect();
+  const area = document.getElementById('mapArea').getBoundingClientRect();
+  if (Math.abs(panel.right - area.right) > 0.5 || Math.abs(panel.bottom - area.bottom) > 0.5)
+    faults.push('it is not in the corner');
+  const list = document.getElementById('overviewList');
+  if (!list.hidden && (list.getBoundingClientRect().top < area.top || list.getBoundingClientRect().left < area.left))
+    faults.push('the list is cut off');
+  let last = null;
+  for (const e of document.querySelectorAll('#overview *')) {
+    if (e.children.length > 0 || e.textContent.trim() === '' || e.getBoundingClientRect().width === 0)
+      continue;
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const r = range.getBoundingClientRect();
+    const b = (e.closest('#overviewList') || e.closest('#overviewLegend, button, #overviewKind, #overviewTitle')).getBoundingClientRect();
+    if (r.left < b.left || r.right > b.right || r.height > 24)
+      faults.push(`"${e.textContent}" does not fit`);
+    if (e.closest('#overviewLegend') !== null) {
+      if (last !== null && r.left < last + 4)
+        faults.push(`"${e.textContent}" is too close`);
+      last = r.right;
+    }
+  }
+  return faults;
+});
+const showKind = async (page, kind) => {
+  await page.locator('#overviewChoose').click();
+  await page.locator(`[data-kind="${kind}"]`).click();
+  // It looks at the city twice a second
+  await pause(650);
+};
+
+
+async function checkOverview(browser, url) {
+  const s = await openDesktop(browser, url, LAPTOP);
+  const {page} = s;
+  await found(page);
+  await clear(page);
+  await buildTown(page);
+  await page.evaluate(() => {
+    const {map} = window.oldCity.city;
+    [[50, 25, 774], [62, 39, 774], [44, 53, 765], [74, 32, 765]].forEach(([x, y, tile]) => map.putZone(x, y, tile, 3));
+    // Without power
+    map.putZone(20, 80, 244, 3);
+  });
+  await passTime(page, 6);
+  await look(page, 60, 50);
+  await pause(600);
+
+  // The frame
+  let now = await overviewState(page);
+  const isFrameRight = async () => {
+    const {frame, map} = await overviewState(page);
+    const scale = (map.width - 2) / 120;
+    const {x, y, size, width, height} = await state(page);
+    const clamp = (value, most) => Math.min(Math.max(value, 0), most);
+    const wanted = [clamp(x / size, 120), clamp(y / size, 100), clamp((x + width) / size, 120), clamp((y + height) / size, 100)];
+    return [frame.left - map.left - 1, frame.top - map.top - 1, frame.right - map.left - 1, frame.bottom - map.top - 1]
+      .every((value, i) => near(value, wanted[i] * scale, 1.01));
+  };
+  let faults = (await findFaults(page)).concat(await findOverviewFaults(page));
+  check('overview: is there from the start, in the corner', now.isShown && now.kind === 'すべて' && near(now.map.width, 242, 0.5) &&
+        faults.length === 0, faults.join('; '));
+  check('overview: the frame is around what is on the screen', await isFrameRight());
+  await picture(page, 'desktop-overview');
+
+  // Going somewhere
+  const at = (x, y) => [now.map.left + 1 + x * 2, now.map.top + 1 + y * 2];
+  await page.mouse.click(...at(30, 70));
+  await pause(300);
+  let {centre} = await state(page);
+  check('overview: a press goes there', near(centre.x, 30, 0.6) && near(centre.y, 70, 0.6) && await isFrameRight(), JSON.stringify(centre));
+  await page.mouse.move(...at(33, 72));
+  await page.mouse.down();
+  await page.mouse.move(...at(53, 62), {steps: 5});
+  await frames(page);
+  ({centre} = await state(page));
+  const isHeld = near(centre.x, 50, 0.6) && near(centre.y, 60, 0.6) && await isFrameRight();
+  await page.mouse.move(...at(140, 150), {steps: 5});
+  await frames(page);
+  const edge = (await state(page)).centre;
+  await page.mouse.move(...at(53, 62), {steps: 5});
+  await page.mouse.up();
+  await frames(page);
+  ({centre} = await state(page));
+  check('overview: the frame can be dragged without a jump', isHeld && near(centre.x, 50, 0.6) && near(centre.y, 60, 0.6), JSON.stringify(centre));
+  check('overview: it stops at the edge', edge.x > 95 && edge.x < 120 && edge.y > 80 && edge.y < 100, JSON.stringify(edge));
+  await page.mouse.click(...at(56, 64));
+  await pause(400);
+  ({centre} = await state(page));
+  check('overview: a press within the frame goes there too', near(centre.x, 56, 0.6) && near(centre.y, 64, 0.6), JSON.stringify(centre));
+  await choose(page, 'road');
+  const funds = (await state(page)).funds;
+  await page.mouse.click(...at(60, 45));
+  await pause(100);
+  check('overview: nothing is built by that', (await state(page)).funds === funds && (await state(page)).tool === 'road');
+  await page.locator('#zoomOut').click();
+  await frames(page);
+  check('overview: the frame follows the size of the map', await isFrameRight());
+  await page.locator('#zoomIn').click();
+  await page.keyboard.down('ArrowLeft');
+  await pause(200);
+  await page.keyboard.up('ArrowLeft');
+  await frames(page);
+  check('overview: and the keys', await isFrameRight());
+
+  // The kinds
+  const sums = [(await overviewState(page)).sum];
+  await page.locator('#overviewChoose').click();
+  faults = await findOverviewFaults(page);
+  check('overview: there are fourteen kinds', await page.locator('.overviewItem:visible').count() === 14 && faults.length === 0, faults.join('; '));
+  await picture(page, 'desktop-overview-list');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await pause(650);
+  check('overview: the keys choose one', (await overviewState(page)).kind === '住宅' && await page.locator('#overviewList').isHidden());
+  await page.locator('#overviewKind').click();
+  const before = await state(page);
+  await page.mouse.click(400, 300);
+  check('overview: a press elsewhere only closes the list', await page.locator('#overviewList').isHidden() &&
+        (await state(page)).funds === before.funds);
+  await page.locator('#overviewChoose').click();
+  await page.keyboard.press('Escape');
+  check('overview: so does Esc', await page.locator('#overviewList').isHidden() && (await state(page)).tool === 'road');
+  for (const kind of ['residential', 'commercial', 'industrial', 'transport', 'density', 'growth', 'landValue', 'crime', 'pollution',
+                      'traffic', 'power', 'fire', 'police']) {
+    await showKind(page, kind);
+    const {legend, sum} = await overviewState(page);
+    sums.push(sum);
+    faults = await findOverviewFaults(page);
+    const {marked, wrong} = kind in OVERLAYS ? await compareOverview(page, kind) : {marked: 1, wrong: 0};
+    check(`overview: ${kind} shows what the city knows`, wrong === 0 && marked > 0 && legend !== '' && faults.length === 0,
+          `${marked} marked, ${wrong} wrong, ${legend} ${faults.join('; ')}`);
+  }
+  check('overview: each kind has another picture', new Set(sums).size === 14, sums.join());
+  await picture(page, 'desktop-overview-police');
+  await showKind(page, 'power');
+  await page.mouse.move(...at(20, 80));
+  const here = await page.locator('.overviewLevel.isHere').innerText();
+  await page.mouse.move(...at(36, 25));
+  check('overview: the words tell what is under the mouse', here === '停電' && await page.locator('.overviewLevel.isHere').innerText() === '電気あり', here);
+  const {sum: old} = await overviewState(page);
+  await page.evaluate(() => window.oldCity.city.map.putZone(10, 10, 244, 3));
+  await pause(700);
+  check('overview: keeps up with the city', (await overviewState(page)).sum !== old);
+
+  // What is built below it
+  await clear(page);
+  await look(page, 60, 50);
+  await page.evaluate(() => window.oldCity.city.simulation.budget.setFunds(20000));
+  await page.mouse.move(now.panel.left - 100, 600);
+  await page.mouse.down();
+  await page.mouse.move(now.panel.left + 100, 600, {steps: 4});
+  const isSeeThrough = await page.evaluate(() => getComputedStyle(document.getElementById('overview')).opacity < 0.5);
+  await page.mouse.up();
+  await page.mouse.move(400, 300);
+  check('overview: what is being built below it can be seen', isSeeThrough &&
+        await page.evaluate(() => getComputedStyle(document.getElementById('overview')).opacity === '1'));
+
+  // Folding it up
+  await page.locator('#overviewFold').click();
+  now = await overviewState(page);
+  faults = (await findFaults(page)).concat(await findOverviewFaults(page));
+  check('overview: can be folded up', !now.isShown && now.panel.height < 30 && now.panel.width < 140 && faults.length === 0, faults.join('; '));
+  await picture(page, 'desktop-overview-folded');
+  await pause(3600);
+  const again = async () => {
+    await page.reload();
+    await page.locator('#continueButton').click();
+    await page.waitForFunction(() => window.oldCity !== undefined);
+    await page.evaluate(() => window.oldCity.city.setPaused(true));
+    await pause(300);
+  };
+  await again();
+  check('overview: stays so after loading the page again', !(await overviewState(page)).isShown);
+  await page.locator('[data-menu="windows"]').click();
+  const isOn = await page.locator('[data-item="overview"]').getAttribute('aria-checked');
+  await page.locator('[data-item="overview"]').click();
+  await page.keyboard.press('Escape');
+  await pause(100);
+  now = await overviewState(page);
+  check('overview: the menu brings it back, with the same kind', isOn === 'false' && now.isShown && now.kind === '電力' && await isFrameRight());
+  await again();
+  now = await overviewState(page);
+  check('overview: that is remembered too', now.isShown && now.kind === '電力');
+
+  // Sizes
+  for (const [width, height] of [[960, 540], [1120, 700], [1180, 740], [1920, 1080], [1280, 800]]) {
+    await page.setViewportSize({width, height});
+    await pause(450);
+    for (const kind of ['growth', 'power']) {
+      await showKind(page, kind);
+      faults = (await findFaults(page)).concat(await findOverviewFaults(page));
+      const {panel} = await overviewState(page);
+      const area = (width - LEFT) * (height - TOP - 28);
+      check(`overview: ${width}x${height}, ${kind}`, faults.length === 0 && await isFrameRight() && panel.width * panel.height < area * 0.12,
+            `${Math.round(panel.width * panel.height / area * 100)}% ${faults.join('; ')}`);
+    }
+    await page.locator('#overviewChoose').click();
+    faults = await findOverviewFaults(page);
+    check(`overview: ${width}x${height}, the list`, faults.length === 0, faults.join('; '));
+    await picture(page, `desktop-overview-${width}`);
+    await page.keyboard.press('Escape');
+  }
+  await finish(s, 'overview');
+}
+
+
+async function checkGraph(browser, url) {
+  const s = await openDesktop(browser, url, LAPTOP);
+  const {page} = s;
+  await found(page);
+  await clear(page);
+  const graph = () => page.evaluate(() => {
+    const line = (name) => {
+      const path = document.querySelector(`path[data-series="${name}"]`);
+      return path === null ? null : path.getAttribute('d').slice(1).split(/[Lh]/).map((p) => p.split(' ').map(Number)).filter((p) => p.length === 2);
+    };
+    const values = {};
+    document.querySelectorAll('.graphSwitch').forEach((e) => { values[e.dataset.series] = e.querySelector('.graphValue').textContent; });
+    return {crime: line('crime'), home: line('residential'), money: line('money'), shop: line('commercial'), values,
+            graphs: [...document.querySelectorAll('.graph')].map((e) => e.dataset.graph).join(),
+            when: document.querySelector('.graphDate').textContent,
+            years: [...document.querySelectorAll('.graph:last-of-type text')].map((e) => e.textContent).filter((t) => /^(19|20)\d\d$/.test(t))};
+  });
+  const fits = async (name) => {
+    const faults = await findWindowFaults(page);
+    const r = await box2(page, 'graphWindow');
+    const isInside = await page.evaluate(({left, top, right, bottom}) => left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight, r);
+    const textFaults = await page.evaluate(() => {
+      const found = [];
+      for (const svg of document.querySelectorAll('.graph')) {
+        const b = svg.getBoundingClientRect();
+        const boxes = [];
+        for (const e of svg.querySelectorAll('text')) {
+          const t = e.getBoundingClientRect();
+          if (t.left < b.left - 0.5 || t.right > b.right + 0.5)
+            found.push(`"${e.textContent}" is cut off`);
+          for (const [text, o] of boxes)
+            if (t.left < o.right && o.left < t.right && t.top + 3 < o.bottom - 3 && o.top + 3 < t.bottom - 3)
+              found.push(`"${e.textContent}" overlaps "${text}"`);
+          boxes.push([e.textContent, t]);
+        }
+      }
+      return found;
+    });
+    check(`graph: ${name}: fits`, isInside && faults.length + textFaults.length === 0, faults.concat(textFaults).join('; '));
+  };
+
+  await page.locator('#openGraph').click();
+  let now = await graph();
+  check('graph: opens from the bar, and says that there is nothing yet', await isOpen(page, 'graph', 'graphWindow') && now.home === null &&
+        (await text(page, 'graphWindow')).includes('まだ記録がありません'));
+  await fits('without anything');
+  await buildTown(page);
+  await passTime(page, 0.5);
+  await pause(500);
+  now = await graph();
+  const few = now.home.length;
+  check('graph: begins at the left, with few entries', few >= 5 && few <= 7 && now.home[0][0] === 54 && now.years[0] === '1901', `${few}`);
+  await fits('with few entries');
+  await passTime(page, 2);
+  await pause(500);
+  now = await graph();
+  const isGrown = now.home.length === few + 24;
+  const people = await page.evaluate(() => {
+    const {_census: {resHist10, comHist10, indHist10, crimeHist10}} = window.oldCity.city.simulation;
+    return {crime: crimeHist10[0], sum: (resHist10[0] + comHist10[0] + indHist10[0]) * 160, home: resHist10[0] * 160};
+  });
+  const number = (value) => Number(value.replace(/[^\d]/g, ''));
+  check('graph: grows with time', isGrown, `${few}, ${now.home.length}`);
+  check('graph: has the figures of the city', number(now.values.residential) === people.home && number(now.values.crime) === people.crime &&
+        number(now.values.residential) + number(now.values.commercial) + number(now.values.industrial) === people.sum, JSON.stringify(now.values));
+  // While the time runs
+  await page.evaluate(() => window.oldCity.city.setSpeed(3));
+  await pause(3500);
+  const {length} = (await graph()).home;
+  check('graph: also while the city goes on by itself', length > few + 24, String(length));
+  await page.evaluate(() => window.oldCity.city.setPaused(true));
+
+  // Back to another time
+  await passTime(page, 25);
+  await pause(500);
+  now = await graph();
+  check('graph: ten years are 120 months', now.home.length === 120 && now.home[119][0] === 452 && now.years.length === 10);
+  const plot = await page.locator('[data-graph="people"]').boundingBox();
+  await page.mouse.move(plot.x + 54, plot.y + 40);
+  const first = await graph();
+  const oldest = await page.evaluate(() => window.oldCity.city.simulation._census.resHist10[119] * 160);
+  check('graph: the mouse shows the figures of another time', first.when !== now.when && number(first.values.residential) === oldest &&
+        await page.locator('.graphCursor').first().getAttribute('visibility') === 'visible', `${first.when} ${now.when}`);
+  await page.mouse.move(900, 20);
+  await fits('ten years');
+  await picture(page, 'desktop-graph-10');
+  await page.locator('#graphWindow .choice button').nth(1).click();
+  now = await graph();
+  check('graph: the other range has an entry for every ten months', near(now.home.length, 33, 1) && now.years[0] === '1910' && now.years[1] === '1920',
+        `${now.home.length} ${now.years.join()}`);
+  await fits('a hundred and twenty');
+  await picture(page, 'desktop-graph-120');
+  await page.locator('#graphWindow .choice button').nth(0).click();
+
+  // The lines
+  await page.locator('.graphSwitch[data-series="residential"]').click();
+  now = await graph();
+  check('graph: a line can be left out', now.home === null && now.shop !== null &&
+        await page.locator('.graphSwitch[data-series="residential"]').getAttribute('aria-checked') === 'false');
+  await page.locator('.graphSwitch[data-series="money"]').click();
+  now = await graph();
+  check('graph: with its graph, if nothing is left in that', now.graphs === 'people,troubles' && now.years.length === 10);
+  await fits('fewer lines');
+  for (const name of ['commercial', 'industrial', 'crime', 'pollution'])
+    await page.locator(`.graphSwitch[data-series="${name}"]`).click();
+  check('graph: says so if none is left', (await graph()).graphs === '' && (await text(page, 'graphWindow')).includes('選ばれていません'));
+  for (const name of ['residential', 'commercial', 'industrial', 'crime', 'pollution', 'money'])
+    await page.locator(`.graphSwitch[data-series="${name}"]`).click();
+  check('graph: they all come back', (await graph()).graphs === 'people,troubles,money');
+
+  // Together with the other window that can stay open
+  await page.locator('#openStatus').click();
+  await isOpen(page, 'status', 'statusWindow');
+  const g = await box2(page, 'graphWindow');
+  const o = await box2(page, 'statusWindow');
+  check('graph: leaves room for the state of the city', g.right <= o.left, `${g.right} ${o.left}`);
+  await page.mouse.click(g.left + 200, g.top + 12);
+  await page.keyboard.press('Escape');
+  const isStatusLeft = await page.locator('#graphWindow').isHidden() && await page.locator('#statusWindow').isVisible();
+  await page.keyboard.press('Escape');
+  check('graph: Esc closes the one in use first', isStatusLeft && await page.locator('#statusWindow').isHidden());
+  await page.locator('[data-menu="windows"]').click();
+  await page.locator('[data-item="graph"]').click();
+  check('graph: opens from the menu', await isOpen(page, 'graph', 'graphWindow'));
+  await choose(page, 'road');
+  check('graph: the rest can be used behind it', (await state(page)).tool === 'road');
+
+  // Its place, and sizes
+  const {left, top} = await box2(page, 'graphWindow');
+  await page.mouse.move(left + 150, top + 12);
+  await page.mouse.down();
+  await page.mouse.move(left + 280, top + 72, {steps: 4});
+  await page.mouse.up();
+  await pause(3600);
+  await page.reload();
+  await page.locator('#continueButton').click();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  await page.evaluate(() => window.oldCity.city.setPaused(true));
+  await page.locator('#openGraph').click();
+  await isOpen(page, 'graph', 'graphWindow');
+  const moved = await box2(page, 'graphWindow');
+  now = await graph();
+  check('graph: after loading the page again, it is where it was, with all of the entries', near(moved.left, left + 130, 1) &&
+        near(moved.top, top + 60, 1) && now.home.length === 120, JSON.stringify([moved.left, moved.top, now.home.length]));
+  for (const [width, height] of [[960, 540], [1920, 1080], [1280, 800]]) {
+    await page.setViewportSize({width, height});
+    await pause(450);
+    await fits(`${width}x${height}`);
+    await picture(page, `desktop-graph-${width}`);
+  }
+  await finish(s, 'graph');
+}
+
+
 async function checkSwitching(browser, url) {
   const s = await openDesktop(browser, url, LAPTOP);
   const {page} = s;
@@ -935,7 +1365,7 @@ async function checkSwitching(browser, url) {
   check('window: a little more isn\'t enough to go back', await layout(page) === 'mobile');
   await page.setViewportSize({width: 1100, height: 700});
   await page.waitForFunction(() => document.documentElement.dataset.layout === 'desktop', null, {timeout: 5000});
-  for (const [width, height] of [[1100, 700], [960, 540], [1000, 600], [1279, 667], [1281, 796], [1920, 1080], [2560, 1300], [1280, 800]]) {
+  for (const [width, height] of [[1100, 700], [960, 540], [1000, 600], [1120, 640], [1160, 700], [1279, 667], [1281, 796], [1920, 1080], [2560, 1300], [1280, 800]]) {
     const {centre} = await state(page);
     await page.setViewportSize({width, height});
     await pause(450);
@@ -1042,6 +1472,8 @@ run(async (browser, url) => {
   await checkMenus(browser, url);
   await checkGifts(browser, url);
   await checkArea(browser, url);
+  await checkOverview(browser, url);
+  await checkGraph(browser, url);
   await checkSwitching(browser, url);
   await checkSharpScreen(browser, url);
 });
