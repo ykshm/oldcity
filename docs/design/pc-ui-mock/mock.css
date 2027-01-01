@@ -1,0 +1,27 @@
+/* Old City, a modified version of micropolisJS. GNU GPL v3 with additional terms, see LICENSE.
+   A picture of a screen that doesn't exist yet. Not part of the game */
+@font-face { font-family: Dots; src: url("../../../fonts/PixelMplus12-OldCity-Regular.woff2"); font-weight: 400; }
+@font-face { font-family: Dots; src: url("../../../fonts/PixelMplus12-OldCity-Bold.woff2"); font-weight: 700; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { position: relative; width: 1280px; height: 800px; overflow: hidden; background: #3f3f3f; color: #000;
+  font: 12px/18px Dots; font-kerning: none; font-synthesis: none; }
+canvas, img { display: block; image-rendering: pixelated; }
+.abs { position: absolute; }
+.up { background: #bfbfbf; border: 2px solid; border-color: #fff #5f5f5f #5f5f5f #fff; }
+.down { background: #bfbfbf; border: 2px solid; border-color: #5f5f5f #fff #fff #5f5f5f; }
+.big { font-size: 24px; line-height: 28px; font-weight: 700; }
+.row { display: flex; align-items: center; }
+.menus span { padding: 0 10px; line-height: 24px; }
+.menus b { padding: 0 10px; line-height: 24px; }
+.title { height: 22px; line-height: 18px; padding: 0 6px; background: #00007f; color: #fff; font-weight: 700;
+  display: flex; justify-content: space-between; align-items: center; }
+.title i { font-style: normal; width: 16px; height: 16px; line-height: 12px; text-align: center; color: #000; }
+.title.back { background: #7f7f7f; }
+.sign { position: absolute; z-index: 9; padding: 2px 8px; background: #ffff00; color: #000; border: 1px solid #000; }
+.cursor { position: absolute; border: 2px solid #6666e6; outline: 1px solid #000; box-shadow: inset 0 0 0 1px #000, 0 0 0 2px #fff; }
+.demand { position: relative; width: 58px; height: 38px; }
+.demand u { position: absolute; left: 2px; top: 12px; width: 54px; height: 14px; background: #fff; border: 1px solid #000;
+  text-decoration: none; font-weight: 700; line-height: 12px; }
+.demand u s { position: absolute; top: 0; width: 12px; text-align: center; text-decoration: none; }
+.demand em { position: absolute; width: 10px; border: 1px solid #000; }
+.tool { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fff; }

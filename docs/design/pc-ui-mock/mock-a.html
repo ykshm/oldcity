@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>PC向けの画面の見本 A</title><link rel="stylesheet" href="mock.css"></head>
+<body>
+<div class="abs up row menus" style="left:0;top:0;width:1280px;height:28px"><b>Old City</b><span>都市</span><span>設定</span><span>災害</span><span>速さ</span><span>窓</span></div>
+
+<div class="abs up" style="left:6px;top:34px;width:1014px;height:760px">
+  <div class="title"><span>あおば市</span><i class="up">_</i></div>
+  <div class="row" style="height:30px;gap:2px;padding:1px">
+    <div class="down" style="width:136px;padding:2px 6px;font-weight:700">資金 $12,480</div>
+    <div class="down" style="width:112px;padding:2px 6px">1912年 5月</div>
+    <div class="down" style="flex:1;padding:2px 8px">住宅地が足りません。</div>
+  </div>
+  <div class="abs" style="left:0;top:54px;width:136px;height:702px" id="palette">
+    <div style="text-align:center;padding-top:4px">商業地<br>$100</div>
+  </div>
+  <div class="abs down" style="left:134px;top:52px;width:876px;height:702px;overflow:hidden"><img src="map-a.png" alt="">
+    <div class="cursor" style="left:126px;top:30px;width:52px;height:52px"></div>
+  </div>
+</div>
+
+<div class="abs up" style="left:900px;top:62px;width:372px;height:358px">
+  <div class="title back"><span>全体の地図</span><i class="up">×</i></div>
+  <div class="row menus" style="height:26px;justify-content:space-between"><span>区画</span><span>重ねる情報</span><span style="margin-left:auto">すべて</span></div>
+  <div class="down" style="margin:0 2px;width:364px;height:304px;position:relative"><img src="overview.png" alt="">
+    <div class="abs" style="left:78px;top:42px;width:164px;height:130px;border:2px solid #ffff00;outline:1px solid #000"></div></div>
+</div>
+
+<div class="abs up" style="left:900px;top:430px;width:372px;height:262px">
+  <div class="title back"><span>グラフ</span><i class="up">×</i></div>
+  <div class="row" style="padding:4px;gap:4px;height:232px;align-items:stretch">
+    <div style="width:96px;display:grid;gap:3px;align-content:start" id="graphButtons"></div>
+    <svg class="down" style="background:#fff" width="260" height="220" shape-rendering="crispEdges" fill="none" stroke-width="2">
+      <path d="M0 55h256M0 110h256M0 165h256" stroke="#bfbfbf" stroke-width="1"/>
+      <path d="M0 200L40 188L70 170L110 150L150 122L190 96L225 70L256 52" stroke="#007f00"/>
+      <path d="M0 206L40 202L70 190L110 176L150 168L190 140L225 128L256 112" stroke="#0000e6"/>
+      <path d="M0 208L40 180L70 176L110 158L150 150L190 142L225 146L256 138" stroke="#ff7f00"/>
+    </svg>
+  </div>
+</div>
+
+<div class="sign" style="right:8px;bottom:8px">見本 A(絵だけで、動きません。道具の絵は仮のもの)</div>
+<script>
+const P = document.getElementById('palette');
+[['residential',9,48,34,50],['commercial',49,48,34,50],['industrial',89,48,34,50],['fire',9,106,34,34],['query',49,106,34,34],['police',89,106,34,34],
+ ['wire',29,148,34,34],['bulldozer',69,148,34,34],['rail',8,190,56,24],['road',70,190,56,24],
+ ['stadium',3,224,42,42],['park',49,228,34,34],['port',87,224,42,42],['coal',3,274,42,42],['nuclear',87,274,42,42],['airport',37,322,58,58]].forEach(([t,x,y,w,h]) => {
+  const d = document.createElement('div'); d.className = 'tool';
+  const on = t === 'commercial';
+  d.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;border:2px solid ${on ? '#ffff00' : '#7f7f7f'};outline:${on ? '2px solid #000' : '1px solid #000'}`;
+  d.innerHTML = `<canvas data-tool="${t}" data-w="${w - 4}" data-h="${h - 4}"></canvas>`; P.appendChild(d); });
+const D = document.createElement('div'); D.style.cssText = 'position:absolute;left:39px;top:410px'; D.innerHTML = '<div data-demand="10,6,-8"></div>'; P.appendChild(D);
+[['住宅','#00e600',1],['商業','#6666e6',1],['工業','#ff7f00',1],['収支','#bfbfbf'],['犯罪','#bfbfbf'],['公害','#bfbfbf'],['10年','#ffff00'],['120年','#bfbfbf']].forEach(([n,c,on]) =>
+  document.getElementById('graphButtons').insertAdjacentHTML('beforeend', `<div class="${on || n === '10年' ? 'down' : 'up'}" style="background:${c};text-align:center;height:24px">${n}</div>`));
+</script><script src="mock.js"></script>
+</body></html>

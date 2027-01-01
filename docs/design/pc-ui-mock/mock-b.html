@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>PC向けの画面の見本 B</title><link rel="stylesheet" href="mock.css"></head>
+<body>
+<div class="abs up row" style="left:0;top:0;width:1280px;height:44px;gap:6px;padding:0 6px">
+  <div class="row menus" style="margin-right:auto"><b>Old City</b><span>都市</span><span>設定</span><span>災害</span><span>窓</span></div>
+  <div class="down big" style="width:136px;text-align:right;padding:2px 8px;height:36px">$12,480</div>
+  <div class="down" style="width:124px;padding:0 8px;height:36px;line-height:16px">1912年 5月<br>人口 18,340人</div>
+  <div data-demand="10,6,-8"></div>
+  <div class="row" id="speeds" style="gap:2px"></div>
+  <div class="up" style="height:32px;padding:5px 10px">予算</div><div class="up" style="height:32px;padding:5px 10px">評価</div><div class="up" style="height:32px;padding:5px 10px">グラフ</div>
+</div>
+
+<div class="abs up" style="left:0;top:44px;width:176px;height:756px;padding:4px" id="palette">
+  <div class="down" style="height:60px;padding:3px 8px;background:#fff"><div class="big">商業地</div>$100 3×3マス</div>
+</div>
+
+<div class="abs" style="left:176px;top:44px;width:1104px;height:728px;overflow:hidden;background:#000"><img src="map-b.png" alt="">
+  <div class="cursor" style="left:126px;top:414px;width:100px;height:100px"></div>
+  <div class="abs" style="left:232px;top:418px;padding:2px 8px;background:#ffffdf;border:1px solid #000">商業地 $100</div>
+</div>
+
+<div class="abs up row" style="left:176px;top:772px;width:1104px;height:28px;gap:4px;padding:0 4px">
+  <div class="down" style="flex:1;height:24px;line-height:20px;padding:0 8px;background:#fff">1912年 5月 住宅地が足りません。</div>
+  <div class="up" style="height:24px;line-height:20px;padding:0 10px">履歴</div>
+  <div class="up" style="height:24px;line-height:20px;padding:0 10px">−</div><div style="width:40px;text-align:center">2倍</div><div class="up" style="height:24px;line-height:20px;padding:0 10px">+</div>
+</div>
+
+<div class="abs up" style="left:1020px;top:514px;width:252px;height:252px">
+  <div class="title"><span>全体の地図</span><i class="up">_</i></div>
+  <div style="position:relative;width:240px;height:200px;margin:0 4px;overflow:hidden"><img src="overview.png" width="240" height="200" style="image-rendering:auto" alt="">
+    <div class="abs" style="left:65px;top:33px;width:70px;height:46px;border:2px solid #ffff00;outline:1px solid #000"></div></div>
+  <div class="row" style="height:26px;padding:0 4px;gap:4px"><div class="down" style="flex:1;height:22px;line-height:18px;padding:0 6px;background:#fff">すべて</div><div class="up" style="height:22px;line-height:18px;padding:0 6px">表示を選ぶ</div></div>
+</div>
+
+<div class="sign" style="left:736px;top:50px">見本 B(絵だけで、動きません。道具の絵は仮のもの)</div>
+<script>
+const P = document.getElementById('palette');
+const T = [['bulldozer','撤去','$1'],['query','調べる','無料'],['road','道路','$10'],['rail','線路','$20'],['wire','送電線','$5'],['park','公園','$10'],
+ ['residential','住宅地','$100'],['commercial','商業地','$100'],['industrial','工業地','$100'],['police','警察署','$500'],['fire','消防署','$500'],['stadium','スタジアム','$5,000'],
+ ['coal','石炭発電所','$3,000'],['nuclear','原子力発電所','$5,000'],['port','港','$3,000'],['airport','空港','$10,000']];
+T.forEach(([t,n,c], i) => {
+  const d = document.createElement('div'), on = t === 'commercial';
+  d.className = 'abs ' + (on ? 'down' : 'up');
+  d.style.cssText = `left:${4 + i % 2 * 83}px;top:${70 + Math.floor(i / 2) * 84}px;width:81px;height:82px;text-align:center;line-height:14px;padding-top:2px;${on ? 'background:#ffff7f' : ''}`;
+  const s = {1: 3, 3: 1, 4: 1, 6: 1}[({airport:6,coal:4,nuclear:4,port:4,stadium:4})[t] || ({road:1,rail:1,wire:1,park:1})[t] || 3];
+  d.innerHTML = `<div style="width:48px;height:48px;margin:0 auto 1px;overflow:hidden"><canvas data-tool="${t}" data-w="48" data-h="48" data-s="${s}"></canvas></div>${n}<br>${c}`;
+  P.appendChild(d); });
+const S = document.getElementById('speeds');
+['<path d="M5 4h3v10H5zM11 4h3v10h-3z"/>','<path d="M7 3l7 6-7 6z"/>','<path d="M3 3l6 6-6 6zM10 3l6 6-6 6z"/>','<path d="M1 3l5 6-5 6zM7 3l5 6-5 6zM13 3l5 6-5 6z"/>'].forEach((p, i) =>
+  S.insertAdjacentHTML('beforeend', `<div class="${i === 2 ? 'down' : 'up'}" style="width:32px;height:32px;display:grid;place-items:center;${i === 2 ? 'background:#ffff7f' : ''}"><svg width="19" height="18">${p}</svg></div>`));
+</script><script src="mock.js"></script>
+</body></html>
