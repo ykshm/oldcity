@@ -65,6 +65,18 @@ describe("preferences", () => {
         expect(new Preferences().overview).toEqual({isOpen: true, kind: "all"});
     });
 
+    it("should remember what the graphs show", () => {
+        expect(new Preferences().graph).toEqual({hidden: [], range: 10});
+        new Preferences().graph = {hidden: ["crime", "money"], range: 120};
+        expect(new Preferences().graph).toEqual({hidden: ["crime", "money"], range: 120});
+        stored[KEY] = '{"graph":{"hidden":["weather",3,"crime"],"range":50}}';
+        expect(new Preferences().graph).toEqual({hidden: ["crime"], range: 10});
+        ['{"graph":null}', '{"graph":{"hidden":"crime","range":"120"}}'].forEach((text) => {
+            stored[KEY] = text;
+            expect(new Preferences().graph).toEqual({hidden: [], range: 10});
+        });
+    });
+
     it("should remember where the windows are, each by itself", () => {
         expect(new Preferences().getWindowPlace("graph")).toBeUndefined();
         new Preferences().setWindowPlace("graph", {x: 10, y: 20});

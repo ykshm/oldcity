@@ -8,6 +8,7 @@
 import { create, createButton, setText } from './dom';
 import { ALL_SERIES, findEntry, getValueTicks, getYearTicks, History, HISTORY_LENGTH, HistoryRange, MONEY_RANGE, Series, spread,
          toDate } from './history';
+import { preferences } from './preferences';
 import { createChoice, SheetPage } from './sheet';
 import { strings } from './strings';
 
@@ -50,8 +51,8 @@ const LOW_WINDOW = 640;  // px. With less than this, the graphs are lower
 const toX = (entry: number) => LEFT + Math.round(entry / (HISTORY_LENGTH - 1) * PLOT_WIDTH);
 
 export class GraphPage {
-  private range: HistoryRange = 10;
-  private hidden: Series[] = [];
+  private range: HistoryRange = preferences.graph.range;
+  private hidden: Series[] = preferences.graph.hidden;
   private history: History;
   // The one that the mouse points at. Null for the latest
   private chosen: number | null = null;
@@ -72,6 +73,7 @@ export class GraphPage {
         this.range = value;
         this.chosen = null;
         this.ranges.select(value);
+        this.keepChoice();
         this.update();
       }) as ReturnType<typeof createChoice>;
     this.ranges.select(this.range);
@@ -81,10 +83,11 @@ export class GraphPage {
         const isHidden = this.hidden.indexOf(series) !== -1;
         this.hidden = isHidden ? this.hidden.filter((other) => other !== series) : this.hidden.concat(series);
         button.setAttribute('aria-checked', String(isHidden));
+        this.keepChoice();
         this.update();
       });
       button.setAttribute('role', 'checkbox');
-      button.setAttribute('aria-checked', 'true');
+      button.setAttribute('aria-checked', String(this.hidden.indexOf(series) === -1));
       button.setAttribute('data-series', series);
       button.title = graph.switchHint;
       button.appendChild(create('span', 'graphBox'));
@@ -136,6 +139,11 @@ export class GraphPage {
       this.draw(isLow);
       this.showValues();
     }
+  }
+
+  // Also for the next time the game is played
+  private keepChoice() {
+    preferences.graph = {hidden: this.hidden, range: this.range};
   }
 
   private draw(isLow: boolean) {

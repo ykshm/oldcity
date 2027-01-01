@@ -6,6 +6,7 @@
  */
 
 import { Point } from './camera';
+import { ALL_SERIES, HistoryRange, Series } from './history';
 import { OVERVIEW_KINDS, OverviewKind } from './overviewKinds';
 
 /*
@@ -23,6 +24,7 @@ interface Values {
   hasGifts?: unknown;
   hasSounds?: unknown;
   font?: unknown;
+  graph?: unknown;
   layout?: unknown;
   overview?: unknown;
   windowPlaces?: unknown;
@@ -32,6 +34,12 @@ interface Values {
 export interface OverviewState {
   isOpen: boolean;
   kind: OverviewKind;
+}
+
+// The graphs, also there: how far back they go, and the lines that were left out
+export interface GraphState {
+  hidden: Series[];
+  range: HistoryRange;
 }
 
 const isObject = (value: unknown): value is {[key: string]: unknown} =>
@@ -103,6 +111,17 @@ export class Preferences {
 
   set overview(value: OverviewState) {
     this.change({overview: value});
+  }
+
+  get graph(): GraphState {
+    const stored = isObject(this.values.graph) ? this.values.graph : {};
+    const {hidden} = stored;
+    return {hidden: Array.isArray(hidden) ? ALL_SERIES.filter((series) => hidden.indexOf(series) !== -1) : [],
+            range: stored.range === 120 ? 120 : 10};
+  }
+
+  set graph(value: GraphState) {
+    this.change({graph: value});
   }
 
   // Where the player has moved a window on the screen for computers. Undefined if nowhere yet
