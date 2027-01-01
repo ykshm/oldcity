@@ -12,6 +12,8 @@
  */
 
 import { MiscUtils } from './miscUtils.js';
+import { packValue, unpackValue } from './tileFlags.ts';
+import { CHURCHBASE } from './tileValues.ts';
 
 // A very thin wrapper around localStorage, in case we wish to move to some other storage mechanism
 // (such as indexedDB) in the future
@@ -45,6 +47,20 @@ var saveGame = function(gameData) {
 };
 
 
+// Up to version 6, the clock tower had the tiles of the original game's church, which was never built. Numbers written
+// out, as those of a building may change again, but not those in a saved game
+var CLOCK_TOWER_IN_VERSION_7 = 1051;
+
+var moveClockTower = function(savedGame) {
+  (savedGame.map || []).forEach(function(tile) {
+    var value = unpackValue(tile.value);
+    if (tile.value >= 0 && value >= CHURCHBASE && value < CHURCHBASE + 9)
+      // The flags are above the value, and stay
+      tile.value += packValue(value - CHURCHBASE + CLOCK_TOWER_IN_VERSION_7) - value;
+  });
+};
+
+
 var transitionOldSave = function(savedGame) {
   switch (savedGame.version) {
     case 1:
@@ -69,6 +85,10 @@ var transitionOldSave = function(savedGame) {
       // Also, there are no tiles from 1024 on in a game of version 5 or less. The versions of the program that wrote them
       // would take those of a newer game for others without noticing, which is why the number had to change
       savedGame.gifts = Object.assign({}, savedGame.gifts, {loan: null, landfill: {stages: 0, left: 0}});
+
+      /* falls through */
+    case 6:
+      moveClockTower(savedGame);
 
       break;
 
@@ -100,7 +120,7 @@ var Storage = {
 };
 
 
-Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(6));
+Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(7));
 Object.defineProperty(Storage, 'KEY', MiscUtils.makeConstantDescriptor('oldcityGame'));
 Object.defineProperty(Storage, 'canStore', MiscUtils.makeConstantDescriptor(canStore()));
 

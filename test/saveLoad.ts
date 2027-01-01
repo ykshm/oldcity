@@ -169,6 +169,49 @@ describe("saving and loading", () => {
         expect(gifts.notePlaced("bank")).toBe(10000);
     });
 
+    it.each([5, 6])("should give the clock tower of a version %s game its new tiles, with all flags", (version) => {
+        const {findGiftsOnMap} = require("../src/gifts");
+        const F = require("../src/tileFlags");
+        const simulation = newSimulation(null);
+        const map = simulation._map;
+        // With every set of flags that a tile may have, and the neighbours of the numbers in question
+        for (let i = 0; i < 64 * 11; i++) {
+            map.setTile(i % 120, 50 + Math.floor(i / 120), 413 + i % 11, Math.floor(i / 11) * F.BIT_START);
+        }
+        map.putZone(20, 20, 418, 3); // Where the tower used to be
+        map.addTileFlags(20, 20, F.POWERBIT);
+        map.putZone(30, 20, 1037, 3);
+        const saveData: any = {};
+        simulation.save(saveData);
+        saveData.gifts.earned = ["clock-tower", "casino"];
+        store.oldcityGame = JSON.stringify({...saveData, version});
+
+        // Not a whole city, as that would work out the power anew
+        const load = () => {
+            const loadedMap = new modules.GameMap(120, 100);
+            loadedMap.load(modules.Storage.getSavedGame());
+            return loadedMap;
+        };
+        const loaded = load();
+        for (let y = 0; y < map.height; y++) {
+            for (let x = 0; x < map.width; x++) {
+                const value = map.getTileValue(x, y);
+                expect(loaded.getTileValue(x, y)).toBe(value >= 414 && value <= 422 ? value + 637 : value);
+                expect(loaded.getTileFlags(x, y)).toBe(map.getTileFlags(x, y));
+            }
+        }
+        expect(findGiftsOnMap(loaded).filter(({y}: any) => y === 20)).toEqual(
+            [{id: "clock-tower", isPowered: true, x: 20, y: 20}, {id: "casino", isPowered: false, x: 30, y: 20}]);
+
+        // Once is enough. What the new version stores there is another building
+        const again: any = {};
+        loaded.putZone(40, 20, 418, 3);
+        loaded.save(again);
+        modules.Storage.saveGame(again);
+        expect(load().getTileValue(40, 20)).toBe(418);
+        expect(load().getTileValue(20, 20)).toBe(1055);
+    });
+
     // What a version of the program does with a game from a later one. It must not guess, as it can't read the tiles
     it("should refuse a game from a later version", () => {
         modules.Storage.saveGame({name: "Test"});
@@ -179,9 +222,9 @@ describe("saving and loading", () => {
         expect(JSON.parse(store.oldcityGame)).toEqual({...saved, version: saved.version + 1});
     });
 
-    it("should store games as version 6", () => {
+    it("should store games as version 7", () => {
         modules.Storage.saveGame({name: "Test"});
-        expect(JSON.parse(store.oldcityGame).version).toBe(6);
+        expect(JSON.parse(store.oldcityGame).version).toBe(7);
     });
 
     it("should reject an unknown version", () => {

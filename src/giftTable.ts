@@ -122,7 +122,7 @@ export const GIFTS: Gift[] = [
   },
   {
     effects: {landValue: 15, income: 100},
-    firstTile: 414,
+    firstTile: 1051,
     id: 'clock-tower',
     requirements: [{measure: 'year', needed: 1950}],
   },

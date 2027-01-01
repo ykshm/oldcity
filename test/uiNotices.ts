@@ -177,13 +177,13 @@ describe("inspecting a place", () => {
         const map = new GameMap(1, 1);
         const {blockMaps} = new Simulation(new GameMap(120, 100), Simulation.LEVEL_EASY, Simulation.SPEED_MED, null);
         const zones: {[tile: number]: string} = {};
-        for (let tile = 0; tile < 1019; tile++) {
+        for (let tile = 0; tile < 1060; tile++) {
             map.setTile(0, 0, tile, 0);
             zones[tile] = inspect(map, 0, 0, blockMaps).zone;
             expect(strings.zones[zones[tile]]).toBeDefined();
         }
-        expect([0, 2, 37, 66, 150, 208, 226, 409, 418, 427, 616, 716, 765, 774, 816, 840, 862, 1014].map((t) => zones[t]))
-            .toEqual(["clear", "water", "trees", "road", "road", "wire", "rail", "hospital", "gift", "commercial",
+        expect([0, 2, 37, 66, 150, 208, 226, 409, 418, 427, 616, 716, 765, 774, 816, 840, 862, 1055].map((t) => zones[t]))
+            .toEqual(["clear", "water", "trees", "road", "road", "wire", "rail", "hospital", "hospital", "commercial",
                       "industrial", "airport", "fireStation", "police", "nuclear", "park", "rubble", "gift"]);
     });
 });
