@@ -98,11 +98,6 @@ export class Gifts {
     return this.sumPowered((gift) => gift.effects.income);
   }
 
-  // What they add to the score
-  get score(): number {
-    return this.sumPowered((gift) => gift.effects.score);
-  }
-
   // Whether all of them are. Null if there is none, or it was built just now
   isPowered(id: GiftId): boolean | null {
     return id in this.found ? this.found[id].powered === this.found[id].count : null;

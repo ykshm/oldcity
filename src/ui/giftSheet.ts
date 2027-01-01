@@ -31,9 +31,6 @@ export function describeEffects({effects}: Gift, debt: number | null): string[] 
   if (effects.fire) {
     described.push(texts.fire(effects.fire / STATION_EFFECT));
   }
-  if (effects.score) {
-    described.push(texts.score(effects.score));
-  }
   if (effects.income) {
     described.push(texts.income(effects.income));
   }

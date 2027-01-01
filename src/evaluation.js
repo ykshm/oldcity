@@ -306,9 +306,6 @@ Evaluation.prototype.getScore = function(simData) {
   if (scale > 0)
     score = Math.round(score * (census.poweredZoneCount / scale));
 
-  if (simData.gifts)
-    score += simData.gifts.score;
-
   // Force in to range 0-1000. New score is average of last score and new computed value
   score = MiscUtils.clamp(score, 0, 1000);
   this.cityScore = Math.round((this.cityScore + score) / 2);

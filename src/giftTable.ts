@@ -45,8 +45,6 @@ export interface GiftLoan {
 export interface GiftEffects {
   // How much each of the nine tiles adds to the terrain that makes land near it valuable. A tree adds 15
   landValue?: number;
-  // Added to the score that the yearly evaluation gives the city. Takes power
-  score?: number;
   // Dollars a year. Takes power
   income?: number;
   // As a police or fire station, of which each has 1000. Halved without power, and halved without a road
@@ -82,20 +80,23 @@ export const GIFTS: Gift[] = [
   {
     effects: {landValue: 15, income: 100},
     firstTile: 974,
+    further: [[{measure: 'stadiums', needed: 3}, {measure: 'population', needed: 2000}]],
     id: 'zoo',
-    requirements: [{measure: 'stadiums', needed: 1}, {measure: 'population', needed: 5000}],
+    requirements: [{measure: 'stadiums', needed: 1}, {measure: 'population', needed: 2000}],
   },
   {
     effects: {police: 1500},
     firstTile: 983,
+    further: [[{measure: 'policeStations', needed: 12}], [{measure: 'policeStations', needed: 18}]],
     id: 'police-hq',
-    requirements: [{measure: 'policeStations', needed: 3}],
+    requirements: [{measure: 'policeStations', needed: 6}],
   },
   {
     effects: {fire: 1500},
     firstTile: 992,
+    further: [[{measure: 'fireStations', needed: 12}], [{measure: 'fireStations', needed: 18}]],
     id: 'fire-hq',
-    requirements: [{measure: 'fireStations', needed: 3}],
+    requirements: [{measure: 'fireStations', needed: 6}],
   },
   {
     effects: {income: 200},
@@ -104,11 +105,11 @@ export const GIFTS: Gift[] = [
     requirements: [{measure: 'population', needed: 10000, isMore: true}, {measure: 'roads', needed: 300}],
   },
   {
-    effects: {landValue: 25, score: 30},
+    effects: {income: 100},
     firstTile: 1010,
     id: 'expo',
     requirements: [{measure: 'ports', needed: 1}, {measure: 'airports', needed: 1},
-                   {measure: 'population', needed: 10000, isMore: true}],
+                   {measure: 'population', needed: 10000}],
   },
   {
     // There is a school for every 5,120 residents, shops and industry not counted
@@ -119,7 +120,7 @@ export const GIFTS: Gift[] = [
     requirements: [{measure: 'schools', needed: 3}],
   },
   {
-    effects: {landValue: 40, score: 30},
+    effects: {landValue: 40},
     firstTile: 870,
     id: 'monument',
     requirements: [{measure: 'population', needed: 50000, isMore: true}],
@@ -137,7 +138,7 @@ export const GIFTS: Gift[] = [
     requirements: [{measure: 'population', needed: 20000, isMore: true}, {measure: 'policeStations', needed: 2}],
   },
   {
-    effects: {landValue: 40, score: 50},
+    effects: {landValue: 40},
     firstTile: 1042,
     id: 'crab-statue',
     requirements: [{measure: 'population', needed: 500000, isMore: true}],

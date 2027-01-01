@@ -86,13 +86,14 @@ describe("the table of gifts", () => {
         };
         expect(describe("mayor-house")).toEqual(["人口 1,234 / 2,000超", "地価が上がる(大)"]);
         expect(describe("library")).toEqual(["学校 1,234 / 3", "地価が上がる(中)", "収入 年 $100"]);
-        expect(describe("zoo")).toEqual(["スタジアム 1,234 / 1", "人口 1,234 / 5,000", "地価が上がる(中)",
+        expect(describe("zoo")).toEqual(["スタジアム 1,234 / 1", "人口 1,234 / 2,000", "地価が上がる(中)",
                                          "収入 年 $100"]);
-        expect(describe("police-hq")).toEqual(["警察署 1,234 / 3", "防犯(警察署の1.5倍)"]);
-        expect(describe("fire-hq")).toEqual(["消防署 1,234 / 3", "防火(消防署の1.5倍)"]);
-        expect(describe("monument")).toEqual(["人口 1,234 / 50,000超", "地価が上がる(特大)", "得点 +30"]);
+        expect(describe("police-hq")).toEqual(["警察署 1,234 / 6", "防犯(警察署の1.5倍)"]);
+        expect(describe("fire-hq")).toEqual(["消防署 1,234 / 6", "防火(消防署の1.5倍)"]);
+        expect(describe("monument")).toEqual(["人口 1,234 / 50,000超", "地価が上がる(特大)"]);
+        expect(describe("expo")).toEqual(["港 1,234 / 1", "空港 1,234 / 1", "人口 1,234 / 10,000", "収入 年 $100"]);
         expect(describe("casino")).toEqual(["人口 1,234 / 20,000超", "警察署 1,234 / 2", "収入 年 $300", "周りの犯罪が増える"]);
-        expect(describe("crab-statue")).toEqual(["人口 1,234 / 500,000超", "地価が上がる(特大)", "得点 +50"]);
+        expect(describe("crab-statue")).toEqual(["人口 1,234 / 500,000超", "地価が上がる(特大)"]);
         expect(describe("bank")).toEqual(["人口 1,234 / 10,000", "資金 $1,234 / $2,000未満", "地価が上がる(中)",
                                           "置くと $10,000 を借りる", "借りられるのは1回だけ", "毎年 $500、合計 $10,500 を返す",
                                           "撤去しても、返済は続く"]);
@@ -109,9 +110,12 @@ describe("the table of gifts", () => {
         expect(towards("library", 3, 4)).toEqual(["3つまでもらえる", "1つ目 学校 3(済み)", "2つ目 学校 6(済み)",
                                                  "3つ目 学校 9(済み)"]);
         expect(towards("library", 2, null)).toEqual(["3つまでもらえる", "1つ目 学校 3(済み)", "2つ目 学校 6(済み)", "3つ目 学校 9"]);
-        // The others are as they were
-        expect(GIFTS.filter((gift) => getStages(gift).length !== 1).map(({id}) => id)).toEqual(["library"]);
-        expect([towards("police-hq", 0, 1), towards("police-hq", 1, 1)]).toEqual([["警察署 1 / 3"], ["警察署 3"]]);
+        expect(towards("police-hq", 1, 7)).toEqual(["3つまでもらえる", "1つ目 警察署 6(済み)", "2つ目 警察署 7 / 12", "3つ目 警察署 18"]);
+        expect(describeRequirements(giftOf("zoo"), 1, [{current: 2}, {current: 3000}])).toEqual(
+            ["2つまでもらえる", "1つ目 スタジアム 1、人口 2,000(済み)", "2つ目 スタジアム 2 / 3、人口 3,000 / 2,000"]);
+        expect([towards("monument", 0, 1), towards("monument", 1, 1)]).toEqual([["人口 1 / 50,000超"], ["人口 50,000超"]]);
+        const several = GIFTS.map((gift): [GiftId, number] => [gift.id, getStages(gift).length]).filter(([, count]) => count !== 1);
+        expect(several).toEqual([["zoo", 2], ["police-hq", 3], ["fire-hq", 3], ["library", 3]]);
     });
 
     // The library moved behind the exposition on 2027-01-01, when it began to take three schools
@@ -156,14 +160,14 @@ describe("earning gifts", () => {
     const cases: Array<[GiftId, any, number, any, number]> = [
         ["mayor-house", people(2000), 1900, people(2020), 1900],
         ["library", {...people(100000), churchPop: 2}, 1900, {churchPop: 3}, 1900],
-        ["zoo", {...people(4980), stadiumPop: 1}, 1900, {...people(5000), stadiumPop: 1}, 1900],
+        ["zoo", {...people(1980), stadiumPop: 1}, 1900, {...people(2000), stadiumPop: 1}, 1900],
         ["zoo", people(8000), 1900, {...people(8000), stadiumPop: 1}, 1900],
-        ["police-hq", {policeStationPop: 2}, 1900, {policeStationPop: 3}, 1900],
-        ["fire-hq", {fireStationPop: 2}, 1900, {fireStationPop: 3}, 1900],
+        ["police-hq", {policeStationPop: 5}, 1900, {policeStationPop: 6}, 1900],
+        ["fire-hq", {fireStationPop: 5}, 1900, {fireStationPop: 6}, 1900],
         ["amusement-park", {...people(10000), roadTotal: 300}, 1900, {...people(10020), roadTotal: 300}, 1900],
         ["amusement-park", {...people(10020), roadTotal: 299}, 1900, {...people(10020), roadTotal: 300}, 1900],
-        ["expo", {...people(10000), airportPop: 1, seaportPop: 1}, 1900,
-                 {...people(10020), airportPop: 1, seaportPop: 1}, 1900],
+        ["expo", {...people(9980), airportPop: 1, seaportPop: 1}, 1900,
+                 {...people(10000), airportPop: 1, seaportPop: 1}, 1900],
         ["expo", {...people(10020), airportPop: 1}, 1900, {...people(10020), airportPop: 1, seaportPop: 1}, 1900],
         ["expo", {...people(10020), seaportPop: 1}, 1900, {...people(10020), airportPop: 1, seaportPop: 1}, 1900],
         ["monument", people(50000), 1900, people(50020), 1900],
@@ -213,7 +217,7 @@ describe("earning gifts", () => {
 
     it("should give one a month, those that were earned first before the others", () => {
         const gifts = makeGifts();
-        gifts.endScan(censusOf({fireStationPop: 3, policeStationPop: 3}));
+        gifts.endScan(censusOf({fireStationPop: 6, policeStationPop: 6}));
         expect(judge(gifts, 1900)).toBe("police-hq");
         // Higher in the table, but later. The stations are gone by now, which doesn't matter
         gifts.endScan(censusOf(people(2500)));
@@ -251,6 +255,28 @@ describe("earning gifts", () => {
         }
         expect(given).toEqual([[2, null, 0], [3, "library", 1], [5, null, 1], [0, null, 1], [5, null, 1], [6, "library", 2],
                                [6, null, 2], [8, null, 2], [9, "library", 3], [2, null, 3], [12, null, 3], [50, null, 3]]);
+    });
+
+    it.each([["police-hq", "policeStationPop"], ["fire-hq", "fireStationPop"]] as Array<[GiftId, string]>)(
+            "should give up to three of them, for 6, 12 and 18 stations: %s", (id, measure) => {
+        const gifts = makeGifts();
+        const given = [5, 6, 11, 12, 17, 0, 18, 30].map((count) => {
+            gifts.endScan(censusOf({[measure]: count}));
+            return [judge(gifts, 1900), gifts.getGiven(id)];
+        });
+        expect(given).toEqual([[null, 0], [id, 1], [null, 1], [id, 2], [null, 2], [null, 2], [id, 3], [null, 3]]);
+    });
+
+    it("should give a second zoo for three stadiums, to a city of some size", () => {
+        const gifts = makeGifts();
+        const month = (stadiumPop: number, population: number) => {
+            // The house comes for more than that
+            gifts.endScan(censusOf({...people(population), stadiumPop}));
+            return judge(gifts, 1900);
+        };
+        expect([month(3, 1980), month(1, 2000), month(2, 2000), month(3, 1980), month(3, 2000), month(9, 2000)])
+            .toEqual([null, "zoo", null, null, "zoo", null]);
+        expect(gifts.getGiven("zoo")).toBe(2);
     });
 
     it("should hand them over one a month if the schools are there already", () => {
@@ -292,7 +318,7 @@ describe("earning gifts", () => {
     it("should happen in a city, once a month, and be announced", () => {
         const map = makeMap();
         const simulation = simulate(map);
-        [10, 14, 18].forEach((x) => {
+        [10, 14, 18, 22, 26, 30].forEach((x) => {
             map.putZone(x, 10, T.POLICESTATION, 3);
             map.putZone(x, 20, T.FIRESTATION, 3);
         });
@@ -441,7 +467,7 @@ describe("what the buildings do", () => {
     it.each(GIFTS.map((gift): [GiftId, Gift] => [gift.id, gift]))("should be right for the value of land: %s", (_, gift) => {
         const [near, next] = landValueWith(T.POLICESTATION, false);
         const strength = gift.effects.landValue || 0;
-        expect({mayor: 25, library: 15, zoo: 15, police: 0, fire: 0, amusement: 0, expo: 25, monument: 40, clock: 15,
+        expect({mayor: 25, library: 15, zoo: 15, police: 0, fire: 0, amusement: 0, expo: 0, monument: 40, clock: 15,
                 casino: 0, crab: 40, bank: 15})
             .toHaveProperty(gift.id.split("-")[0], strength);
         for (const isPowered of [false, true]) {
@@ -576,22 +602,21 @@ describe("what the buildings do", () => {
         return simulation;
     };
 
-    it.each([["library", 0], ["expo", 30], ["monument", 30], ["crab-statue", 50], ["casino", 0], ["bank", 0], ["zoo", 0], ["mayor-house", 0]] as Array<[GiftId, number]>)(
-            "should add to the score, if it has power: %s", (id, score) => {
-        const evaluate = (isPowered: boolean, isThere: boolean) => {
-            const simulation = withGifts([id], isPowered);
+    // Several of them used to add to it, until 2027-01-01. Now there is nothing of that left in the evaluation
+    it("should not make a difference to the score, other than by what it is made of", () => {
+        const evaluate = (ids: GiftId[], isPowered: boolean) => {
+            const simulation = withGifts(ids, isPowered);
             // As if everybody was content, except for some things. How many places have power counts too
             const census = {...simulation._census, crimeAverage: 90, landValueAverage: 100, poweredZoneCount: 1, totalPop: 9,
                             unpoweredZoneCount: 0};
-            const data = {...simulation._constructSimData(), census};
             simulation.evaluation.cityScore = 0;
             simulation.evaluation.doProblems(census, simulation.budget, simulation.blockMaps);
-            simulation.evaluation.getScore(isThere ? data : {...data, gifts: undefined});
+            simulation.evaluation.getScore({...simulation._constructSimData(), census});
             return simulation.evaluation.cityScore;
         };
-        // The new score is the average of this year's and last year's
-        expect(evaluate(true, true) - evaluate(true, false)).toBe(score / 2);
-        expect(evaluate(false, true) - evaluate(false, false)).toBe(0);
+        const without = evaluate([], true);
+        expect(without).toBeGreaterThan(0);
+        GIFTS.forEach(({id}) => expect([id, evaluate([id], true), evaluate([id], false)]).toEqual([id, without, without]));
     });
 
     it("should bring in money each year, if it has power and there are residents", () => {
@@ -613,7 +638,8 @@ describe("what the buildings do", () => {
         expect(collect(["crab-statue"], true, 50)).toBe(taxes);
         expect(collect(["bank"], true, 50)).toBe(taxes); // Nothing has been borrowed
         expect(collect(["zoo", "amusement-park", "clock-tower"], true, 50)).toBe(taxes + 400);
-        expect(collect(["expo", "mayor-house"], true, 50)).toBe(taxes);
+        expect(collect(["monument", "mayor-house"], true, 50)).toBe(taxes);
+        expect(collect(["expo"], true, 50)).toBe(taxes + 100);
         expect(collect(["library"], true, 50)).toBe(taxes + 100);
         expect(collect(["library"], false, 50)).toBe(taxes);
         expect(collect(["library", "library", "library"], true, 50)).toBe(taxes + 300);
@@ -624,11 +650,11 @@ describe("what the buildings do", () => {
     it("should come and go with the building, whether gifts are enabled or not", () => {
         const simulation = withGifts(["zoo", "expo"], true);
         expect(simulation.gifts.enabled).toBe(false);
-        expect([simulation.gifts.income, simulation.gifts.score]).toEqual([100, 30]);
+        expect(simulation.gifts.income).toBe(200);
         expect(simulation.gifts.isPowered("zoo")).toBe(true);
         simulation._map.setTile(10, 10, T.RUBBLE, F.BULLBIT);
         scan(simulation);
-        expect([simulation.gifts.income, simulation.gifts.score]).toEqual([0, 30]);
+        expect(simulation.gifts.income).toBe(100);
         expect(simulation.gifts.isPowered("zoo")).toBeNull();
     });
 });
@@ -861,7 +887,7 @@ describe("the landfill", () => {
 
     it("should come one a month if there are several stages at once, and after the buildings", () => {
         const gifts = makeGifts();
-        gifts.endScan(censusOf({policeStationPop: 3}));
+        gifts.endScan(censusOf({policeStationPop: 6}));
         const small = makeSea(499);
         expect(judge(gifts, 1900, 20000, small)).toBe("police-hq");
         // They were due then, whatever the land is now
@@ -1029,11 +1055,11 @@ describe("the landfill", () => {
         expect(stateOf(loaded.gifts)).toEqual([3, 8]);
 
         // More than there are
-        data.gifts.waiting = ["landfill", "zoo", "landfill", "landfill", "zoo"];
+        data.gifts.waiting = ["landfill", "expo", "landfill", "landfill", "expo"];
         const {gifts} = simulate(new GameMap(120, 100), data);
         const saved: any = {};
         gifts.save(saved);
-        expect(saved.gifts.waiting).toEqual(["landfill", "zoo", "landfill"]);
+        expect(saved.gifts.waiting).toEqual(["landfill", "expo", "landfill"]);
     });
 });
 
@@ -1045,7 +1071,7 @@ describe("saving gifts", () => {
         place(map, "zoo", 10, 10);
         setPower(simulation, 10, 10, true);
         scan(simulation);
-        simulation.gifts.endScan(censusOf({fireStationPop: 3, policeStationPop: 3, roadTotal: 77}));
+        simulation.gifts.endScan(censusOf({fireStationPop: 6, policeStationPop: 6, roadTotal: 77}));
         simulation.gifts.enabled = true;
         expect(judge(simulation.gifts, 1900)).toBe("police-hq");
 
@@ -1082,7 +1108,7 @@ describe("saving gifts", () => {
             const [x, y] = [9 + i % 3, 9 + Math.floor(i / 3)];
             expect([loaded._map.getTileValue(x, y), loaded._map.getTileValue(x + 10, y)]).toEqual([1033 + i, 1042 + i]);
         }
-        expect([loaded.gifts.income, loaded.gifts.score]).toEqual([300, 50]);
+        expect(loaded.gifts.income).toBe(300);
     });
 
     it("should count the power of each library", () => {
@@ -1120,7 +1146,7 @@ describe("saving gifts", () => {
         loaded.load(data); // As the game does, see City
         expect(loaded.gifts.isEarned("library")).toBe(true);
         expect(loaded.gifts.getProgress(giftOf("library"), 1900, 0)[0].current).toBe(0);
-        expect([loaded.gifts.income, loaded.gifts.score]).toEqual([100, 0]);
+        expect(loaded.gifts.income).toBe(100);
         // It counts as the first of the three
         loaded.gifts.endScan(censusOf({churchPop: 5}));
         expect([loaded.gifts.getGiven("library"), judge(loaded.gifts, 1900)]).toEqual([1, null]);
@@ -1132,11 +1158,11 @@ describe("saving gifts", () => {
         const data = saveOf(simulate(makeMap()));
         delete data.gifts;
         expect(simulate(new GameMap(120, 100), data).gifts.isEarned("zoo")).toBe(false);
-        data.gifts = {earned: ["zoo", "zoo", "harbour"], waiting: ["zoo", "library"]};
+        data.gifts = {earned: ["monument", "monument", "harbour"], waiting: ["monument", "library"]};
         const {gifts} = simulate(new GameMap(120, 100), data);
         const saved: any = {};
         gifts.save(saved);
-        expect(saved.gifts).toMatchObject({earned: ["zoo"], waiting: ["library"]});
+        expect(saved.gifts).toMatchObject({earned: ["monument"], waiting: ["library"]});
         data.gifts = {earned: ["library", "library"], waiting: ["library", "library", "library", "harbour"]};
         simulate(new GameMap(120, 100), data).gifts.save(saved);
         expect(saved.gifts).toMatchObject({earned: ["library", "library"], waiting: ["library"]});
