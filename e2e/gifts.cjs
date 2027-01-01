@@ -130,7 +130,7 @@ async function checkPlay(browser, url) {
   check('list: has twelve buildings and the landfill, none of them given yet', await page.locator('[data-gift]').count() === 13 &&
         await page.locator('.giftState', {hasText: /^まだ$/}).count() === 13);
   check('list: tells how far the city is', (await page.locator('[data-gift="police-hq"]').innerText()).includes('警察署 3 / 3') &&
-        (await page.locator('[data-gift="library"]').innerText()).includes('人口 0 / 5,000'));
+        (await page.locator('[data-gift="library"]').innerText()).includes('3つまでもらえる\n1つ目 学校 0 / 3\n2つ目 学校 6\n3つ目 学校 9'));
   await closeSheet(page);
 
   await page.evaluate(() => window.oldCity.city.setSpeed(3));
@@ -272,8 +272,8 @@ async function checkPlay(browser, url) {
   check('coming back: everything is as it was', (await stateOf(page, 'police-hq')).startsWith('設置済み') &&
         await stateOf(page, 'fire-hq') === 'もらった(未設置)' && await stateOf(page, 'zoo') === 'まだ' &&
         JSON.stringify(await find(page, 987)) === JSON.stringify(there));
-  check('coming back: the city is saved as version 6', await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('oldcityGame')).version) === 6);
+  check('coming back: the city is saved as version 7', await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('oldcityGame')).version) === 7);
   await finish(s, 'play');
 }
 
@@ -313,19 +313,21 @@ async function checkHighTiles(browser, url) {
      counts: {population: 20020, policeStations: 2}},
     {id: 'crab-statue', name: 'カニの像', centre: 1046, x: 66, note: '地価が上がる(特大)\n得点 +50',
      counts: {population: 500020, policeStations: 0}},
+    {id: 'clock-tower', name: '時計塔', centre: 1055, x: 72, note: '地価が上がる(中)\n収入 年 $100', counts: {}, year: 1950},
   ];
-  for (const {id, name, centre, x, note, counts} of BUILDINGS) {
+  for (const {id, name, centre, x, note, counts, year = 1900} of BUILDINGS) {
     // Everything else has been given already, so this one is next
-    await page.evaluate(([wanted, some]) => {
+    await page.evaluate(([wanted, some, inYear]) => {
       const {simulation} = window.oldCity.city;
       const {gifts} = simulation;
       gifts.earned = ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument',
                       'clock-tower', 'casino', 'crab-statue', 'bank'].filter((other) => other !== wanted);
       gifts.waiting = [];
       Object.assign(gifts.counts, some);
+      simulation._cityTime = Math.max(simulation._cityTime, (inYear - 1900) * 48);
       simulation._cityTime += (6 - simulation._cityTime % 4) % 4; // The time of the month for it
       simulation._judgeGifts();
-    }, [id, counts]);
+    }, [id, counts, year]);
     await waitForPage(page, 'gift');
     check(`${id}: is given`, await text(page, 'sheetTitle') === `${name}をもらいました` &&
           (await text(page, 'sheetBody')).includes(note), await text(page, 'sheetBody'));
@@ -348,7 +350,7 @@ async function checkHighTiles(browser, url) {
     map.putZone(58, 57, 750, 4);
     for (let y = 52; y <= 55; y++)
       map.setTile(60, y, 211, 0x7000);
-    for (const x of [62, 63, 64])
+    for (const x of [62, 63, 64, 68, 69, 70])
       map.setTile(x, 50, 210, 0x7000);
   });
   await passMonths(page, 3);
@@ -360,7 +362,7 @@ async function checkHighTiles(browser, url) {
     game.hud.update();
   });
   await pause(1500);
-  check('high tiles: have power', await page.evaluate(() => ['casino', 'crab-statue'].every((id) =>
+  check('high tiles: have power', await page.evaluate(() => ['casino', 'crab-statue', 'clock-tower'].every((id) =>
     window.oldCity.city.simulation.gifts.isPowered(id))));
 
   const checkBoth = async (when) => {
@@ -381,11 +383,11 @@ async function checkHighTiles(browser, url) {
   await checkBoth('placed');
   await openGifts(page);
   check('high tiles: the list has them', await stateOf(page, 'casino') === '設置済み' &&
-        await stateOf(page, 'crab-statue') === '設置済み');
+        await stateOf(page, 'crab-statue') === '設置済み' && await stateOf(page, 'clock-tower') === '設置済み');
   await page.locator('#sheetBody').evaluate((e) => { e.scrollTop = e.scrollHeight; });
   await picture(page, 'high-tiles-list');
   // The pictures in the list are of the right tiles, not of ground
-  check('high tiles: the list shows them', await page.evaluate(() => ['casino', 'crab-statue'].every((id) => {
+  check('high tiles: the list shows them', await page.evaluate(() => ['casino', 'crab-statue', 'clock-tower'].every((id) => {
     const copy = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
     copy.drawImage(document.querySelector(`[data-gift="${id}"] canvas`), 0, 0);
     const {data} = copy.getImageData(0, 0, 48, 48);
@@ -412,6 +414,141 @@ async function checkHighTiles(browser, url) {
   check('high tiles: come back with the city', await tiles(page) === before);
   await checkBoth('coming back');
   await finish(s, 'high tiles');
+}
+
+
+// The schools that a town builds by itself, and the libraries that it is given for them
+async function checkSchools(browser, url) {
+  const s = await open(browser, url, TALL);
+  const {page} = s;
+  await enable(page);
+  await page.reload();
+  await newCity(page);
+  await setPaused(page, true);
+  await page.evaluate(() => {
+    window.oldCity.sheets.openCongratulations = () => undefined;
+    window.oldCity.city.hasGifts = false;
+  });
+  await buildTown(page);
+  let years = 0;
+  for (; years < 30 && await find(page, 418) === null; years++)
+    await passMonths(page, 12);
+  const calm = () => page.evaluate(() => {
+    const game = window.oldCity;
+    game.newGifts = [];
+    game.notices.lastDisaster = -Infinity;
+    game.notices.next = game.notices.current = null;
+    game.hud.showAnnouncement(null);
+    game.hud.update();
+  });
+  await calm();
+  const school = await find(page, 418);
+  check('school: is built by the town itself', school !== null, `${years} years`);
+  await lookAt(page, school.x, school.y);
+  await pause(3000);
+  await pressMap(page, school.x + 1, school.y + 1);
+  check('school: asking gives the name', await text(page, 'inspectedZone') === '学校', await text(page, 'inspectedZone'));
+  let faults = await checkLayout(page);
+  check('school: everything fits', faults.length === 0, faults.join('; '));
+  await picture(page, 'show/school-in-town');
+  await pressMap(page, school.x + 1, school.y + 1);
+
+  // Room for the libraries, next to the power plants
+  const give = async (schools) => {
+    await page.evaluate((count) => {
+      const {city} = window.oldCity;
+      const {simulation} = city;
+      const {gifts} = simulation;
+      city.hasGifts = true;
+      gifts.earned = gifts.earned.filter((id) => id === 'library').concat(['mayor-house', 'zoo', 'police-hq', 'fire-hq',
+        'amusement-park', 'expo', 'monument', 'clock-tower', 'casino', 'crab-statue', 'bank']);
+      gifts.landfill.stages = 3; // Some maps have little land
+      gifts.counts.schools = count;
+      simulation._cityTime += (6 - simulation._cityTime % 4) % 4; // The time of the month for it
+      simulation._judgeGifts();
+    }, schools);
+    await pause(700);
+  };
+  const row = () => page.locator('[data-gift="library"]').innerText();
+  const place = async (x) => {
+    await pressMap(page, x, 22);
+    await page.locator('#buildButton').tap();
+    await pause(GUARD);
+  };
+  await lookAt(page, 64, 22);
+  await give(2);
+  check('library: takes more than two schools', await openPage(page) === null);
+  await give(3);
+  await waitForPage(page, 'gift');
+  check('library: is given for three', await text(page, 'sheetTitle') === '図書館をもらいました' &&
+        (await text(page, 'sheetBody')).includes('1つ目 学校 3(済み)\n2つ目 学校 6\n3つ目 学校 9'), await text(page, 'sheetBody'));
+  faults = await checkLayout(page);
+  check('library: the sheet fits', faults.length === 0, faults.join('; '));
+  await picture(page, 'show/library-given');
+  await pressFooter(page, /^置く$/);
+  await place(61);
+  check('library: is built', JSON.stringify(await find(page, 969)) === JSON.stringify({x: 61, y: 22}));
+  await give(5);
+  check('library: five schools are not enough for another', await openPage(page) === null);
+  await openGifts(page);
+  check('library: the list tells what the next one takes', (await row()).includes('1つ目 学校 3(済み)\n2つ目 学校 5 / 6\n3つ目 学校 9') &&
+        await stateOf(page, 'library') === 'もらった数 1 / 置いた数 1' && await placeButton(page, 'library').count() === 0, await row());
+  await closeSheet(page);
+
+  await give(9);
+  await waitForPage(page, 'gift');
+  await pressFooter(page, '後で');
+  await give(0);
+  await waitForPage(page, 'gift');
+  check('library: the third comes a month after the second', (await text(page, 'sheetBody')).includes('3つ目 学校 9(済み)'));
+  await pressFooter(page, '後で');
+  await openGifts(page);
+  check('library: two are left to place', await stateOf(page, 'library') === 'もらった数 3 / 置いた数 1');
+  await page.locator('[data-gift="library"]').scrollIntoViewIfNeeded();
+  faults = await checkLayout(page);
+  check('library: the list fits', faults.length === 0, faults.join('; '));
+  await picture(page, 'show/library-list');
+  await placeButton(page, 'library').tap();
+  await pause(GUARD);
+  await place(64);
+  await openGifts(page);
+  check('library: one is left to place', await stateOf(page, 'library') === 'もらった数 3 / 置いた数 2');
+  await placeButton(page, 'library').tap();
+  await pause(GUARD);
+  await place(67);
+  const before = await tiles(page);
+  await page.evaluate(() => window.oldCity.save());
+  await page.goto('about:blank');
+  await page.goto(url + '?debug=1');
+  await page.locator('#continueButton').tap();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  await setPaused(page, true);
+  await pause(GUARD);
+  check('library: all come back with the city', await tiles(page) === before);
+  await page.evaluate(() => { window.oldCity.city.hasGifts = false; });
+  await passMonths(page, 3);
+  await page.evaluate(() => { window.oldCity.city.hasGifts = true; });
+  await calm();
+  check('library: each of them brings in money', await page.evaluate(() => window.oldCity.city.simulation.gifts.income) === 300);
+  await openGifts(page);
+  check('library: none is left to place', await stateOf(page, 'library') === 'もらった数 3 / 置いた数 3' &&
+        await placeButton(page, 'library').count() === 0);
+  await closeSheet(page);
+  await lookAt(page, 64, 22);
+  await pause(300);
+  await picture(page, 'show/library-three');
+
+  // One is lost
+  await page.evaluate(() => {
+    for (let y = 21; y <= 23; y++)
+      for (let x = 66; x <= 68; x++)
+        window.oldCity.city.map.setTile(x, y, 0, 0);
+  });
+  await openGifts(page);
+  check('library: what is lost can be placed again', await stateOf(page, 'library') === 'もらった数 3 / 置いた数 2' &&
+        await placeButton(page, 'library').count() === 1);
+  await closeSheet(page);
+  await finish(s, 'schools');
 }
 
 
@@ -760,7 +897,7 @@ async function checkTown(browser, url) {
   // The money
   await page.evaluate(() => {
     const {gifts} = window.oldCity.city.simulation;
-    gifts.found = {'zoo': true, 'amusement-park': true, 'library': false};
+    gifts.found = {'zoo': {count: 1, powered: 1}, 'amusement-park': {count: 1, powered: 1}, 'library': {count: 1, powered: 0}};
   });
   await openMenu(page);
   await page.locator('#sheetBody button', {hasText: /^予算$/}).tap();
@@ -796,8 +933,9 @@ async function checkScreens(browser, url) {
     await page.evaluate(() => {
       const {gifts} = window.oldCity.city.simulation;
       gifts.earned = ['mayor-house', 'zoo', 'amusement-park', 'expo', 'library'];
-      gifts.counts = {airports: 1, fireStations: 2, policeStations: 1, population: 234560, ports: 1, roads: 12345, stadiums: 1};
-      gifts.found = {library: false};
+      gifts.counts = {airports: 1, fireStations: 2, policeStations: 1, population: 234560, ports: 1, roads: 12345, schools: 12,
+                      stadiums: 1};
+      gifts.found = {library: {count: 1, powered: 0}};
       gifts.landfill = {left: 3, stages: 1};
       window.oldCity.city.map.putZone(20, 20, 969, 3);
       window.oldCity.city.map.putZone(30, 20, 960, 3);
@@ -811,7 +949,8 @@ async function checkScreens(browser, url) {
     await report('menu');
     await closeSheet(page);
     await openGifts(page);
-    check(`${name}: tells that there is no power`, await stateOf(page, 'library') === '設置済み(停電中)');
+    check(`${name}: tells that there is no power`, await stateOf(page, 'library') ===
+          'もらった数 1 / 置いた数 1(停電あり)');
     await report('list');
     await page.locator('#sheetBody').evaluate((e) => { e.scrollTop = e.scrollHeight; });
     await report('list-end');
@@ -825,7 +964,7 @@ async function checkScreens(browser, url) {
     }
     await lookAt(page, 20, 20);
     await pressMap(page, 20, 20);
-    check(`${name}: asking about the library`, await text(page, 'inspectedNote') === '地価が上がる(中)\n得点 +20');
+    check(`${name}: asking about the library`, await text(page, 'inspectedNote') === '地価が上がる(中)\n収入 年 $100');
     await report('asking');
     await finish(s, name);
   }
@@ -835,6 +974,7 @@ async function checkScreens(browser, url) {
 run(async (browser, url) => {
   await checkPlay(browser, url);
   await checkHighTiles(browser, url);
+  await checkSchools(browser, url);
   await checkBank(browser, url);
   await checkLandfill(browser, url);
   await checkTown(browser, url);

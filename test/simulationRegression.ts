@@ -359,7 +359,8 @@ describe("the simulation", () => {
     it("should not be affected by being given buildings that aren't built", () => {
         const gifts: string[] = [];
         expect(playScenario(true, gifts)).toEqual(EXPECTED_SCENARIO);
-        expect(gifts).toEqual(["mayor-house", "library", "amusement-park", "zoo", "expo"]);
+        // Not the library, as there are never more than two schools
+        expect(gifts).toEqual(["mayor-house", "amusement-park", "zoo", "expo"]);
     });
 
     it("should play the scenario without disasters to the recorded result", () => {
@@ -370,6 +371,6 @@ describe("the simulation", () => {
 
         const gifts: string[] = [];
         expect(playScenario(false, gifts)).toEqual(results);
-        expect(gifts.length).toBeGreaterThan(3);
+        expect(gifts).toEqual(["mayor-house", "amusement-park", "zoo", "expo"]);
     });
 });

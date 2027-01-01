@@ -144,7 +144,7 @@ export class GameSheets {
     const later = () => this.sheet.close();
     const place = () => this.placeGift(id);
     this.sheet.open(id === 'landfill' ? makeLandfillPage(city.getLandfill(), tileImage, later, place) :
-                    makeGiftPage(getGift(id) as Gift, city.debt, tileImage, later, place));
+                    makeGiftPage(getGift(id) as Gift, city.getGiven(id), city.debt, tileImage, later, place));
   }
 
   private openGifts = () => {

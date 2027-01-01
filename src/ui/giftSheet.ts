@@ -5,7 +5,7 @@
  *
  */
 
-import { getGift, Gift, LANDFILL, PresentId } from '../giftTable';
+import { getGift, getStages, Gift, GiftRequirement, LANDFILL, PresentId } from '../giftTable';
 import { GiftStatus, LandfillStatus } from './city';
 import { create, createButton } from './dom';
 import { createNote, SheetPage } from './sheet';
@@ -47,6 +47,27 @@ export function describeEffects({effects}: Gift, debt: number | null): string[] 
 }
 
 const describeRequirement = strings.gifts.requirement;
+
+// given: how many the city has. progress: how far it is towards the next, or null for the requirements alone
+export function describeRequirements(gift: Gift, given: number, progress: Array<{current: number}> | null): string[] {
+  const describe = (requirements: GiftRequirement[], isNext: boolean) => requirements.map((requirement, i) =>
+    describeRequirement(requirement, isNext && progress !== null ? progress[i].current : null));
+  const stages = getStages(gift);
+  const {atMost, stage} = strings.gifts.several;
+  return stages.length === 1 ? describe(stages[0], given === 0) :
+    [atMost(stages.length)].concat(stages.map((requirements, i) =>
+      stage(i + 1, describe(requirements, i === given).join('、'), i < given)));
+}
+
+// As for describeEffects, for the sheets, which are about the kind and not about one that is on the map
+const describeKind = (gift: Gift, debt: number | null): string[] =>
+  describeEffects(gift, debt).concat(getStages(gift).length > 1 ? strings.gifts.several.effect : []);
+
+function describeState({given, hasNoPower, id, placed, state}: GiftStatus): string {
+  const {noPower, several, states} = strings.gifts;
+  return getStages(getGift(id) as Gift).length > 1 && state !== 'locked' ? several.state(given, placed, hasNoPower) :
+    state === 'placed' && hasNoPower ? noPower : states[state];
+}
 
 function createPicture(tileImage: HTMLImageElement, id: PresentId): HTMLElement {
   const picture = create('canvas', 'giftPicture');
@@ -90,10 +111,11 @@ export function makeGiftsPage(gifts: GiftStatus[], landfill: LandfillStatus, deb
     list.appendChild(item);
   };
 
-  gifts.forEach(({hasNoPower, id, progress, state}) =>
-    addItem(id, state, state === 'placed' && hasNoPower ? strings.gifts.noPower : strings.gifts.states[state],
-            progress.map((requirement) => describeRequirement(requirement, state === 'locked' ? requirement.current : null)),
-            describeEffects(getGift(id) as Gift, debt)));
+  gifts.forEach((status) => {
+    const gift = getGift(status.id) as Gift;
+    addItem(gift.id, status.state, describeState(status), describeRequirements(gift, status.given, status.progress),
+            describeKind(gift, debt));
+  });
 
   const {freeLand, left, stages} = landfill;
   addItem('landfill', left > 0 ? 'earned' : stages === 0 ? 'locked' : 'placed',
@@ -107,10 +129,10 @@ export function makeGiftsPage(gifts: GiftStatus[], landfill: LandfillStatus, deb
   };
 }
 
-export const makeGiftPage = (gift: Gift, debt: number | null, tileImage: HTMLImageElement, onLater: () => void,
-                             onPlace: () => void): SheetPage =>
-  makeNewsPage(gift.id, gift.requirements.map((requirement) => describeRequirement(requirement, null)),
-               describeEffects(gift, debt), tileImage, onLater, onPlace);
+// given: how many of them the city has, this one included
+export const makeGiftPage = (gift: Gift, given: number, debt: number | null, tileImage: HTMLImageElement,
+                             onLater: () => void, onPlace: () => void): SheetPage =>
+  makeNewsPage(gift.id, describeRequirements(gift, given, null), describeKind(gift, debt), tileImage, onLater, onPlace);
 
 export const makeLandfillPage = ({left}: LandfillStatus, tileImage: HTMLImageElement, onLater: () => void,
                                  onPlace: () => void): SheetPage =>

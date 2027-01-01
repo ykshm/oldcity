@@ -6,7 +6,7 @@
  */
 
 import { EmergencyServices } from './emergencyServices.js';
-import { findGiftByTile, getGift, getGiftCentre, Gift, GiftId, GiftMeasure, GiftRequirement, GIFTS, LANDFILL, LOAN, PresentId } from './giftTable';
+import { findGiftByTile, getGift, getGiftCentre, getStages, Gift, GiftId, GiftMeasure, GiftRequirement, GIFTS, LANDFILL, LOAN, PresentId } from './giftTable';
 import { DIRT, LASTRUBBLE, RUBBLE, WOODS_HIGH, WOODS_LOW } from './tileValues';
 
 /*
@@ -25,6 +25,10 @@ interface GameMap {
 
 // Counted at the end of a scan of the map. The census itself is halfway through its next count most of the time
 type Counts = {[measure in Exclude<GiftMeasure, 'year' | 'funds'>]: number};
+
+interface Found {
+  [id: string]: {count: number, powered: number};
+}
 
 // What the city still owes the bank. Null if it has never borrowed. It stays when the bank is gone
 export interface Loan {
@@ -56,18 +60,19 @@ export class Gifts {
   // What the bank got at the end of the last year
   lastRepayment = 0;
 
-  // In the order in which they were given
+  // In the order in which they were given. Those of which there can be more may be in here several times
   private earned: GiftId[] = [];
-  // Met their requirements, but there is only one gift a month. The landfill may be in here several times
+  // Met their requirements, but there is only one gift a month. The same goes for these, and
+  // for the landfill
   private waiting: PresentId[] = [];
 
   private loan: Loan | null = null;
   private landfill: Landfill = {left: 0, stages: 0};
 
   private counts: Counts = countFrom(null);
-  // Those on the map, and whether they had power, as of the last scan of the map and as of the one under way
-  private found: {[id: string]: boolean} = {};
-  private scanned: {[id: string]: boolean} = {};
+  // Those on the map, and how many had power, as of the last scan of the map and as of the one under way
+  private found: Found = {};
+  private scanned: Found = {};
 
   // Call at the start of a scan of the map
   startScan() {
@@ -85,7 +90,7 @@ export class Gifts {
   }
 
   note(id: GiftId, isPowered: boolean) {
-    this.scanned[id] = isPowered;
+    addTo(this.scanned, id, isPowered);
   }
 
   // What the buildings bring in each year
@@ -98,13 +103,18 @@ export class Gifts {
     return this.sumPowered((gift) => gift.effects.score);
   }
 
-  // Null if there is none, or it was built just now
+  // Whether all of them are. Null if there is none, or it was built just now
   isPowered(id: GiftId): boolean | null {
-    return id in this.found ? this.found[id] : null;
+    return id in this.found ? this.found[id].powered === this.found[id].count : null;
   }
 
   isEarned(id: GiftId): boolean {
-    return this.earned.indexOf(id) !== -1;
+    return this.getGiven(id) > 0;
+  }
+
+  // How many the city has been given so far, wherever they are now
+  getGiven(id: GiftId): number {
+    return countOf(this.earned, id);
   }
 
   // Null if the city has never borrowed, and 0 if everything is paid back
@@ -149,8 +159,9 @@ export class Gifts {
     return this.landfill.stages;
   }
 
-  getProgress(gift: Gift, year: number, funds: number): GiftProgress[] {
-    return gift.requirements.map((requirement) => {
+  // Towards the first one, or a later one if there can be more. They are counted from 0
+  getProgress(gift: Gift, year: number, funds: number, stage: number = 0): GiftProgress[] {
+    return getStages(gift)[stage].map((requirement) => {
       const {isLess, isMore, measure, needed} = requirement;
       const current = measure === 'year' ? year : measure === 'funds' ? funds : this.counts[measure];
       return {...requirement, current,
@@ -165,14 +176,14 @@ export class Gifts {
     }
 
     GIFTS.forEach((gift) => {
-      const isKnown = this.isEarned(gift.id) || this.waiting.indexOf(gift.id) !== -1;
-      if (!isKnown && this.getProgress(gift, year, funds).every(({isMet}) => isMet)) {
+      const isMet = (stage: number) => this.getProgress(gift, year, funds, stage).every((progress) => progress.isMet);
+      for (let next = this.getGiven(gift.id) + countOf(this.waiting, gift.id); next < getStages(gift).length && isMet(next); next++) {
         this.waiting.push(gift.id);
       }
     });
 
     // The stages are passed in their order, so it is enough to know how many
-    const passed = this.landfill.stages + this.waiting.filter((id) => id === 'landfill').length;
+    const passed = this.landfill.stages + countOf(this.waiting, 'landfill');
     if (passed < LANDFILL.stages.length) {
       const freeLand = countFreeLand(map);
       LANDFILL.stages.slice(passed).filter((stage) => freeLand < stage).forEach(() => this.waiting.push('landfill'));
@@ -201,23 +212,38 @@ export class Gifts {
   // The map and the census must have been loaded already
   load(saveData: any, map: GameMap, census: any) {
     const {earned = [], waiting = [], counts, landfill, loan}: Partial<SavedGifts> = saveData.gifts || {};
-    this.earned = earned.filter((id, i) => getGift(id) !== null && earned.indexOf(id) === i);
+    // No more of each than there can be
+    const isPossible = (id: GiftId, earlier: string[]) => {
+      const gift = getGift(id);
+      return gift !== null && countOf(earlier, id) < getStages(gift).length;
+    };
+    this.earned = earned.filter((id, i) => isPossible(id, earned.slice(0, i)));
     this.landfill = {left: 0, stages: 0, ...landfill};
     let stagesLeft = LANDFILL.stages.length - this.landfill.stages;
     this.waiting = waiting.filter((id, i) => id === 'landfill' ? stagesLeft-- > 0 :
-      getGift(id) !== null && waiting.indexOf(id) === i && !this.isEarned(id));
+      isPossible(id, [...this.earned, ...waiting.slice(0, i)]));
     this.counts = counts ? {...countFrom(null), ...counts} : countFrom(census);
     this.loan = loan ? {...loan} : null;
     this.lastRepayment = 0;
 
     this.found = {};
-    findGiftsOnMap(map).forEach(({id, isPowered}) => { this.found[id] = isPowered; });
+    findGiftsOnMap(map).forEach(({id, isPowered}) => addTo(this.found, id, isPowered));
   }
 
   private sumPowered(getValue: (gift: Gift) => number | undefined): number {
-    return GIFTS.reduce((sum, gift) => sum + (this.found[gift.id] === true && getValue(gift) || 0), 0);
+    return GIFTS.reduce((sum, gift) => gift.id in this.found ?
+      sum + this.found[gift.id].powered * (getValue(gift) || 0) : sum, 0);
   }
 }
+
+
+function addTo(found: Found, id: GiftId, isPowered: boolean) {
+  const {count, powered} = found[id] || {count: 0, powered: 0};
+  found[id] = {count: count + 1, powered: powered + (isPowered ? 1 : 0)};
+}
+
+
+const countOf = (ids: string[], wanted: string): number => ids.filter((id) => id === wanted).length;
 
 
 function isCentre(tile: number): boolean {
@@ -229,7 +255,8 @@ function isCentre(tile: number): boolean {
 // The population as in Evaluation.prototype.getPopulation, which can't be asked without having it announce the figure
 function countFrom(census: any): Counts {
   if (census === null) {
-    return {airports: 0, fireStations: 0, policeStations: 0, population: 0, ports: 0, roads: 0, stadiums: 0};
+    return {airports: 0, fireStations: 0, policeStations: 0, population: 0, ports: 0, roads: 0, schools: 0,
+            stadiums: 0};
   }
   return {
     airports: census.airportPop,
@@ -238,6 +265,7 @@ function countFrom(census: any): Counts {
     population: (census.resPop + (census.comPop + census.indPop) * 8) * 20,
     ports: census.seaportPop,
     roads: census.roadTotal,
+    schools: census.churchPop,
     stadiums: census.stadiumPop,
   };
 }

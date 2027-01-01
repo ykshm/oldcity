@@ -20,9 +20,9 @@ export type GiftId = 'mayor-house' | 'library' | 'zoo' | 'police-hq' | 'fire-hq'
 // Also given to the city, but not a building: the right to turn some water into land. See LANDFILL
 export type PresentId = GiftId | 'landfill';
 
-// What the city is measured by
+// What the city is measured by. Schools are the churches of the original, see tileValues.ts
 export type GiftMeasure = 'population' | 'year' | 'roads' | 'policeStations' | 'fireStations' | 'stadiums' | 'ports' |
-                          'airports' | 'funds';
+                          'airports' | 'schools' | 'funds';
 
 export interface GiftRequirement {
   measure: GiftMeasure;
@@ -64,6 +64,8 @@ export interface Gift {
   firstTile: number;
   // All must be met
   requirements: GiftRequirement[];
+  // Some are given several times. What the second one takes, the third, and so on
+  further?: GiftRequirement[][];
   effects: GiftEffects;
 }
 
@@ -76,12 +78,6 @@ export const GIFTS: Gift[] = [
     firstTile: 956,
     id: 'mayor-house',
     requirements: [{measure: 'population', needed: 2000, isMore: true}],
-  },
-  {
-    effects: {landValue: 15, score: 20},
-    firstTile: 965,
-    id: 'library',
-    requirements: [{measure: 'population', needed: 5000}],
   },
   {
     effects: {landValue: 15, income: 100},
@@ -113,6 +109,14 @@ export const GIFTS: Gift[] = [
     id: 'expo',
     requirements: [{measure: 'ports', needed: 1}, {measure: 'airports', needed: 1},
                    {measure: 'population', needed: 10000, isMore: true}],
+  },
+  {
+    // There is a school for every 5,120 residents, shops and industry not counted
+    effects: {landValue: 15, income: 100},
+    firstTile: 965,
+    further: [[{measure: 'schools', needed: 6}], [{measure: 'schools', needed: 9}]],
+    id: 'library',
+    requirements: [{measure: 'schools', needed: 3}],
   },
   {
     effects: {landValue: 40, score: 30},
@@ -170,6 +174,9 @@ export const isGiftTile = (tile: number): boolean => giftsByTile[tile] !== undef
 export const LOAN = GIFTS.map(({effects}) => effects.loan).filter((loan) => loan !== undefined)[0] as GiftLoan;
 
 export const getGift = (id: string): Gift | null => GIFTS.filter((gift) => gift.id === id)[0] || null;
+
+// What each of them takes. As many as the city can be given in all
+export const getStages = ({further = [], requirements}: Gift): GiftRequirement[][] => [requirements, ...further];
 
 // One of these buildings, or the landfill
 export const isPresent = (id: string): id is PresentId => id === 'landfill' || getGift(id) !== null;

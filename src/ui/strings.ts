@@ -338,7 +338,7 @@ export const strings = {
   gifts: {
     title: 'プレゼント',
     names: GIFT_NAMES,
-    intro: '条件を満たすと、月に1つずつもらえる建物です。1種類に1つ置けます。費用は平地にする分だけです。',
+    intro: '条件を満たすと、月に1つずつもらえる建物です。もらった数だけ置けます。費用は平地にする分だけです。',
     powerNote: '得点と収入は、電力があるときだけ増えます。防犯と防火は、電力か、隣の道路が無いと弱くなります。',
     states: {locked: 'まだ', earned: 'もらった(未設置)', placed: '設置済み'},
     noPower: '設置済み(停電中)',
@@ -354,11 +354,19 @@ export const strings = {
       }
       const names: {[name in GiftMeasure]: string} = {
         airports: '空港', fireStations: '消防署', funds: '資金', policeStations: '警察署', population: '人口', ports: '港',
-        roads: '道路のマス', stadiums: 'スタジアム', year: '年',
+        roads: '道路のマス', schools: '学校', stadiums: 'スタジアム', year: '年',
       };
       const format = (n: number) => (measure === 'funds' ? '$' : '') + groupDigits(n);
       return `${names[measure]} ${current === null ? '' : `${format(current)} / `}${format(needed)}` +
              (isLess ? '未満' : isMore ? '超' : '');
+    },
+    // Those of which there can be more than one
+    several: {
+      atMost: (count: number) => `${count}つまでもらえる`,
+      stage: (n: number, requirements: string, isGiven: boolean) => `${n}つ目 ${requirements}${isGiven ? '(済み)' : ''}`,
+      state: (given: number, placed: number, hasNoPower: boolean) =>
+        `もらった数 ${given} / 置いた数 ${placed}` + (hasNoPower ? '(停電あり)' : ''),
+      effect: '効果は、置いた数だけ増える',
     },
     requirementLabel: '条件',
     effectLabel: '効果',

@@ -7,7 +7,7 @@
 
 import { BaseTool } from '../baseTool';
 import { GameMap } from '../gameMap';
-import { GiftId, GIFTS, PresentId } from '../giftTable';
+import { getStages, GiftId, GIFTS, PresentId } from '../giftTable';
 import { countFreeLand, findGiftsOnMap, GiftProgress } from '../gifts';
 import * as Messages from '../messages';
 import { Simulation as UntypedSimulation } from '../simulation';
@@ -86,8 +86,14 @@ export type GiftState = 'locked' | 'earned' | 'placed';
 // One of the buildings that the city can be given
 export interface GiftStatus {
   id: GiftId;
+  // Earned if there are some left to place
   state: GiftState;
+  // How many the city has been given, and how many of them are on the map
+  given: number;
+  placed: number;
+  // Whether that goes for any of them
   hasNoPower: boolean;
+  // Towards the next one, or the last one if there are no more
   progress: GiftProgress[];
 }
 
@@ -377,12 +383,23 @@ export class City {
   getGifts(): GiftStatus[] {
     const {gifts} = this.simulation;
     const placed = findGiftsOnMap(this.map).map(({id}) => id);
-    return GIFTS.map((gift) => ({
-      hasNoPower: gifts.isPowered(gift.id) === false,
-      id: gift.id,
-      progress: gifts.getProgress(gift, this.date.year, this.funds),
-      state: placed.indexOf(gift.id) !== -1 ? 'placed' : gifts.isEarned(gift.id) ? 'earned' : 'locked',
-    }));
+    return GIFTS.map((gift) => {
+      const given = gifts.getGiven(gift.id);
+      const count = placed.filter((id) => id === gift.id).length;
+      return {
+        given,
+        hasNoPower: gifts.isPowered(gift.id) === false,
+        id: gift.id,
+        placed: count,
+        progress: gifts.getProgress(gift, this.date.year, this.funds, Math.min(given, getStages(gift).length - 1)),
+        state: given > count ? 'earned' : count > 0 ? 'placed' : 'locked',
+      };
+    });
+  }
+
+  // How many of them the city has been given
+  getGiven(id: GiftId): number {
+    return this.simulation.gifts.getGiven(id);
   }
 
   getLandfill(): LandfillStatus {
