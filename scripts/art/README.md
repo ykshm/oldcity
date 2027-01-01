@@ -23,7 +23,7 @@
 | `python3 -I scripts/art/install.py --compare images/tiles.png 出力.png ID ...` | 2つのタイル画像の違いが、その建物の番号だけかを確かめる |
 | `python3 -I scripts/art/extend.py images/tiles.png 出力.png 枚数` | 空のタイルの行を下に足した**写し**を作る。元のタイルが1画素も変わっていないことも確かめる |
 | `python3 -I scripts/art/extend.py --compare images/tiles.png 出力.png` | 元のタイルが、2つの画像で同じかを確かめる(足したタイルは見ない) |
-| `python3 -I scripts/art/build_placeholders.py art/gifts/placeholder` | 仮の絵(斜線の地に英字2字)を12枚作る。`images/tiles.png` と `art/gifts/accepted/` には触れない |
+| `python3 -I scripts/art/build_placeholders.py art/gifts/placeholder` | 仮の絵(斜線の地に英字2字)を15枚作る。`images/tiles.png` と `art/gifts/accepted/` には触れない |
 | `python3 -I scripts/art/build_refs.py images/tiles.png docs/art-brief/reference` | 参考画像を作り直す |
 
 `install.py` と `extend.py` は、元のタイル画像への上書きを断る。出力を見て確かめてから、手で置き換える。
@@ -51,9 +51,9 @@
 
 ## 今の状態
 
-`images/tiles.png` には、12種類とも採用した絵(`art/gifts/accepted/<ID>.png`、2026-12-31)が入っている。銀行は、2027-01-01に、作業役が描いた絵(`art/gifts/trial/bank/bank-opus-b.png`、スクリプト `scripts/art/trial/draw_bank_b.py`)に置き換えた。カジノも同じ日に、作業役が描いた絵(`art/gifts/trial/casino/casino-opus-b.png`、`scripts/art/trial/draw_casino_b.py`)に置き換えた。仮の絵(`art/gifts/placeholder/`)は、どれも使っていない。
+`images/tiles.png` には、15種類とも採用した絵(`art/gifts/accepted/<ID>.png`)が入っている。初めの12種類は2026-12-31、大きな公園(1060〜1068)、風車(1069〜1077)、駅(1078〜1086)は2027-01-01に組み込んだ。後の3つは作業役が描いた絵(`art/gifts/trial/` の `large-park/large-park-opus-a.png`、`windmill/windmill-opus-b.png`、`station/station-opus-b.png`)で、`install.py --compare` で、変わったのがその27枚だけであることを確かめた。銀行は、2027-01-01に、作業役が描いた絵(`art/gifts/trial/bank/bank-opus-b.png`、スクリプト `scripts/art/trial/draw_bank_b.py`)に置き換えた。カジノも同じ日に、作業役が描いた絵(`art/gifts/trial/casino/casino-opus-b.png`、`scripts/art/trial/draw_casino_b.py`)に置き換えた。仮の絵(`art/gifts/placeholder/`)は、どれも使っていない。後の3つの仮の絵は、道具では作れるが、フォルダには入れていない。
 
-時計塔の番号は、2027-01-01に 414〜422 から 1051〜1059 へ移した。414〜422 は、元のゲームの教会(画面では「学校」)が使うので、`gifts.json` には入れない。空きは 1060〜1087 の28枚。
+時計塔の番号は、2027-01-01に 414〜422 から 1051〜1059 へ移した。414〜422 は、元のゲームの教会(画面では「学校」)が使うので、`gifts.json` には入れない。空きは 1087 の1枚だけ(2027-01-01)。次に建物を足すときは、`extend.py` で画像を伸ばす。
 
 ## 採用の手順
 

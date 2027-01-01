@@ -14,6 +14,10 @@ const GUARD = 450; // ms for which a sheet that just opened, and the map after i
 const TALL = {width: 393, height: 852, scale: 3};
 const POLICE = 774, FIRE_STATION = 765;
 
+// Each once. All but one of them have been given, if that one is to be next
+const KINDS = ['mayor-house', 'zoo', 'police-hq', 'fire-hq', 'leisure', 'expo', 'library', 'monument', 'clock-tower', 'crab-statue',
+               'bank', 'large-park', 'windmill', 'station'];
+
 const openPage = (page) => page.evaluate(() => window.oldCity.sheets.sheet.current);
 const waitForPage = async (page, name, timeout = 60000) => {
   await page.waitForFunction((n) => window.oldCity.sheets.sheet.current === n, name, {timeout});
@@ -42,6 +46,12 @@ const toggleGifts = async (page) => {
 };
 const stateOf = (page, id) => page.locator(`[data-gift="${id}"] .giftState`).innerText();
 const placeButton = (page, id) => page.locator(`[data-gift="${id}"] .giftButton`);
+// One of two buildings, in the list as well as in the sheet for a new one
+const choiceButton = (page, id) => page.locator(`[data-choice="${id}"] .giftButton`);
+const choose = async (page, id) => {
+  await choiceButton(page, id).tap();
+  await pause(GUARD);
+};
 const pressFooter = async (page, label) => {
   await page.locator('#sheetFooter button', {hasText: label}).tap();
   await pause(GUARD);
@@ -91,7 +101,7 @@ const flatten = (page) => page.evaluate(() => {
       map.setTile(x, y, 0, 0);
 });
 const putStations = (page, value, y) => page.evaluate(([v, row]) => {
-  for (const x of [20, 24, 28])
+  for (const x of [20, 24, 28, 32, 36, 40])
     window.oldCity.city.map.putZone(x, row, v, 3);
 }, [value, y]);
 // Lets time fly
@@ -127,9 +137,9 @@ async function checkPlay(browser, url) {
   await setPaused(page, true);
   await toggleGifts(page);
   await openGifts(page);
-  check('list: has twelve buildings and the landfill, none of them given yet', await page.locator('[data-gift]').count() === 13 &&
-        await page.locator('.giftState', {hasText: /^まだ$/}).count() === 13);
-  check('list: tells how far the city is', (await page.locator('[data-gift="police-hq"]').innerText()).includes('警察署 3 / 3') &&
+  check('list: has fourteen kinds and the landfill, none of them given yet', await page.locator('[data-gift]').count() === 15 &&
+        await page.locator('.giftState', {hasText: /^まだ$/}).count() === 15);
+  check('list: tells how far the city is', (await page.locator('[data-gift="police-hq"]').innerText()).includes('1つ目 警察署 6 / 6\n2つ目 警察署 12\n3つ目 警察署 18') &&
         (await page.locator('[data-gift="library"]').innerText()).includes('3つまでもらえる\n1つ目 学校 0 / 3\n2つ目 学校 6\n3つ目 学校 9'));
   await closeSheet(page);
 
@@ -155,7 +165,7 @@ async function checkPlay(browser, url) {
   await page.locator('#toolbar [data-tool="facilities"]').tap();
   await openGifts(page);
   check('list: only what was given can be placed', await page.locator('.giftButton').count() === 1 &&
-        await stateOf(page, 'police-hq') === 'もらった(未設置)');
+        await stateOf(page, 'police-hq') === 'もらった数 1 / 置いた数 0');
   await placeButton(page, 'police-hq').tap();
   await pause(GUARD);
   await settled(page);
@@ -190,7 +200,7 @@ async function checkPlay(browser, url) {
   check('building: puts it on the map for free, and the tool away', there !== null && await funds(page) === money &&
         await tool(page) === null && await pressedCategories(page) === 'view', JSON.stringify(there));
   await openGifts(page);
-  check('building: the list knows, and there is no second one', (await stateOf(page, 'police-hq')).startsWith('設置済み') &&
+  check('building: the list knows, and there is no second one', (await stateOf(page, 'police-hq')).startsWith('もらった数 1 / 置いた数 1') &&
         await page.locator('.giftButton').count() === 0, await stateOf(page, 'police-hq'));
   await closeSheet(page);
 
@@ -210,7 +220,7 @@ async function checkPlay(browser, url) {
   await page.locator('#toolbar [data-tool="view"]').tap();
   check('losing: it can be pulled down', await find(page, 987) === null);
   await openGifts(page);
-  check('losing: it can be placed again', await stateOf(page, 'police-hq') === 'もらった(未設置)');
+  check('losing: it can be placed again', await stateOf(page, 'police-hq') === 'もらった数 1 / 置いた数 0');
   await placeButton(page, 'police-hq').tap();
   await pause(GUARD);
   await pressMap(page, 62, 52);
@@ -269,11 +279,11 @@ async function checkPlay(browser, url) {
   await page.waitForFunction(() => window.oldCity !== undefined);
   await pause(GUARD);
   await openGifts(page);
-  check('coming back: everything is as it was', (await stateOf(page, 'police-hq')).startsWith('設置済み') &&
-        await stateOf(page, 'fire-hq') === 'もらった(未設置)' && await stateOf(page, 'zoo') === 'まだ' &&
+  check('coming back: everything is as it was', (await stateOf(page, 'police-hq')).startsWith('もらった数 1 / 置いた数 1') &&
+        await stateOf(page, 'fire-hq') === 'もらった数 1 / 置いた数 0' && await stateOf(page, 'zoo') === 'まだ' &&
         JSON.stringify(await find(page, 987)) === JSON.stringify(there));
-  check('coming back: the city is saved as version 7', await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('oldcityGame')).version) === 7);
+  check('coming back: the city is saved as version 8', await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('oldcityGame')).version) === 8);
   await finish(s, 'play');
 }
 
@@ -309,31 +319,36 @@ async function checkHighTiles(browser, url) {
   }, [x, y]);
 
   const BUILDINGS = [
-    {id: 'casino', name: 'カジノ', centre: 1037, x: 60, note: '収入 年 $300\n周りの犯罪が増える',
-     counts: {population: 20020, policeStations: 2}},
-    {id: 'crab-statue', name: 'カニの像', centre: 1046, x: 66, note: '地価が上がる(特大)\n得点 +50',
-     counts: {population: 500020, policeStations: 0}},
+    {id: 'casino', gift: 'leisure', title: '遊園地かカジノを置けます', name: 'カジノ', centre: 1037, x: 60,
+     note: '収入 年 $300\n周りの犯罪が増える', counts: {roads: 300}},
+    {id: 'crab-statue', name: 'カニの像', centre: 1046, x: 66, note: '地価が上がる(特大)',
+     counts: {population: 500020}},
     {id: 'clock-tower', name: '時計塔', centre: 1055, x: 72, note: '地価が上がる(中)\n収入 年 $100', counts: {}, year: 1950},
+    {id: 'large-park', name: '大きな公園', centre: 1064, x: 78, note: '地価が上がる(大)', counts: {parks: 300}},
+    {id: 'windmill', name: '風車', centre: 1073, x: 84, note: '地価が上がる(中)\n収入 年 $100', counts: {zones: 150}},
+    {id: 'station', name: '駅', centre: 1082, x: 90, note: '収入 年 $100', counts: {rails: 500}},
   ];
-  for (const {id, name, centre, x, note, counts, year = 1900} of BUILDINGS) {
+  for (const {id, gift = id, name, title = `${name}をもらいました`, centre, x, note, counts, year = 1900} of BUILDINGS) {
     // Everything else has been given already, so this one is next
-    await page.evaluate(([wanted, some, inYear]) => {
+    await page.evaluate(([wanted, some, inYear, all]) => {
       const {simulation} = window.oldCity.city;
       const {gifts} = simulation;
-      gifts.earned = ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument',
-                      'clock-tower', 'casino', 'crab-statue', 'bank'].filter((other) => other !== wanted);
+      gifts.earned = all.filter((other) => other !== wanted);
       gifts.waiting = [];
       Object.assign(gifts.counts, some);
       simulation._cityTime = Math.max(simulation._cityTime, (inYear - 1900) * 48);
       simulation._cityTime += (6 - simulation._cityTime % 4) % 4; // The time of the month for it
       simulation._judgeGifts();
-    }, [id, counts, year]);
+    }, [gift, counts, year, KINDS]);
     await waitForPage(page, 'gift');
-    check(`${id}: is given`, await text(page, 'sheetTitle') === `${name}をもらいました` &&
+    check(`${id}: is given`, await text(page, 'sheetTitle') === title &&
           (await text(page, 'sheetBody')).includes(note), await text(page, 'sheetBody'));
     await picture(page, `${id}-given`);
     await lookAt(page, x, 50);
-    await pressFooter(page, /^置く$/);
+    if (gift === id)
+      await pressFooter(page, /^置く$/);
+    else
+      await choose(page, id);
     await settled(page);
     await pressMap(page, x, 50);
     await page.locator('#buildButton').tap();
@@ -350,7 +365,7 @@ async function checkHighTiles(browser, url) {
     map.putZone(58, 57, 750, 4);
     for (let y = 52; y <= 55; y++)
       map.setTile(60, y, 211, 0x7000);
-    for (const x of [62, 63, 64, 68, 69, 70])
+    for (const x of [62, 63, 64, 68, 69, 70, 74, 75, 76, 80, 81, 82, 86, 87, 88])
       map.setTile(x, 50, 210, 0x7000);
   });
   await passMonths(page, 3);
@@ -362,8 +377,8 @@ async function checkHighTiles(browser, url) {
     game.hud.update();
   });
   await pause(1500);
-  check('high tiles: have power', await page.evaluate(() => ['casino', 'crab-statue', 'clock-tower'].every((id) =>
-    window.oldCity.city.simulation.gifts.isPowered(id))));
+  check('high tiles: have power', await page.evaluate(() => ['casino', 'crab-statue', 'clock-tower', 'large-park',
+    'windmill', 'station'].every((id) => window.oldCity.city.simulation.gifts.isPowered(id))));
 
   const checkBoth = async (when) => {
     for (const {id, name, centre, x, note} of BUILDINGS) {
@@ -382,14 +397,16 @@ async function checkHighTiles(browser, url) {
   };
   await checkBoth('placed');
   await openGifts(page);
-  check('high tiles: the list has them', await stateOf(page, 'casino') === '設置済み' &&
+  check('high tiles: the list has them', await stateOf(page, 'leisure') === 'もらった数 1 / 置いた数 1(遊園地 0、カジノ 1)' &&
+        await stateOf(page, 'large-park') === 'もらった数 1 / 置いた数 1' &&
         await stateOf(page, 'crab-statue') === '設置済み' && await stateOf(page, 'clock-tower') === '設置済み');
   await page.locator('#sheetBody').evaluate((e) => { e.scrollTop = e.scrollHeight; });
   await picture(page, 'high-tiles-list');
   // The pictures in the list are of the right tiles, not of ground
-  check('high tiles: the list shows them', await page.evaluate(() => ['casino', 'crab-statue', 'clock-tower'].every((id) => {
+  check('high tiles: the list shows them', await page.evaluate(() => ['casino', 'crab-statue', 'clock-tower', 'large-park', 'windmill',
+    'station'].every((id) => {
     const copy = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
-    copy.drawImage(document.querySelector(`[data-gift="${id}"] canvas`), 0, 0);
+    copy.drawImage(document.querySelector(`[data-gift="${id}"] canvas, [data-choice="${id}"] canvas`), 0, 0);
     const {data} = copy.getImageData(0, 0, 48, 48);
     let orange = 0;
     for (let i = 0; i < data.length; i += 4)
@@ -455,18 +472,18 @@ async function checkSchools(browser, url) {
 
   // Room for the libraries, next to the power plants
   const give = async (schools) => {
-    await page.evaluate((count) => {
+    await page.evaluate(([count, kinds]) => {
       const {city} = window.oldCity;
       const {simulation} = city;
       const {gifts} = simulation;
       city.hasGifts = true;
-      gifts.earned = gifts.earned.filter((id) => id === 'library').concat(['mayor-house', 'zoo', 'police-hq', 'fire-hq',
-        'amusement-park', 'expo', 'monument', 'clock-tower', 'casino', 'crab-statue', 'bank']);
+      gifts.earned = gifts.earned.filter((id) => id === 'library').concat(kinds.filter((id) => id !== 'library'),
+        ['leisure', 'leisure']);
       gifts.landfill.stages = 3; // Some maps have little land
       gifts.counts.schools = count;
       simulation._cityTime += (6 - simulation._cityTime % 4) % 4; // The time of the month for it
       simulation._judgeGifts();
-    }, schools);
+    }, [schools, KINDS]);
     await pause(700);
   };
   const row = () => page.locator('[data-gift="library"]').innerText();
@@ -552,6 +569,178 @@ async function checkSchools(browser, url) {
 }
 
 
+// The right to build an amusement park or a casino, and the three newest buildings, in a town
+async function checkChoice(browser, url) {
+  const s = await open(browser, url, TALL);
+  const {page} = s;
+  await enable(page);
+  await page.reload();
+  await newCity(page);
+  await setPaused(page, true);
+  await page.evaluate(() => {
+    window.oldCity.sheets.openCongratulations = () => undefined;
+    window.oldCity.city.hasGifts = false;
+  });
+  await buildTown(page);
+  await passMonths(page, 36);
+  const calm = () => page.evaluate(() => {
+    const game = window.oldCity;
+    game.newGifts = [];
+    game.notices.lastDisaster = -Infinity;
+    game.notices.next = game.notices.current = null;
+    game.hud.showAnnouncement(null);
+    game.hud.update();
+  });
+  await calm();
+  // Everything that is not in question has been given once. Leisure as often as it really was
+  const give = async (counts, next = null) => {
+    await page.evaluate(([some, wanted, all]) => {
+      const {city} = window.oldCity;
+      const {simulation} = city;
+      const {gifts} = simulation;
+      city.hasGifts = true;
+      gifts.earned = gifts.earned.filter((id) => id === 'leisure').concat(all.filter((id) => id !== 'leisure' && id !== wanted));
+      gifts.landfill.stages = 3; // Some maps have little land
+      Object.assign(gifts.counts, {zones: 0}, some);
+      simulation._cityTime += (6 - simulation._cityTime % 4) % 4; // The time of the month for it
+      simulation._judgeGifts();
+    }, [counts, next, KINDS]);
+    await pause(700);
+  };
+  const build = async (x) => {
+    await settled(page);
+    await pressMap(page, x, 22);
+    await page.locator('#buildButton').tap();
+    await pause(GUARD);
+  };
+  const isAt = async (centre, x) => JSON.stringify(await find(page, centre)) === JSON.stringify({x, y: 22});
+  // The outline comes up in the middle, and a press close to it wouldn't move it
+  await lookAt(page, 69, 30, 20);
+
+  await give({roads: 299});
+  check('choice: takes more road', await openPage(page) === null);
+  await give({roads: 300});
+  await waitForPage(page, 'gift');
+  const sheet = await text(page, 'sheetBody');
+  check('choice: both are shown, with what they do', await text(page, 'sheetTitle') === '遊園地かカジノを置けます' &&
+        /遊園地\s*収入 年 \$200/.test(sheet) && /カジノ\s*収入 年 \$300\s*周りの犯罪が増える/.test(sheet) &&
+        sheet.includes('1つ目 道路のマス 300(済み)\n2つ目 道路のマス 400\n3つ目 道路のマス 500'), sheet);
+  let faults = await checkLayout(page);
+  check('choice: the sheet fits', faults.length === 0, faults.join('; '));
+  await picture(page, 'show/choice-given');
+  await choose(page, 'amusement-park');
+  check('choice: the park was chosen', await tool(page) === 'amusement-park' && await isMarked(page));
+  await build(61);
+  check('choice: and is built', await isAt(1005, 61));
+  await openGifts(page);
+  check('choice: there is no other to place', await stateOf(page, 'leisure') === 'もらった数 1 / 置いた数 1(遊園地 1、カジノ 0)' &&
+        await choiceButton(page, 'casino').count() === 0, await stateOf(page, 'leisure'));
+  await closeSheet(page);
+
+  // Two at once. Both at the same time in the sheet would be too many
+  await give({roads: 500});
+  await waitForPage(page, 'gift');
+  await pressFooter(page, '後で');
+  await give({roads: 0});
+  await waitForPage(page, 'gift');
+  await pressFooter(page, '後で');
+  await openMenu(page);
+  await page.locator('#sheetBody button', {hasText: /^お知らせの履歴$/}).tap();
+  await waitForPage(page, 'history');
+  check('choice: it is in the history', (await text(page, 'sheetBody')).includes('遊園地かカジノをもらいました'));
+  await closeSheet(page);
+  await openMenu(page);
+  check('choice: counts as one thing to place in the menu', (await link(page).innerText()).includes('置けるもの 1'));
+  await closeSheet(page);
+  await openGifts(page);
+  check('choice: the list has both, and how many of them', await stateOf(page, 'leisure') ===
+        'もらった数 3 / 置いた数 1(遊園地 1、カジノ 0)' && await choiceButton(page, 'casino').count() === 1 &&
+        await choiceButton(page, 'amusement-park').count() === 1, await stateOf(page, 'leisure'));
+  await page.locator('[data-gift="leisure"]').scrollIntoViewIfNeeded();
+  faults = await checkLayout(page);
+  check('choice: the list fits', faults.length === 0, faults.join('; '));
+  await picture(page, 'show/choice-list');
+  await choose(page, 'casino');
+  await build(64);
+  await openGifts(page);
+  await choose(page, 'casino');
+  await build(67);
+  await openGifts(page);
+  check('choice: all three are on the map', await stateOf(page, 'leisure') === 'もらった数 3 / 置いた数 3(遊園地 1、カジノ 2)' &&
+        await page.locator('.hasChoices .giftButton').count() === 0, await stateOf(page, 'leisure'));
+  await closeSheet(page);
+
+  // One is lost, and the player takes the other kind instead
+  const clear = (x) => page.evaluate((left) => {
+    for (let y = 21; y <= 23; y++)
+      for (let i = left; i < left + 3; i++)
+        window.oldCity.city.map.setTile(i, y, 0, 0);
+  }, x - 1);
+  await clear(64);
+  await openGifts(page);
+  check('choice: what is lost can be placed again', await stateOf(page, 'leisure') === 'もらった数 3 / 置いた数 2(遊園地 1、カジノ 1)' &&
+        await page.locator('.hasChoices .giftButton').count() === 2);
+  await choose(page, 'amusement-park');
+  await build(64);
+  check('choice: as the other kind', await page.evaluate(() => window.oldCity.city.map.getTileValue(64, 22)) === 1005);
+
+  // The three newest
+  for (const [id, name, counts, x, centre] of [['large-park', '大きな公園', {parks: 300}, 70, 1064],
+                                               ['windmill', '風車', {zones: 150}, 73, 1073],
+                                               ['station', '駅', {rails: 500}, 76, 1082]]) {
+    await give({parks: 0, rails: 0, roads: 0, ...counts}, id);
+    await waitForPage(page, 'gift');
+    check(`${id}: is given`, await text(page, 'sheetTitle') === `${name}をもらいました`, await text(page, 'sheetTitle'));
+    faults = await checkLayout(page);
+    check(`${id}: the sheet fits`, faults.length === 0, faults.join('; '));
+    await picture(page, `show/${id}-given`);
+    await pressFooter(page, /^置く$/);
+    await build(x);
+    check(`${id}: is built`, await isAt(centre, x), JSON.stringify(await find(page, centre)));
+  }
+  await page.evaluate(() => { window.oldCity.city.hasGifts = false; });
+  await passMonths(page, 3);
+  await page.evaluate(() => { window.oldCity.city.hasGifts = true; });
+  await calm();
+  check('choice: all of them bring in money', await page.evaluate(() => window.oldCity.city.simulation.gifts.income) === 900,
+        String(await page.evaluate(() => window.oldCity.city.simulation.gifts.income)));
+  await lookAt(page, 71, 26, 21);
+  await pause(3000);
+  await picture(page, 'show/new-in-town');
+  await lookAt(page, 73, 22, 40);
+  await pause(500);
+  await picture(page, 'show/new-in-town-close');
+  for (const [x, name] of [[61, '遊園地'], [67, 'カジノ'], [70, '大きな公園'], [73, '風車'], [76, '駅']]) {
+    await lookAt(page, x, 22);
+    await pressMap(page, x, 22);
+    check(`asking: ${name}`, await text(page, 'inspectedZone') === name, await text(page, 'inspectedZone'));
+  }
+
+  // The whole list, for the owner
+  const before = await tiles(page);
+  await page.evaluate(() => window.oldCity.save());
+  await page.goto('about:blank');
+  await page.goto(url + '?debug=1');
+  await page.locator('#continueButton').tap();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  await setPaused(page, true);
+  await pause(GUARD);
+  check('choice: everything comes back with the city', await tiles(page) === before);
+  await openGifts(page);
+  check('choice: along with what was given', await stateOf(page, 'leisure') === 'もらった数 3 / 置いた数 3(遊園地 2、カジノ 1)',
+        await stateOf(page, 'leisure'));
+  const body = page.locator('#sheetBody');
+  const [height, total] = await body.evaluate((e) => [e.clientHeight, e.scrollHeight]);
+  for (let i = 0; i * (height - 60) < total - 60; i++) {
+    await body.evaluate((e, top) => { e.scrollTop = top; }, i * (height - 60));
+    await pause(100);
+    await picture(page, `show/list-${i + 1}`);
+  }
+  await closeSheet(page);
+  await finish(s, 'choice');
+}
+
+
 // Borrowing, and what the budget says about it until it is paid back
 async function checkBank(browser, url) {
   const s = await open(browser, url, TALL);
@@ -574,18 +763,17 @@ async function checkBank(browser, url) {
   });
 
   // Everything else has been given already
-  await page.evaluate(() => {
+  await page.evaluate((kinds) => {
     const {simulation} = window.oldCity.city;
     const {gifts} = simulation;
-    gifts.earned = ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument',
-                    'clock-tower', 'casino', 'crab-statue'];
+    gifts.earned = kinds.filter((id) => id !== 'bank').concat(['leisure', 'leisure']);
     gifts.waiting = [];
     gifts.landfill.stages = 3; // Some maps have little land
     gifts.counts.population = 10000;
     simulation.budget.setFunds(2000);
     simulation._cityTime += (6 - simulation._cityTime % 4) % 4; // The time of the month for it
     simulation._judgeGifts();
-  });
+  }, KINDS);
   check('bank: is not given to a city with enough money', await page.evaluate(() =>
     !window.oldCity.city.simulation.gifts.isEarned('bank')));
   await page.evaluate(() => {
@@ -850,6 +1038,10 @@ async function checkTown(browser, url) {
   await setPaused(page, true);
   await page.evaluate(() => { window.oldCity.sheets.openCongratulations = () => undefined; });
   await buildTown(page);
+  // It has enough road and zones for others, whose sheets would be in the way
+  await page.evaluate((kinds) => {
+    window.oldCity.city.simulation.gifts.earned = kinds.filter((id) => id !== 'mayor-house').concat(['leisure', 'leisure']);
+  }, KINDS);
   let years = 0;
   for (; years < 20 && !await page.evaluate(() => window.oldCity.city.simulation.gifts.isEarned('mayor-house')); years++)
     await passMonths(page, 12);
@@ -932,13 +1124,14 @@ async function checkScreens(browser, url) {
     await flatten(page);
     await page.evaluate(() => {
       const {gifts} = window.oldCity.city.simulation;
-      gifts.earned = ['mayor-house', 'zoo', 'amusement-park', 'expo', 'library'];
-      gifts.counts = {airports: 1, fireStations: 2, policeStations: 1, population: 234560, ports: 1, roads: 12345, schools: 12,
-                      stadiums: 1};
+      gifts.earned = ['mayor-house', 'zoo', 'leisure', 'leisure', 'leisure', 'expo', 'library', 'large-park', 'windmill', 'windmill'];
+      gifts.counts = {airports: 1, fireStations: 2, parks: 456, policeStations: 1, population: 234560, ports: 1, rails: 1234,
+                      roads: 12345, schools: 12, stadiums: 1, zones: 678};
       gifts.found = {library: {count: 1, powered: 0}};
       gifts.landfill = {left: 3, stages: 1};
       window.oldCity.city.map.putZone(20, 20, 969, 3);
       window.oldCity.city.map.putZone(30, 20, 960, 3);
+      window.oldCity.city.map.putZone(34, 20, 1037, 3);
     });
     const report = async (what) => {
       const faults = await checkLayout(page);
@@ -955,11 +1148,20 @@ async function checkScreens(browser, url) {
     await page.locator('#sheetBody').evaluate((e) => { e.scrollTop = e.scrollHeight; });
     await report('list-end');
     await closeSheet(page);
-    for (const id of ['mayor-house', 'library', 'zoo', 'police-hq', 'fire-hq', 'amusement-park', 'expo', 'monument', 'clock-tower',
-                      'casino', 'crab-statue', 'bank', 'landfill']) {
+    for (const id of [...KINDS, 'landfill']) {
       await page.evaluate((i) => window.oldCity.sheets.openGift(i), id);
       await pause(GUARD);
       await report(`given-${id}`);
+      check(`${name}: given-${id}: the title takes one line`, await page.locator('#sheetTitle').evaluate((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return new Set([...range.getClientRects()].map(({top}) => top)).size === 1;
+      }));
+      if (id === 'leisure')
+        check(`${name}: both choices can be reached at once`, await page.evaluate(() => {
+          const {bottom} = document.getElementById('sheetBody').getBoundingClientRect();
+          return [...document.querySelectorAll('.giftChoice .giftButton')].every((e) => e.getBoundingClientRect().bottom <= bottom);
+        }));
       await closeSheet(page);
     }
     await lookAt(page, 20, 20);
@@ -975,6 +1177,7 @@ run(async (browser, url) => {
   await checkPlay(browser, url);
   await checkHighTiles(browser, url);
   await checkSchools(browser, url);
+  await checkChoice(browser, url);
   await checkBank(browser, url);
   await checkLandfill(browser, url);
   await checkTown(browser, url);

@@ -28,10 +28,13 @@ const GIFT_TOOL_NAMES: {[id in GiftToolId]: string} = {
   'expo': '博覧会場',
   'fire-hq': '消防本部',
   'landfill': '埋立地',
+  'large-park': '大きな公園',
   'library': '図書館',
   'mayor-house': '市長公邸',
   'monument': '記念塔',
   'police-hq': '警察本部',
+  'station': '駅',
+  'windmill': '風車',
   'zoo': '動物園',
 };
 const GIFT_NAMES: {[id in PresentId | GiftToolId]: string} = {
@@ -357,8 +360,9 @@ export const strings = {
         return `${needed}年になる` + (current === null ? '' : `(今は${current}年)`);
       }
       const names: {[name in GiftMeasure]: string} = {
-        airports: '空港', fireStations: '消防署', funds: '資金', policeStations: '警察署', population: '人口', ports: '港',
-        roads: '道路のマス', schools: '学校', stadiums: 'スタジアム', year: '年',
+        airports: '空港', fireStations: '消防署', funds: '資金', parks: '公園のマス', policeStations: '警察署',
+        population: '人口', ports: '港', rails: '線路のマス', roads: '道路のマス', schools: '学校', stadiums: 'スタジアム',
+        year: '年', zones: '開発した区画',
       };
       const format = (n: number) => (measure === 'funds' ? '$' : '') + groupDigits(n);
       return `${names[measure]} ${current === null ? '' : `${format(current)} / `}${format(needed)}` +

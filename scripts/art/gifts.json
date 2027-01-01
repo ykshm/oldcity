@@ -14,6 +14,9 @@
     { "id": "monument", "name": "記念塔", "firstTile": 870 },
     { "id": "clock-tower", "name": "時計塔", "firstTile": 1051 },
     { "id": "crab-statue", "name": "カニの像", "firstTile": 1042 },
-    { "id": "bank", "name": "銀行", "firstTile": 1024 }
+    { "id": "bank", "name": "銀行", "firstTile": 1024 },
+    { "id": "large-park", "name": "大きな公園", "firstTile": 1060 },
+    { "id": "windmill", "name": "風車", "firstTile": 1069 },
+    { "id": "station", "name": "駅", "firstTile": 1078 }
   ]
 }

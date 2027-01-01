@@ -8,7 +8,11 @@
 import { EmergencyServices } from './emergencyServices.js';
 import { findGiftByTile, getGift, getGiftBuilding, getGiftCentre, getStages, Gift, GIFT_BUILDINGS, GiftBuilding, GiftBuildingId,
          GiftId, GiftMeasure, GiftRequirement, GIFTS, GiftToolId, LANDFILL, LOAN, PresentId } from './giftTable';
-import { DIRT, LASTRUBBLE, RUBBLE, WOODS_HIGH, WOODS_LOW } from './tileValues';
+import { Commercial } from './commercial.js';
+import { Industrial } from './industrial.js';
+import { Residential } from './residential.js';
+import { COMBASE, DIRT, FOUNTAIN, HOSPITALBASE, INDBASE, LASTRUBBLE, PORTBASE, RESBASE, RUBBLE, WOODS2, WOODS5, WOODS_HIGH,
+         WOODS_LOW } from './tileValues';
 
 /*
  * Which gifts the city has been given, and what those on the map do.
@@ -26,6 +30,9 @@ interface GameMap {
 
 // Counted at the end of a scan of the map. The census itself is halfway through its next count most of the time
 type Counts = {[measure in Exclude<GiftMeasure, 'year' | 'funds'>]: number};
+
+const NOTHING: Counts = {airports: 0, fireStations: 0, parks: 0, policeStations: 0, population: 0, ports: 0, rails: 0, roads: 0,
+                         schools: 0, stadiums: 0, zones: 0};
 
 interface Found {
   [id: string]: {count: number, powered: number};
@@ -70,7 +77,7 @@ export class Gifts {
   private loan: Loan | null = null;
   private landfill: Landfill = {left: 0, stages: 0};
 
-  private counts: Counts = countFrom(null);
+  private counts: Counts = {...NOTHING};
   // Those on the map, and how many had power, as of the last scan of the map and as of the one under way
   private found: Found = {};
   private scanned: Found = {};
@@ -81,9 +88,9 @@ export class Gifts {
   }
 
   // ... and at its end, before the census is cleared again
-  endScan(census: any) {
+  endScan(census: any, map: GameMap) {
     this.found = this.scanned;
-    this.counts = countFrom(census);
+    this.counts = countFrom(census, map);
   }
 
   registerHandlers(mapScanner: any) {
@@ -218,7 +225,8 @@ export class Gifts {
     let stagesLeft = LANDFILL.stages.length - this.landfill.stages;
     this.waiting = waiting.filter((id, i) => id === 'landfill' ? stagesLeft-- > 0 :
       isPossible(id, [...this.earned, ...waiting.slice(0, i)]));
-    this.counts = counts ? {...countFrom(null), ...counts} : countFrom(census);
+    // Older games don't know of all of them
+    this.counts = counts ? {...NOTHING, ...counts, ...countOnMap(map)} : countFrom(census, map);
     this.loan = loan ? {...loan} : null;
     this.lastRepayment = 0;
 
@@ -249,22 +257,46 @@ function isCentre(tile: number): boolean {
 
 
 // The population as in Evaluation.prototype.getPopulation, which can't be asked without having it announce the figure
-function countFrom(census: any): Counts {
-  if (census === null) {
-    return {airports: 0, fireStations: 0, policeStations: 0, population: 0, ports: 0, roads: 0, schools: 0,
-            stadiums: 0};
-  }
+function countFrom(census: any, map: GameMap): Counts {
   return {
+    ...countOnMap(map),
     airports: census.airportPop,
     fireStations: census.fireStationPop,
     policeStations: census.policeStationPop,
     population: (census.resPop + (census.comPop + census.indPop) * 8) * 20,
     ports: census.seaportPop,
+    rails: census.railTotal,
     roads: census.roadTotal,
     schools: census.churchPop,
     stadiums: census.stadiumPop,
   };
 }
+
+
+// What the census leaves out. Parks are what the tool for them makes, trees and fountains, and not the trees that were there
+// before. The census also counts zones that are empty. Hospitals and schools are no zones here, just as in the census
+export function countOnMap(map: GameMap): {parks: number, zones: number} {
+  let parks = 0;
+  let zones = 0;
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const value = map.getTileValue(x, y);
+      if (value === FOUNTAIN || (value >= WOODS2 && value <= WOODS5)) {
+        parks++;
+      } else if (value >= RESBASE && value < PORTBASE && map.getTile(x, y).isZone() && getZonePopulation(map, x, y, value) > 0) {
+        zones++;
+      }
+    }
+  }
+  return {parks, zones};
+}
+
+
+const getZonePopulation = (map: GameMap, x: number, y: number, value: number): number =>
+  value < HOSPITALBASE ? Residential.getZonePopulation(map, x, y, value) :
+  value < COMBASE ? 0 :
+  value < INDBASE ? Commercial.getZonePopulation(map, x, y, value) :
+  Industrial.getZonePopulation(map, x, y, value);
 
 
 // What the scan of the map does when it comes to the middle of one of the buildings

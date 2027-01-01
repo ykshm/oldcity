@@ -304,10 +304,10 @@ export const NUKESWIRL4     = 955;
 // tiles 1019-1023 unused
 
 // From here on, a value doesn't fit below the flags. See packValue in tileFlags.ts
-// Extended zones: 1024-1059
+// Extended zones: 1024-1086
 // More of the buildings in giftTable.ts
 
-// tiles 1060-1087 unused
+// tile 1087 unused
 
 export const TILE_COUNT     = 1088; // As many as there are pictures in images/tiles.png
 

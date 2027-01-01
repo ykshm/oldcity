@@ -304,7 +304,7 @@ Simulation.prototype.init = function() {
 
   var simData = this._constructSimData();
   this._mapScanner.mapScan(0, this._map.width, simData);
-  this.gifts.endScan(this._census);
+  this.gifts.endScan(this._census, this._map);
   this._powerManager.doPowerScan(this._census);
   BlockMapUtils.pollutionTerrainLandValueScan(this._map, this._census, this.blockMaps);
   BlockMapUtils.crimeScan(this._census, this.blockMaps);
@@ -353,7 +353,7 @@ var simulate = function(simData) {
       break;
 
     case 9:
-      this.gifts.endScan(this._census);
+      this.gifts.endScan(this._census, this._map);
 
       if (this._cityTime % CENSUS_FREQUENCY_10 === 0)
         this._census.take10Census(this.budget);

@@ -17,7 +17,8 @@
  */
 
 export type GiftBuildingId = 'mayor-house' | 'library' | 'zoo' | 'police-hq' | 'fire-hq' | 'amusement-park' | 'expo' |
-                             'monument' | 'clock-tower' | 'casino' | 'crab-statue' | 'bank';
+                             'monument' | 'clock-tower' | 'casino' | 'crab-statue' | 'bank' | 'large-park' |
+                             'windmill' | 'station';
 
 // Leisure is the right to build either an amusement park or a casino
 export type GiftId = Exclude<GiftBuildingId, 'amusement-park' | 'casino'> | 'leisure';
@@ -28,9 +29,11 @@ export type PresentId = GiftId | 'landfill';
 // What the player puts on the map
 export type GiftToolId = GiftBuildingId | 'landfill';
 
-// What the city is measured by. Schools are the churches of the original, see tileValues.ts
+// What the city is measured by. Schools are the churches of the original, see tileValues.ts. Roads and rails are counted as
+// for their upkeep: a bridge for cars is five tiles, and one with heavy traffic has one more. Zones are homes, shops and
+// industry that somebody lives or works in
 export type GiftMeasure = 'population' | 'year' | 'roads' | 'policeStations' | 'fireStations' | 'stadiums' | 'ports' |
-                          'airports' | 'schools' | 'funds';
+                          'airports' | 'schools' | 'funds' | 'parks' | 'rails' | 'zones';
 
 export interface GiftRequirement {
   measure: GiftMeasure;
@@ -150,6 +153,25 @@ export const GIFTS: Gift[] = [
     buildings: [{effects: {landValue: 15, loan: {amount: 10000, payment: 500, total: 10500}}, firstTile: 1024, id: 'bank'}],
     id: 'bank',
     requirements: [{measure: 'population', needed: 10000}, {measure: 'funds', needed: 2000, isLess: true}],
+  },
+  {
+    buildings: [{effects: {landValue: 25}, firstTile: 1060, id: 'large-park'}],
+    further: [[{measure: 'parks', needed: 600}], [{measure: 'parks', needed: 900}]],
+    id: 'large-park',
+    requirements: [{measure: 'parks', needed: 300}],
+  },
+  {
+    buildings: [{effects: {landValue: 15, income: 100}, firstTile: 1069, id: 'windmill'}],
+    further: [[{measure: 'zones', needed: 500}]],
+    id: 'windmill',
+    requirements: [{measure: 'zones', needed: 150}],
+  },
+  {
+    // 50 and 200 kilometres of railway. It needs none next to it, and trains take no notice of it
+    buildings: [{effects: {income: 100}, firstTile: 1078, id: 'station'}],
+    further: [[{measure: 'rails', needed: 2000}]],
+    id: 'station',
+    requirements: [{measure: 'rails', needed: 500}],
   },
 ];
 
