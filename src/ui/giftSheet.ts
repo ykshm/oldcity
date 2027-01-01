@@ -8,6 +8,7 @@
 import { getGift, getStages, Gift, GiftBuilding, GiftRequirement, GiftToolId, LANDFILL } from '../giftTable';
 import { GiftStatus, LandfillStatus } from './city';
 import { create, createButton } from './dom';
+import { GiftCondition } from './inspection';
 import { createNote, SheetPage } from './sheet';
 import { strings } from './strings';
 import { paintIcon } from './tileIcons';
@@ -31,6 +32,9 @@ export function describeEffects({effects}: GiftBuilding, debt: number | null): s
   if (effects.fire) {
     described.push(texts.fire(effects.fire / STATION_EFFECT));
   }
+  if (effects.police || effects.fire) {
+    described.push(texts.coverNeeds);
+  }
   if (effects.income) {
     described.push(texts.income(effects.income));
   }
@@ -43,6 +47,25 @@ export function describeEffects({effects}: GiftBuilding, debt: number | null): s
   return described;
 }
 
+// What keeps one that is on the map from having all of these effects. That on the value of land needs nothing
+export function describeLack({effects}: GiftBuilding, {hasPower, hasRoad, isWhole}: GiftCondition): string[] {
+  const {lacking} = strings.gifts;
+  const described: string[] = [];
+  if (!isWhole) {
+    return effects.income || effects.police || effects.fire ? [lacking.broken] : [];
+  }
+  if (effects.income && !hasPower) {
+    described.push(lacking.income);
+  }
+  if ((effects.police || effects.fire) && !(hasPower && hasRoad)) {
+    described.push(lacking.cover(hasPower, hasRoad));
+  }
+  if (effects.crime && !(hasPower && hasRoad)) {
+    described.push(hasPower ? lacking.crimeRoad : lacking.crime);
+  }
+  return described;
+}
+
 const describeRequirement = strings.gifts.requirement;
 
 // given: how many the city has. progress: how far it is towards the next, or null for the requirements alone
@@ -50,10 +73,13 @@ export function describeRequirements(gift: Gift, given: number, progress: Array<
   const describe = (requirements: GiftRequirement[], isNext: boolean) => requirements.map((requirement, i) =>
     describeRequirement(requirement, isNext && progress !== null ? progress[i].current : null));
   const stages = getStages(gift);
-  const {atMost, stage} = strings.gifts.several;
+  const {atMost, current, stage} = strings.gifts.several;
+  // The list tells it for the next one. If there is none, the city may still want to know
+  const amounts = progress !== null && given >= stages.length ?
+    [current(stages[stages.length - 1].map(({measure}, i) => strings.gifts.amount(measure, progress[i].current)).join('、'))] : [];
   return stages.length === 1 ? describe(stages[0], given === 0) :
     [atMost(stages.length)].concat(stages.map((requirements, i) =>
-      stage(i + 1, describe(requirements, i === given).join('、'), i < given)));
+      stage(i + 1, describe(requirements, i === given).join('、'), i < given)), amounts);
 }
 
 // Does the player choose what to build?

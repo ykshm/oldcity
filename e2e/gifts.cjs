@@ -141,6 +141,32 @@ async function checkPlay(browser, url) {
         await page.locator('.giftState', {hasText: /^まだ$/}).count() === 15);
   check('list: tells how far the city is', (await page.locator('[data-gift="police-hq"]').innerText()).includes('1つ目 警察署 6 / 6\n2つ目 警察署 12\n3つ目 警察署 18') &&
         (await page.locator('[data-gift="library"]').innerText()).includes('3つまでもらえる\n1つ目 学校 0 / 3\n2つ目 学校 6\n3つ目 学校 9'));
+  // All that is known about each, before anything has been given
+  const EFFECTS = {
+    'mayor-house': ['地価が上がる(大)'], 'zoo': ['地価が上がる(中)', '収入 年 $100(電力が要る)'],
+    'police-hq': ['防犯(警察署の1.5倍)', '電力か道路が無いと弱くなる'], 'fire-hq': ['防火(消防署の1.5倍)', '電力か道路が無いと弱くなる'],
+    'leisure': ['収入 年 $200(電力が要る)', '収入 年 $300(電力が要る)', '周りの犯罪が増える'], 'expo': ['収入 年 $100(電力が要る)'],
+    'library': ['地価が上がる(中)', '収入 年 $100(電力が要る)'], 'monument': ['地価が上がる(特大)'],
+    'clock-tower': ['地価が上がる(中)', '収入 年 $100(電力が要る)'], 'crab-statue': ['地価が上がる(特大)'],
+    'bank': ['地価が上がる(中)', '置くと $10,000 を借りる'], 'large-park': ['地価が上がる(大)'],
+    'windmill': ['地価が上がる(中)', '収入 年 $100(電力が要る)'], 'station': ['収入 年 $100(電力が要る)'],
+    'landfill': ['水を3×3マスずつ平地にする'],
+  };
+  for (const id of [...KINDS, 'landfill']) {
+    const row = await page.locator(`[data-gift="${id}"]`).innerText();
+    check(`list: tells what it takes and what it does: ${id}`, /条件\s*\S/.test(row) && /効果\s*\S/.test(row) &&
+          EFFECTS[id].every((effect) => row.includes(effect)), row.replace(/\n/g, ' '));
+  }
+  const rows = page.locator('#sheetBody');
+  for (let i = 1, end = false; !end; i++) {
+    await picture(page, `show/not-yet-${i}`);
+    end = await rows.evaluate((e) => {
+      const before = e.scrollTop;
+      e.scrollTop += e.clientHeight - 60;
+      return e.scrollTop === before;
+    });
+    await pause(100);
+  }
   await closeSheet(page);
 
   await page.evaluate(() => window.oldCity.city.setSpeed(3));
@@ -207,8 +233,9 @@ async function checkPlay(browser, url) {
   // Asking about it
   await pressMap(page, there.x + 1, there.y);
   check('asking: gives the name and the effect', await text(page, 'inspectedZone') === '警察本部' &&
-        await text(page, 'inspectedNote') === '防犯(警察署の1.5倍)');
-  await pressMap(page, there.x + 3, there.y + 3);
+        await text(page, 'inspectedNote') ===
+        '防犯(警察署の1.5倍)\n電力か道路が無いと弱くなる\n電力も道路も無く、効果は4分の1', await text(page, 'inspectedNote'));
+  await pressMap(page, there.x + 3, there.y - 3); // Not where the card is
   check('asking: about something else', await text(page, 'inspectedZone') === '空き地' &&
         !await page.locator('#inspectedNote').isVisible());
 
@@ -320,13 +347,14 @@ async function checkHighTiles(browser, url) {
 
   const BUILDINGS = [
     {id: 'casino', gift: 'leisure', title: '遊園地かカジノを置けます', name: 'カジノ', centre: 1037, x: 60,
-     note: '収入 年 $300\n周りの犯罪が増える', counts: {roads: 300}},
+     note: '収入 年 $300(電力が要る)\n周りの犯罪が増える', counts: {roads: 300},
+     lack: '\n隣に道路が無く、犯罪の増加は半分'},
     {id: 'crab-statue', name: 'カニの像', centre: 1046, x: 66, note: '地価が上がる(特大)',
      counts: {population: 500020}},
-    {id: 'clock-tower', name: '時計塔', centre: 1055, x: 72, note: '地価が上がる(中)\n収入 年 $100', counts: {}, year: 1950},
+    {id: 'clock-tower', name: '時計塔', centre: 1055, x: 72, note: '地価が上がる(中)\n収入 年 $100(電力が要る)', counts: {}, year: 1950},
     {id: 'large-park', name: '大きな公園', centre: 1064, x: 78, note: '地価が上がる(大)', counts: {parks: 300}},
-    {id: 'windmill', name: '風車', centre: 1073, x: 84, note: '地価が上がる(中)\n収入 年 $100', counts: {zones: 150}},
-    {id: 'station', name: '駅', centre: 1082, x: 90, note: '収入 年 $100', counts: {rails: 500}},
+    {id: 'windmill', name: '風車', centre: 1073, x: 84, note: '地価が上がる(中)\n収入 年 $100(電力が要る)', counts: {zones: 150}},
+    {id: 'station', name: '駅', centre: 1082, x: 90, note: '収入 年 $100(電力が要る)', counts: {rails: 500}},
   ];
   for (const {id, gift = id, name, title = `${name}をもらいました`, centre, x, note, counts, year = 1900} of BUILDINGS) {
     // Everything else has been given already, so this one is next
@@ -381,14 +409,14 @@ async function checkHighTiles(browser, url) {
     'windmill', 'station'].every((id) => window.oldCity.city.simulation.gifts.isPowered(id))));
 
   const checkBoth = async (when) => {
-    for (const {id, name, centre, x, note} of BUILDINGS) {
+    for (const {id, name, centre, x, note, lack = ''} of BUILDINGS) {
       await lookAt(page, x, 50);
       await pause(300);
       check(`${id}: ${when}: is on the map, with its own pictures`, JSON.stringify(await find(page, centre)) ===
             JSON.stringify({x, y: 50}) && await looks(x, 50) === '', await looks(x, 50));
       await pressMap(page, x + 1, 49);
       check(`${id}: ${when}: asking gives the name and the effect`, await text(page, 'inspectedZone') === name &&
-            await text(page, 'inspectedNote') === note, await text(page, 'inspectedNote'));
+            await text(page, 'inspectedNote') === note + lack, await text(page, 'inspectedNote'));
       const faults = await checkLayout(page);
       check(`${id}: ${when}: everything fits`, faults.length === 0, faults.join('; '));
       if (when === 'placed')
@@ -623,7 +651,7 @@ async function checkChoice(browser, url) {
   await waitForPage(page, 'gift');
   const sheet = await text(page, 'sheetBody');
   check('choice: both are shown, with what they do', await text(page, 'sheetTitle') === '遊園地かカジノを置けます' &&
-        /遊園地\s*収入 年 \$200/.test(sheet) && /カジノ\s*収入 年 \$300\s*周りの犯罪が増える/.test(sheet) &&
+        /遊園地\s*収入 年 \$200\(電力が要る\)/.test(sheet) && /カジノ\s*収入 年 \$300\(電力が要る\)\s*周りの犯罪が増える/.test(sheet) &&
         sheet.includes('1つ目 道路のマス 300(済み)\n2つ目 道路のマス 400\n3つ目 道路のマス 500'), sheet);
   let faults = await checkLayout(page);
   check('choice: the sheet fits', faults.length === 0, faults.join('; '));
@@ -702,6 +730,25 @@ async function checkChoice(browser, url) {
   await passMonths(page, 3);
   await page.evaluate(() => { window.oldCity.city.hasGifts = true; });
   await calm();
+  // In the town, one that has everything and one that has no power
+  for (const [x, name] of [[67, 'casino'], [73, 'windmill']]) {
+    await lookAt(page, x, 24);
+    await pressMap(page, x, 22);
+    await picture(page, `show/asking-${name}`);
+    await pressMap(page, x, 22);
+  }
+  await page.evaluate(() => window.oldCity.city.map.putZone(20, 10, 987, 3));
+  await lookAt(page, 20, 14);
+  await pressMap(page, 20, 10);
+  check('asking: tells what is missing', (await text(page, 'inspectedNote')).endsWith('電力も道路も無く、効果は4分の1'),
+        await text(page, 'inspectedNote'));
+  await picture(page, 'show/asking-no-power');
+  await pressMap(page, 20, 10);
+  await page.evaluate(() => {
+    for (let y = 9; y <= 11; y++)
+      for (let x = 19; x <= 21; x++)
+        window.oldCity.city.map.setTile(x, y, 0, 0);
+  });
   check('choice: all of them bring in money', await page.evaluate(() => window.oldCity.city.simulation.gifts.income) === 900,
         String(await page.evaluate(() => window.oldCity.city.simulation.gifts.income)));
   await lookAt(page, 71, 26, 21);
@@ -1166,7 +1213,8 @@ async function checkScreens(browser, url) {
     }
     await lookAt(page, 20, 20);
     await pressMap(page, 20, 20);
-    check(`${name}: asking about the library`, await text(page, 'inspectedNote') === '地価が上がる(中)\n収入 年 $100');
+    check(`${name}: asking about the library`, await text(page, 'inspectedNote') ===
+          '地価が上がる(中)\n収入 年 $100(電力が要る)\n電力が無く、収入は入らない', await text(page, 'inspectedNote'));
     await report('asking');
     await finish(s, name);
   }

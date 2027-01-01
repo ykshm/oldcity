@@ -12,7 +12,7 @@ import { Inspection } from './inspection';
 import { overlaps, placeLabel, Size } from './labelLayout';
 import { Placement } from './placement';
 import { getGiftBuilding, GiftBuilding } from '../giftTable';
-import { describeEffects } from './giftSheet';
+import { describeEffects, describeLack } from './giftSheet';
 import { strings } from './strings';
 
 /*
@@ -110,7 +110,8 @@ export class MapLabels {
     const gift = found.gift === null ? null : getGiftBuilding(found.gift) as GiftBuilding;
     setText(byId('inspectedZone'), gift === null ? strings.zones[found.zone] : strings.gifts.names[gift.id]);
     const note = byId('inspectedNote');
-    const effects = gift === null ? '' : describeEffects(gift, found.debt).join('\n');
+    const effects = gift === null ? '' : describeEffects(gift, found.debt)
+      .concat(found.condition === null ? [] : describeLack(gift, found.condition)).join('\n');
     if (note.textContent !== effects) {
       setText(note, effects);
       setVisible(note, effects !== '');

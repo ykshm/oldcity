@@ -11,7 +11,8 @@ import { countFreeLand, countOnMap, findGiftsOnMap, Gifts } from "../src/gifts";
 import * as F from "../src/tileFlags";
 import * as T from "../src/tileValues";
 import { Construction } from "../src/ui/construction";
-import { describeEffects, describeRequirements, describeState } from "../src/ui/giftSheet";
+import { describeEffects, describeLack, describeRequirements, describeState } from "../src/ui/giftSheet";
+import { GiftCondition, inspect } from "../src/ui/inspection";
 import { strings } from "../src/ui/strings";
 
 // The simulation is untyped Javascript, hence the "any"
@@ -96,14 +97,14 @@ describe("the table of gifts", () => {
                 .concat(...gift.buildings.map((building) => describeEffects(building, null)));
         };
         expect(describe("mayor-house")).toEqual(["人口 1,234 / 2,000超", "地価が上がる(大)"]);
-        expect(describe("library")).toEqual(["学校 1,234 / 3", "地価が上がる(中)", "収入 年 $100"]);
+        expect(describe("library")).toEqual(["学校 1,234 / 3", "地価が上がる(中)", "収入 年 $100(電力が要る)"]);
         expect(describe("zoo")).toEqual(["スタジアム 1,234 / 1", "人口 1,234 / 2,000", "地価が上がる(中)",
-                                         "収入 年 $100"]);
-        expect(describe("police-hq")).toEqual(["警察署 1,234 / 6", "防犯(警察署の1.5倍)"]);
-        expect(describe("fire-hq")).toEqual(["消防署 1,234 / 6", "防火(消防署の1.5倍)"]);
+                                         "収入 年 $100(電力が要る)"]);
+        expect(describe("police-hq")).toEqual(["警察署 1,234 / 6", "防犯(警察署の1.5倍)", "電力か道路が無いと弱くなる"]);
+        expect(describe("fire-hq")).toEqual(["消防署 1,234 / 6", "防火(消防署の1.5倍)", "電力か道路が無いと弱くなる"]);
         expect(describe("monument")).toEqual(["人口 1,234 / 50,000超", "地価が上がる(特大)"]);
-        expect(describe("expo")).toEqual(["港 1,234 / 1", "空港 1,234 / 1", "人口 1,234 / 10,000", "収入 年 $100"]);
-        expect(describe("leisure")).toEqual(["道路のマス 1,234 / 300", "収入 年 $200", "収入 年 $300", "周りの犯罪が増える"]);
+        expect(describe("expo")).toEqual(["港 1,234 / 1", "空港 1,234 / 1", "人口 1,234 / 10,000", "収入 年 $100(電力が要る)"]);
+        expect(describe("leisure")).toEqual(["道路のマス 1,234 / 300", "収入 年 $200(電力が要る)", "収入 年 $300(電力が要る)", "周りの犯罪が増える"]);
         expect(describe("crab-statue")).toEqual(["人口 1,234 / 500,000超", "地価が上がる(特大)"]);
         expect(describe("bank")).toEqual(["人口 1,234 / 10,000", "資金 $1,234 / $2,000未満", "地価が上がる(中)",
                                           "置くと $10,000 を借りる", "借りられるのは1回だけ", "毎年 $500、合計 $10,500 を返す",
@@ -111,8 +112,8 @@ describe("the table of gifts", () => {
         expect(describeEffects(buildingOf("bank"), 9500)).toEqual(["地価が上がる(中)", "返済の残り $9,500(毎年 $500)"]);
         expect(describeEffects(buildingOf("bank"), 0)).toEqual(["地価が上がる(中)", "返済は終わりました"]);
         expect(describe("large-park")).toEqual(["公園のマス 1,234 / 300", "地価が上がる(大)"]);
-        expect(describe("windmill")).toEqual(["開発した区画 1,234 / 150", "地価が上がる(中)", "収入 年 $100"]);
-        expect(describe("station")).toEqual(["線路のマス 1,234 / 500", "収入 年 $100"]);
+        expect(describe("windmill")).toEqual(["開発した区画 1,234 / 150", "地価が上がる(中)", "収入 年 $100(電力が要る)"]);
+        expect(describe("station")).toEqual(["線路のマス 1,234 / 500", "収入 年 $100(電力が要る)"]);
         expect(describe("clock-tower")[0]).toBe("1950年になる(今は1234年)");
     });
 
@@ -122,7 +123,8 @@ describe("the table of gifts", () => {
         expect(towards("library", 0, 2)).toEqual(["3つまでもらえる", "1つ目 学校 2 / 3", "2つ目 学校 6", "3つ目 学校 9"]);
         expect(towards("library", 1, 4)).toEqual(["3つまでもらえる", "1つ目 学校 3(済み)", "2つ目 学校 4 / 6", "3つ目 学校 9"]);
         expect(towards("library", 3, 4)).toEqual(["3つまでもらえる", "1つ目 学校 3(済み)", "2つ目 学校 6(済み)",
-                                                 "3つ目 学校 9(済み)"]);
+                                                 "3つ目 学校 9(済み)", "今の数 学校 4"]);
+        expect(describeRequirements(giftOf("zoo"), 2, [{current: 3}, {current: 12345}])[3]).toBe("今の数 スタジアム 3、人口 12,345");
         expect(towards("library", 2, null)).toEqual(["3つまでもらえる", "1つ目 学校 3(済み)", "2つ目 学校 6(済み)", "3つ目 学校 9"]);
         expect(towards("police-hq", 1, 7)).toEqual(["3つまでもらえる", "1つ目 警察署 6(済み)", "2つ目 警察署 7 / 12", "3つ目 警察署 18"]);
         expect(describeRequirements(giftOf("zoo"), 1, [{current: 2}, {current: 3000}])).toEqual(
@@ -131,6 +133,54 @@ describe("the table of gifts", () => {
         const several = GIFTS.map((gift): [GiftId, number] => [gift.id, getStages(gift).length]).filter(([, count]) => count !== 1);
         expect(several).toEqual([["zoo", 2], ["police-hq", 3], ["fire-hq", 3], ["leisure", 3], ["library", 3], ["large-park", 3], ["windmill", 2],
                                  ["station", 2]]);
+    });
+
+    it("should say what each of them does", () => {
+        GIFT_BUILDINGS.forEach((building) => {
+            const {effects} = building;
+            const texts = describeEffects(building, null).join();
+            expect(texts).not.toBe("");
+            expect(Object.keys(effects).every((effect) => texts.indexOf({crime: "犯罪が増える", fire: "防火", income: "収入 年",
+                landValue: "地価", loan: "借りる", police: "防犯"}[effect] as string) !== -1)).toBe(true);
+        });
+        expect(strings.gifts.landfill.effects.length).toBeGreaterThan(0);
+    });
+
+    it("should say what one on the map lacks, wherever it is asked about", () => {
+        const look = (id: GiftBuildingId, hasPower: boolean, hasRoad: boolean, change: (map: any) => void = () => undefined) => {
+            const map = makeMap();
+            const {blockMaps} = simulate(map);
+            place(map, id);
+            if (hasPower) {
+                map.addTileFlags(X, Y, F.POWERBIT);
+            }
+            if (hasRoad) {
+                map.setTile(X - 1, Y - 2, T.ROADS, F.BURNBIT);
+            }
+            change(map);
+            const answers = [[-1, -1], [1, -1], [0, 1], [1, 1]].map(([dx, dy]) => {
+                const {condition, gift} = inspect(map, X + dx, Y + dy, blockMaps);
+                expect(gift).toBe(id);
+                return describeLack(buildingOf(id), condition as GiftCondition).join("/");
+            });
+            expect(new Set(answers).size).toBe(1);
+            return answers[0];
+        };
+        GIFT_BUILDINGS.forEach(({id}) => expect([id, look(id, true, true)]).toEqual([id, ""]));
+        expect([look("zoo", false, true), look("zoo", true, false)]).toEqual(["電力が無く、収入は入らない", ""]);
+        expect([look("police-hq", false, true), look("fire-hq", true, false), look("police-hq", false, false)]).toEqual(
+            ["電力が無く、効果は半分", "隣に道路が無く、効果は半分", "電力も道路も無く、効果は4分の1"]);
+        expect(look("casino", false, false)).toBe("電力が無く、収入は入らない/電力が無く、犯罪も増えない");
+        expect(look("casino", true, false)).toBe("隣に道路が無く、犯罪の増加は半分");
+        // Nothing but the value of land, which takes neither
+        ["mayor-house", "large-park", "monument", "bank"].forEach((id) => expect(look(id as GiftBuildingId, false, false)).toBe(""));
+        const breakIt = (map: any) => map.setTile(X, Y, T.RUBBLE, 0);
+        expect([look("zoo", true, true, breakIt), look("large-park", true, true, breakIt)]).toEqual(
+            ["壊れていて、地価のほかの効果は無い", ""]);
+        // Everything else has none of this, schools included
+        const other = makeMap();
+        other.putZone(X, Y, T.CHURCH, 3);
+        expect(inspect(other, X, Y, simulate(other).blockMaps)).toMatchObject({condition: null, gift: null, zone: "school"});
     });
 
     it("should tell how many there are of each, if the player can choose", () => {

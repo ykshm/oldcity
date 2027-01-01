@@ -5,21 +5,33 @@
  *
  */
 
-import { findGiftByTile, GiftBuildingId, isGiftTile } from '../giftTable';
+import { findGiftByTile, getGiftCentre, GIFT_SIZE, GiftBuilding, GiftBuildingId, isGiftTile } from '../giftTable';
+import { Position } from '../position';
 import { QueryTool as UntypedQueryTool } from '../queryTool';
 import { CHURCHBASE, COMBASE, HOSPITALBASE, LASTTINYEXP, TINYEXP } from '../tileValues';
+import { Traffic as UntypedTraffic } from '../traffic';
 
 /*
  * What is known about a place on the map.
  */
 
 const QueryTool = UntypedQueryTool as any;
+const Traffic = UntypedTraffic as any;
 
-// All but the first two are positions in the list of the same name in strings.ts
+// Whether a building that the city was given has what it needs
+export interface GiftCondition {
+  hasPower: boolean;
+  hasRoad: boolean;
+  // Without the tile in its middle, it is no longer a building, although the others are still there
+  isWhole: boolean;
+}
+
+// All but the first three are positions in the list of the same name in strings.ts
 export interface Inspection {
   zone: string;
   // Which one, if the zone is "gift"
   gift: GiftBuildingId | null;
+  condition: GiftCondition | null;
   // What the city owes the bank, or null if it has never borrowed
   debt: number | null;
   density: number;
@@ -40,6 +52,7 @@ export function inspect(map: any, x: number, y: number, blockMaps: any, debt: nu
   const gift = findGiftByTile(map.getTileValue(x, y));
 
   return {
+    condition: gift === null ? null : findCondition(map, x, y, gift),
     crime: found.crime,
     debt,
     density: found.density,
@@ -50,6 +63,19 @@ export function inspect(map: any, x: number, y: number, blockMaps: any, debt: nu
     landValue: found.landValue,
     pollution: pollution > 0 && pollution < 64 ? 1 : found.pollution,
     zone: findSpecialZone(map.getTileValue(x, y)) || ZONES[found.zoneType],
+  };
+}
+
+
+// As the simulation sees it, see giftFound in gifts.ts and addCover in emergencyServices.js
+function findCondition(map: any, x: number, y: number, building: GiftBuilding): GiftCondition {
+  const place = map.getTileValue(x, y) - building.firstTile;
+  const middle = {x: x - place % GIFT_SIZE + 1, y: y - Math.floor(place / GIFT_SIZE) + 1};
+  const isWhole = map.testBounds(middle.x, middle.y) && map.getTileValue(middle.x, middle.y) === getGiftCentre(building);
+  return {
+    hasPower: isWhole && map.getTile(middle.x, middle.y).isPowered(),
+    hasRoad: isWhole && new Traffic(map).findPerimeterRoad(new Position(middle.x, middle.y)),
+    isWhole,
   };
 }
 

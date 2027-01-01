@@ -41,6 +41,11 @@ const GIFT_NAMES: {[id in PresentId | GiftToolId]: string} = {
   ...GIFT_TOOL_NAMES,
   leisure: `${GIFT_TOOL_NAMES['amusement-park']}か${GIFT_TOOL_NAMES.casino}`,
 };
+const MEASURE_NAMES: {[name in GiftMeasure]: string} = {
+  airports: '空港', fireStations: '消防署', funds: '資金', parks: '公園のマス', policeStations: '警察署', population: '人口',
+  ports: '港', rails: '線路のマス', roads: '道路のマス', schools: '学校', stadiums: 'スタジアム', year: '年',
+  zones: '開発した区画',
+};
 const giftEarned = (name: string) => `${name}をもらいました`;
 const giftAnnouncements: {[subject: string]: string} = {};
 GIFTS.map(({id}): PresentId => id).concat('landfill').forEach((id) => {
@@ -355,17 +360,13 @@ export const strings = {
     earned: giftEarned,
     laterNote: '後で置くときは、メニューの「プレゼント」から選びます。',
     // How far the city has come, or null for the requirement alone
+    amount: (measure: GiftMeasure, amount: number) => `${MEASURE_NAMES[measure]} ${groupDigits(amount)}`,
     requirement: ({isLess, isMore, measure, needed}: GiftRequirement, current: number | null) => {
       if (measure === 'year') {
         return `${needed}年になる` + (current === null ? '' : `(今は${current}年)`);
       }
-      const names: {[name in GiftMeasure]: string} = {
-        airports: '空港', fireStations: '消防署', funds: '資金', parks: '公園のマス', policeStations: '警察署',
-        population: '人口', ports: '港', rails: '線路のマス', roads: '道路のマス', schools: '学校', stadiums: 'スタジアム',
-        year: '年', zones: '開発した区画',
-      };
       const format = (n: number) => (measure === 'funds' ? '$' : '') + groupDigits(n);
-      return `${names[measure]} ${current === null ? '' : `${format(current)} / `}${format(needed)}` +
+      return `${MEASURE_NAMES[measure]} ${current === null ? '' : `${format(current)} / `}${format(needed)}` +
              (isLess ? '未満' : isMore ? '超' : '');
     },
     // Those of which there can be more than one
@@ -375,6 +376,8 @@ export const strings = {
       state: (given: number, placed: number, hasNoPower: boolean) =>
         `もらった数 ${given} / 置いた数 ${placed}` + (hasNoPower ? '(停電あり)' : ''),
       effect: '効果は、置いた数だけ増える',
+      // Once there is no next one to compare it with
+      current: (amounts: string) => `今の数 ${amounts}`,
     },
     // Those for which the player chooses one of two buildings each time
     choice: {
@@ -389,10 +392,20 @@ export const strings = {
     requirementLabel: '条件',
     effectLabel: '効果',
     landValue: (tileValue: number) => `地価が上がる(${tileValue >= 40 ? '特大' : tileValue >= 25 ? '大' : '中'})`,
-    income: (amount: number) => `収入 年 $${groupDigits(amount)}`,
+    income: (amount: number) => `収入 年 $${groupDigits(amount)}(電力が要る)`,
     police: (factor: number) => `防犯(警察署の${factor}倍)`,
     fire: (factor: number) => `防火(消防署の${factor}倍)`,
+    coverNeeds: '電力か道路が無いと弱くなる',
     crime: '周りの犯罪が増える',
+    // What one on the map lacks, and what that means
+    lacking: {
+      broken: '壊れていて、地価のほかの効果は無い',
+      cover: (hasPower: boolean, hasRoad: boolean) => !hasPower && !hasRoad ? '電力も道路も無く、効果は4分の1' :
+        `${hasPower ? '隣に道路' : '電力'}が無く、効果は半分`,
+      crime: '電力が無く、犯罪も増えない',
+      crimeRoad: '隣に道路が無く、犯罪の増加は半分',
+      income: '電力が無く、収入は入らない',
+    },
     loan: ({amount, payment, total}: GiftLoan) => [
       `置くと $${groupDigits(amount)} を借りる`,
       '借りられるのは1回だけ',
