@@ -204,7 +204,9 @@
         </main>
       </template>
 
+      <!-- On a computer, this and the next one look like windows. See the end of css/desktop.css -->
       <section id="startScreen" data-scrollable>
+        <canvas id="startBackdrop" aria-hidden="true"></canvas>
         <div id="startContent">
           <h1 data-text="gameTitle"></h1>
           <p id="loading" role="status" data-text="loading"></p>
@@ -223,29 +225,33 @@
       </section>
 
       <section id="newCityScreen" aria-labelledby="newCityTitle" hidden>
-        <header id="newCityHeader">
-          <button id="newCityBack" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg><span></span>
-          </button>
-          <h2 id="newCityTitle" data-text="newCity"></h2>
-        </header>
-        <div id="newCityContent" data-scrollable>
-          <div id="newCityName">
-            <label for="cityName" data-text="cityName"></label>
-            <input id="cityName" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <div id="newCityFrame">
+          <header id="newCityHeader">
+            <button id="newCityBack" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg>
+              <svg class="closeIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg><span></span>
+            </button>
+            <h2 id="newCityTitle" data-text="newCity"></h2>
+          </header>
+          <div id="newCityContent" data-scrollable>
+            <div id="newCityName">
+              <label for="cityName" data-text="cityName"></label>
+              <input id="cityName" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+            </div>
+            <div id="newCityMapArea">
+              <canvas id="newCityMap" role="img" data-label="newCityMap"></canvas>
+              <button id="anotherMapButton" type="button" data-text="anotherMap"></button>
+            </div>
+            <div id="newCityLevel">
+              <h3 data-text="levelLabel"></h3>
+              <div id="levels"></div>
+            </div>
           </div>
-          <div id="newCityMapArea">
-            <canvas id="newCityMap" role="img" data-label="newCityMap"></canvas>
-            <button id="anotherMapButton" type="button" data-text="anotherMap"></button>
-          </div>
-          <div id="newCityLevel">
-            <h3 data-text="levelLabel"></h3>
-            <div id="levels"></div>
-          </div>
+          <footer id="newCityFooter">
+            <button id="newCityCancel" type="button" data-text="back"></button>
+            <button id="startCityButton" class="primary" type="button" data-text="startCity"></button>
+          </footer>
         </div>
-        <footer id="newCityFooter">
-          <button id="startCityButton" class="primary" type="button" data-text="startCity"></button>
-        </footer>
       </section>
 
       <div id="confirmation" role="alertdialog" aria-modal="true" aria-labelledby="confirmationTitle" aria-describedby="confirmationText" hidden>

@@ -1537,6 +1537,15 @@ svg {
   background: var(--background);
 }
 
+/* What is only for computers, see desktop.css */
+#startBackdrop, #newCityCancel, #newCityBack .closeIcon {
+  display: none;
+}
+
+#newCityFrame {
+  display: contents;
+}
+
 #newCityHeader {
   flex: 0 0 auto;
   position: relative;

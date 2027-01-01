@@ -76,3 +76,7 @@ export function watchLayout(reconsider: () => boolean) {
 }
 
 export const getWantedLayout = (current: Layout | null) => chooseLayout(preferences.layout, readTraits(), current);
+
+// Which one the page shows, for the stylesheets
+export const showLayout = (layout: Layout) => document.documentElement.setAttribute('data-layout', layout);
+export const isDesktop = () => document.documentElement.getAttribute('data-layout') === 'desktop';

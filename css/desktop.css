@@ -11,11 +11,14 @@
    The font made of dots comes in only two sizes here, 12px and 24px. On an ordinary monitor, a pixel of the page is one of
    the screen, and nothing in between would be sharp */
 
-#gameScreen.desktop {
+[data-layout="desktop"] {
   --grey: #bfbfbf;
   --light: #ffffff;
   --dark: #5f5f5f;
   --chosen: #ffff7f;
+}
+
+#gameScreen.desktop {
   --top: 44px;
   --left: 176px;
   --bottom: 28px;
@@ -1447,9 +1450,6 @@ svg .money { color: #000000; }
 /* A question. It may also be asked in front of the screen for new cities */
 
 [data-layout="desktop"] #confirmation {
-  --grey: #bfbfbf;
-  --light: #ffffff;
-  --dark: #5f5f5f;
   align-items: center;
   background: rgba(0, 0, 0, 0.3);
 }
@@ -1507,6 +1507,376 @@ svg .money { color: #000000; }
   grid-column: 3;
   margin-right: 10px;
   color: #b00000;
+}
+
+
+
+/* The first screen, and the one for a new city. app.css has them for phones, where they fill the screen. Here they are
+   windows: the first in front of a map, the other in front of that map or of the game */
+
+/* Until main.js knows which of the screens it will be */
+@media (pointer: fine) and (hover: hover) and (min-width: 960px) and (min-height: 540px) {
+  html:not([data-layout]) #startScreen {
+    background: #bfbfbf;
+    color: #000000;
+  }
+}
+
+[data-layout="desktop"] #startScreen, [data-layout="desktop"] #newCityScreen {
+  color: #000000;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+  touch-action: auto;
+}
+
+[data-layout="desktop"] #startScreen {
+  background: var(--grey);
+}
+
+[data-layout="desktop"] #startBackdrop {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: brightness(0.8);
+}
+
+[data-layout="desktop"] #startContent, [data-layout="desktop"] #newCityFrame {
+  position: relative;
+  max-width: 100%;
+  margin: auto;
+  padding: 2px;
+  border: 2px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  background: var(--grey);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* Only one window at a time */
+[data-layout="desktop"] #startScreen[inert] #startContent {
+  visibility: hidden;
+}
+
+[data-layout="desktop"] #startScreen button, [data-layout="desktop"] #newCityScreen button {
+  border: 2px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  border-radius: 0;
+  background: var(--grey);
+  color: #000000;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+  cursor: default;
+  touch-action: auto;
+}
+
+[data-layout="desktop"] #startScreen button:hover, [data-layout="desktop"] #newCityScreen button:hover {
+  background: #d3d3d3;
+}
+
+[data-layout="desktop"] #startScreen button:active, [data-layout="desktop"] #newCityScreen button:active,
+[data-layout="desktop"] #newCityScreen .choice button[aria-checked="true"] {
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  filter: none;
+}
+
+[data-layout="desktop"] #startScreen .primary, [data-layout="desktop"] #newCityScreen .primary,
+[data-layout="desktop"] #newCityScreen .choice button[aria-checked="true"] {
+  background: var(--chosen);
+}
+
+[data-layout="desktop"] #startScreen .primary:hover, [data-layout="desktop"] #newCityScreen .primary:hover {
+  background: #ffffbf;
+}
+
+[data-layout="desktop"] #startScreen button:focus-visible, [data-layout="desktop"] #startScreen a:focus-visible,
+[data-layout="desktop"] #newCityScreen button:focus-visible {
+  outline: 2px solid #00007f;
+  outline-offset: -4px;
+}
+
+
+/* The name of the game is the title of the window */
+[data-layout="desktop"] #startContent {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  width: 400px;
+  text-align: left;
+}
+
+[data-layout="desktop"] #startContent h1 {
+  margin: 0;
+  padding: 7px 12px;
+  background: #00007f;
+  color: #ffffff;
+  font-size: 36px;
+  line-height: 42px;
+}
+
+[data-layout="desktop"] #startContent > :not(h1, #aboutLink) {
+  margin: 0 12px;
+}
+
+[data-layout="desktop"] #loading, [data-layout="desktop"] #startMessage {
+  color: #000000;
+}
+
+[data-layout="desktop"] #startMessage {
+  padding: 4px 8px;
+  border: 1px solid #000000;
+  background: #ffe2a8;
+}
+
+[data-layout="desktop"] #startScreen .wide {
+  width: auto;
+  min-height: 36px;
+  margin-bottom: 0;
+  padding: 4px 12px;
+}
+
+[data-layout="desktop"] #startButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: visible;
+}
+
+[data-layout="desktop"] #aboutLink {
+  display: block;
+  margin: 0;
+  padding: 7px 12px;
+  border-top: 1px solid var(--dark);
+  box-shadow: inset 0 1px var(--light);
+  color: #00007f;
+  text-align: right;
+}
+
+/* With a city to go on with, its map is at the left */
+[data-layout="desktop"] #startContent:has(#savedMap:not([hidden])) {
+  grid-template-columns: auto 1fr;
+  width: 540px;
+}
+
+[data-layout="desktop"] #startContent:has(#savedMap:not([hidden])) > :not(#savedMap, #startButtons) {
+  grid-column: 1 / 3;
+}
+
+[data-layout="desktop"] #startContent #savedMap:not([hidden]) {
+  float: none;
+  box-sizing: content-box;
+  width: 240px;
+  height: 200px;
+  max-width: none;
+  max-height: none;
+  margin-right: 0;
+}
+
+[data-layout="desktop"] #savedMap, [data-layout="desktop"] #newCityMap {
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  border-radius: 0;
+}
+
+[data-layout="desktop"] #savedMap:not([hidden]) + #startButtons {
+  margin-left: 0;
+}
+
+[data-layout="desktop"] #startScreen #continueButton {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+[data-layout="desktop"] .buttonTitle {
+  margin-bottom: 8px;
+  font-size: 24px;
+  line-height: 30px;
+}
+
+[data-layout="desktop"] #continueSummary {
+  display: block;
+  font-size: var(--small, 12px);
+  line-height: 20px;
+}
+
+[data-layout="desktop"] #continueSummary span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-layout="desktop"] #continueSummary span:first-child {
+  font-weight: 700;
+}
+
+
+[data-layout="desktop"] #newCityScreen {
+  overflow: auto;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+[data-layout="desktop"] #newCityFrame {
+  --map: 360px;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+}
+
+/* A whole number of pixels for each tile of the map. Around the map, there are about 150 */
+@media (min-height: 620px) {
+  [data-layout="desktop"] #newCityFrame { --map: 480px; }
+}
+
+@media (min-width: 1200px) and (min-height: 860px) {
+  [data-layout="desktop"] #newCityFrame { --map: 720px; }
+}
+
+[data-layout="desktop"] #newCityHeader {
+  height: 24px;
+  padding: 0 3px 0 8px;
+  background: #00007f;
+  color: #ffffff;
+}
+
+[data-layout="desktop"] #newCityTitle {
+  position: static;
+  flex: 1 1 auto;
+  font-size: var(--small, 13px);
+  line-height: 18px;
+  text-align: left;
+}
+
+[data-layout="desktop"] #newCityScreen #newCityBack {
+  order: 1;
+  flex: 0 0 auto;
+  display: block;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-layout="desktop"] #newCityBack svg {
+  display: none;
+}
+
+[data-layout="desktop"] #newCityBack .closeIcon {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 2px auto 20px;
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+
+[data-layout="desktop"] #newCityContent {
+  display: grid;
+  grid-template-columns: auto 220px;
+  grid-template-rows: auto auto 1fr;
+  gap: 12px 16px;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 12px;
+  overflow: visible;
+}
+
+[data-layout="desktop"] #newCityMapArea {
+  grid-row: 1 / 4;
+  grid-column: 1;
+  width: auto;
+  margin: 0;
+}
+
+[data-layout="desktop"] #newCityScreen #newCityMap {
+  box-sizing: content-box;
+  width: var(--map);
+  height: calc(var(--map) / 1.2);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+
+[data-layout="desktop"] #newCityScreen #anotherMapButton {
+  height: 30px;
+  font-weight: 700;
+}
+
+[data-layout="desktop"] #newCityName, [data-layout="desktop"] #newCityLevel {
+  grid-column: 2;
+}
+
+[data-layout="desktop"] #newCityScreen h3, [data-layout="desktop"] #newCityName label {
+  margin: 0 0 4px;
+  color: #000000;
+  font-size: var(--small, 12px);
+  font-weight: 700;
+  line-height: 18px;
+}
+
+[data-layout="desktop"] #cityName {
+  height: 30px;
+  padding: 0 8px;
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  border-radius: 0;
+  background: #ffffff;
+  color-scheme: light;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+[data-layout="desktop"] #cityName:focus {
+  box-shadow: none;
+  outline: 2px solid #00007f;
+  outline-offset: -2px;
+}
+
+/* One below the other, so that the funds can be compared */
+[data-layout="desktop"] #newCityScreen .choice {
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+[data-layout="desktop"] #newCityScreen .choice button {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  height: 32px;
+  padding: 0 10px;
+}
+
+[data-layout="desktop"] #newCityScreen .choice span {
+  font-size: var(--small, 12px);
+  line-height: 18px;
+  font-weight: inherit;
+}
+
+[data-layout="desktop"] #newCityFooter {
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: none;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--dark);
+  box-shadow: inset 0 1px var(--light);
+}
+
+[data-layout="desktop"] #newCityScreen #newCityFooter button {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 104px;
+  height: 30px;
+  padding: 0 12px;
+  font-weight: 700;
 }
 
 

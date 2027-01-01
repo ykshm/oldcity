@@ -18,9 +18,9 @@ import { filterTile, getLevelColours, makeLevelFinder, NO_LEVEL, OverviewKind } 
 
 const SIZE = 6; // Pixels per tile. The browser scales it to the space there is
 
-export function paintMapPreview(canvas: HTMLCanvasElement, map: any, tileImage: HTMLImageElement) {
-  canvas.width = map.width * SIZE;
-  canvas.height = map.height * SIZE;
+export function paintMapPreview(canvas: HTMLCanvasElement, map: any, tileImage: HTMLImageElement, size: number = SIZE) {
+  canvas.width = map.width * size;
+  canvas.height = map.height * size;
   const context = canvas.getContext('2d') as CanvasRenderingContext2D;
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'medium';
@@ -35,7 +35,7 @@ export function paintMapPreview(canvas: HTMLCanvasElement, map: any, tileImage: 
         tile.width = tile.height = TILE_PIXELS;
         drawTile(tile.getContext('2d') as CanvasRenderingContext2D, tileImage, value, 0, 0);
       }
-      context.drawImage(tiles[value], x * SIZE, y * SIZE, SIZE, SIZE);
+      context.drawImage(tiles[value], x * size, y * size, size, size);
     }
   }
   // Safari is slow to give back the memory of canvases

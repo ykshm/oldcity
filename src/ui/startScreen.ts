@@ -6,13 +6,16 @@
  */
 
 import { GameMap } from '../gameMap';
+import { MapGenerator } from '../mapGenerator';
 import { SavedCity } from './city';
 import { byId, setText, setVisible } from './dom';
 import { paintMapPreview } from './mapPreview';
+import { StartBackdrop } from './startBackdrop';
 import { strings } from './strings';
 
 /*
- * The first screen: carry on with the saved city, or start a new one.
+ * The first screen: carry on with the saved city, or start a new one. On a computer, the stylesheet makes a window of it,
+ * with a map behind it.
  */
 
 export type StoredCity = SavedCity | 'none' | 'unreadable';
@@ -22,9 +25,23 @@ export interface StartScreenListener {
   onNewCity(): void;
 }
 
+let backdrop: StartBackdrop | null = null;
+
 export function hideStartScreen() {
+  if (backdrop !== null) {
+    backdrop.dispose();
+    backdrop = null;
+  }
   setVisible(byId('startScreen'), false);
   byId<HTMLCanvasElement>('savedMap').width = 0;
+}
+
+
+// The other kind of screen has taken over
+export function refreshStartScreen() {
+  if (backdrop !== null) {
+    backdrop.paint();
+  }
 }
 
 
@@ -47,6 +64,7 @@ export function showStartScreen(stored: StoredCity, canStore: boolean, tileImage
 
   if (stored === 'none' || stored === 'unreadable') {
     newCityButton.classList.toggle('primary', stored === 'none');
+    backdrop = new StartBackdrop(() => MapGenerator(), null, tileImage);
     return;
   }
 
@@ -62,4 +80,7 @@ export function showStartScreen(stored: StoredCity, canStore: boolean, tileImage
   const canvas = byId<HTMLCanvasElement>('savedMap');
   paintMapPreview(canvas, map, tileImage);
   setVisible(canvas, true);
+
+  const {screen} = stored;
+  backdrop = new StartBackdrop(() => map, screen === null ? null : {x: screen.centreX, y: screen.centreY}, tileImage);
 }

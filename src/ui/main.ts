@@ -11,11 +11,11 @@ import { CityScreen, Images, ScreenStart } from './cityScreen';
 import { DesktopGame } from './desktopGame';
 import { applyFont } from './fonts';
 import { Game } from './game';
-import { getWantedLayout, Layout, watchLayout } from './layout';
+import { getWantedLayout, Layout, showLayout, watchLayout } from './layout';
 import { showNewCityScreen } from './newCityScreen';
 import { installPageGuards } from './pageGuards';
 import { installSounds, sounds } from './sounds';
-import { hideStartScreen, showStartScreen, StoredCity } from './startScreen';
+import { hideStartScreen, refreshStartScreen, showStartScreen, StoredCity } from './startScreen';
 import { strings } from './strings';
 
 /*
@@ -84,13 +84,13 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
   const images: Images = {sprites: spriteImage, tiles: tileImage};
   const emptyScreens = takeScreens();
   let game: CityScreen | null = null;
-  let layout: Layout | null = null;
+  let layout = firstLayout;
 
   // Each city gets a fresh screen, so that nothing remains of the last one: neither listeners nor what was opened. The same
   // goes for a change from one kind of screen to the other
   const show = (city: City, begin: ScreenStart) => {
     layout = getWantedLayout(layout);
-    document.documentElement.setAttribute('data-layout', layout);
+    showLayout(layout);
     const old = byId('gameScreen');
     (old.parentNode as Node).replaceChild(emptyScreens[layout].cloneNode(true), old);
 
@@ -120,7 +120,14 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
 
   // Goes on with the same city on another kind of screen, if that is what it takes now. Returns false if it has to wait
   const changeLayout = (isChosen: boolean): boolean => {
-    if (game === null || getWantedLayout(layout) === layout) {
+    if (getWantedLayout(layout) === layout) {
+      return true;
+    }
+    if (game === null) {
+      // The first screens only change their looks
+      layout = getWantedLayout(layout);
+      showLayout(layout);
+      refreshStartScreen();
       return true;
     }
     if (!isChosen && game.isBusy) {
@@ -135,6 +142,7 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
     return true;
   };
   watchLayout(() => changeLayout(false));
+  changeLayout(false);
 
   const chooseCity = (replaces: string | null, onBack: () => void) => showNewCityScreen({
     onBack, onStart: (map, level, name) => play(City.found(map, level, name), {isNew: true, view: null}), replaces, tileImage,
@@ -148,6 +156,8 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
 
 
 applyFont();
+const firstLayout = getWantedLayout(null);
+showLayout(firstLayout);
 fillInTexts(document);
 fillInTexts(byId<HTMLTemplateElement>('desktopScreen').content);
 installPageGuards();

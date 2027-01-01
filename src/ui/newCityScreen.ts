@@ -9,13 +9,14 @@ import { MapGenerator } from '../mapGenerator';
 import { LEVELS, STARTING_FUNDS } from './city';
 import { askConfirmation } from './confirmation';
 import { byId, setText, setVisible } from './dom';
+import { isDesktop } from './layout';
 import { paintMapPreview } from './mapPreview';
 import { createChoice } from './sheet';
 import { strings } from './strings';
 
 /*
  * Where a new city is made: its map, its name and the level of difficulty. It covers the start screen or the game,
- * and leaves both as they were if the player changes their mind.
+ * and leaves both as they were if the player changes their mind. On a computer, the stylesheet makes a window of it.
  */
 
 export interface NewCityRequest {
@@ -37,7 +38,9 @@ export function showNewCityScreen({tileImage, replaces, onStart, onBack}: NewCit
 
   const generate = () => {
     map = MapGenerator();
-    paintMapPreview(canvas, map, tileImage);
+    // On a computer, its place is a whole number of pixels for each tile. With the same in the picture, it stays sharp
+    paintMapPreview(canvas, map, tileImage, isDesktop() ?
+      Math.max(1, Math.round(canvas.clientWidth * (window.devicePixelRatio || 1) / map.width)) : undefined);
   };
 
   const choice = createChoice(strings.levelLabel, LEVELS.map((value) =>
@@ -50,8 +53,19 @@ export function showNewCityScreen({tileImage, replaces, onStart, onBack}: NewCit
   levels.textContent = '';
   levels.appendChild(choice.element);
 
+  // What is behind the window can't be reached with the keyboard. It takes the keys of a window, too
+  const behind = [byId('startScreen'), byId('gameScreen')];
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && !e.isComposing && !e.repeat && isDesktop()) {
+      e.preventDefault();
+      byId(byId('confirmation').hidden ? 'newCityBack' : 'cancelButton').click();
+    }
+  };
+
   const leave = () => {
     input.blur();
+    window.removeEventListener('keydown', onKey);
+    behind.forEach((element) => element.removeAttribute('inert'));
     setVisible(screen, false);
     // Only the picture. Safari is slow to give back the memory of canvases
     canvas.width = canvas.height = 0;
@@ -76,7 +90,7 @@ export function showNewCityScreen({tileImage, replaces, onStart, onBack}: NewCit
 
   // These replace those of the last time
   byId('anotherMapButton').onclick = generate;
-  byId('newCityBack').onclick = () => {
+  byId('newCityBack').onclick = byId('newCityCancel').onclick = () => {
     leave();
     onBack();
   };
@@ -94,8 +108,14 @@ export function showNewCityScreen({tileImage, replaces, onStart, onBack}: NewCit
     });
   };
 
+  setVisible(screen, true);
   generate();
   setText(byId('newCityBack').querySelector('span') as HTMLElement, strings.back);
-  setVisible(screen, true);
   byId('newCityContent').scrollTop = 0;
+  window.addEventListener('keydown', onKey);
+  if (isDesktop()) {
+    behind.forEach((element) => element.setAttribute('inert', ''));
+    // On a phone, the keyboard would come up
+    input.select();
+  }
 }
