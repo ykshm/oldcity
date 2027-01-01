@@ -51,7 +51,7 @@
 
 ## 今の状態
 
-`images/tiles.png` には、12種類とも採用した絵(`art/gifts/accepted/<ID>.png`、2026-12-31)が入っている。仮の絵(`art/gifts/placeholder/`)は、どれも使っていない。
+`images/tiles.png` には、12種類とも採用した絵(`art/gifts/accepted/<ID>.png`、2026-12-31)が入っている。銀行は、2027-01-01に、作業役が描いた絵(`art/gifts/trial/bank/bank-opus-b.png`、スクリプト `scripts/art/trial/draw_bank_b.py`)に置き換えた。仮の絵(`art/gifts/placeholder/`)は、どれも使っていない。
 
 ## 採用の手順
 
