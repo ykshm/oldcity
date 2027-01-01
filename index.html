@@ -50,6 +50,7 @@
       })();
     </script>
     <link rel="stylesheet" type="text/css" href="css/app.css?<%= htmlWebpackPlugin.options.gitHash %>">
+    <link rel="stylesheet" type="text/css" href="css/desktop.css?<%= htmlWebpackPlugin.options.gitHash %>">
     <title>Old City</title>
   </head>
   <body>
@@ -136,6 +137,55 @@
           </section>
         </div>
       </main>
+
+      <!-- On a computer, this takes the place of the above. src/ui/main.ts adds the sheet to it. See src/ui/layout.ts -->
+      <template id="desktopScreen">
+        <main id="gameScreen" class="desktop" hidden>
+          <header id="desktopBar">
+            <button id="openMenu" type="button" data-text="menu"></button>
+            <span id="cityLabel"></span>
+            <button id="funds" type="button"></button>
+            <div id="whenBox">
+              <div><span id="date"></span><span id="paused" data-text="paused" hidden></span></div>
+              <div id="population"></div>
+            </div>
+            <button id="demandGauge" type="button">
+              <span class="gaugeItem"><span class="gaugeBar residential"></span><span data-text="demandLabels.0"></span></span>
+              <span class="gaugeItem"><span class="gaugeBar commercial"></span><span data-text="demandLabels.1"></span></span>
+              <span class="gaugeItem"><span class="gaugeBar industrial"></span><span data-text="demandLabels.2"></span></span>
+            </button>
+            <div id="speedButtons" role="radiogroup" data-label="menuItems.speed"></div>
+            <button id="openBudget" class="shortcut" type="button" data-text="menuItems.budget"></button>
+            <button id="openStatus" class="shortcut" type="button" data-text="menuItems.status"></button>
+          </header>
+
+          <aside id="palette" data-label="toolbar">
+            <div id="chosenTool"><div id="chosenName"></div><div id="chosenNote"></div></div>
+            <div id="paletteTools" role="group" data-label="toolList" data-scrollable></div>
+          </aside>
+
+          <div id="mapArea">
+            <canvas id="map"></canvas>
+            <div id="planLabel" role="status" hidden><div id="planTitle"></div><div id="planNote"></div></div>
+            <div id="inspection" role="status" hidden><strong id="inspectedZone"></strong><p id="inspectedNote" hidden></p><dl id="inspectedValues"></dl></div>
+            <div id="cursorLabel" hidden><div id="cursorTitle"></div><div id="cursorNote"></div></div>
+            <!-- For what the city was given -->
+            <div id="giftBar" hidden>
+              <button id="cancelPlanButton" type="button" data-text="cancel"></button>
+              <button id="buildButton" type="button"></button>
+            </div>
+          </div>
+
+          <footer id="newsBar">
+            <div id="news"><span id="newsText" role="status"></span></div>
+            <button id="newsPlace" type="button" data-text="showPlace" hidden></button>
+            <button id="openHistory" type="button" data-text="desktop.history"></button>
+            <button id="zoomOut" type="button" data-label="desktop.zoomOut">−</button>
+            <span id="zoomSize"></span>
+            <button id="zoomIn" type="button" data-label="desktop.zoomIn">+</button>
+          </footer>
+        </main>
+      </template>
 
       <section id="startScreen" data-scrollable>
         <div id="startContent">

@@ -343,6 +343,12 @@ export const strings = {
     font: {title: '文字の形', names: {pixel: 'ドット', smooth: 'なめらか'}},
     gifts: {title: 'プレゼント(試作)', note: '条件を満たすと特別な建物をもらえます。絵は仮のものです'},
     grid: {title: 'マス目を表示する', note: '道具を選んでいる間、地図に細い線を出します'},
+    layout: {
+      title: '画面',
+      names: {auto: '自動', mobile: 'スマホ向け', desktop: 'PC向け'},
+      note: '自動では、画面の広さとマウスの有無で選びます',
+      tooSmall: 'PC向けは、幅960、高さ540以上の画面で選べます',
+    },
     sounds: {title: '効果音', note: 'iPhone の消音が入っていると鳴りません'},
   },
 
@@ -454,5 +460,29 @@ export const strings = {
   carryOn: '続ける',
 
   useBuildButton: '高い建物は「建てる」ボタンで建てます',
+  // Only on the screen for computers
+  desktop: {
+    query: '調べる',
+    free: '無料',
+    size: (size: number) => `${size}×${size}マス`,
+    speed: (name: string) => `速度: ${name}`,
+    openBudget: '資金(押すと予算)',
+    openStatus: (demand: string) => `${demand}(押すと都市の状況)`,
+    history: '履歴',
+    zoomIn: '地図を大きく',
+    zoomOut: '地図を小さく',
+    // null stands for the whole map
+    zoomSize: (size: number | null) => size === null ? '全体' : size < 1 ? '半分' : `${size}倍`,
+    toolHint: {
+      query: '押した場所のことを調べます。ほかの道具のときは右クリック',
+      bulldozer: 'Shift を押しながら引くと、四角く囲んだ範囲を撤去',
+      straight: '引くと続けて建ちます。Shift を押しながら引くと、まっすぐ',
+      many: '引くと、空いた所に続けて建ちます',
+      one: '押すと1つ建ちます',
+      key: (letter: string) => `${letter} を押している間だけ使うこともできます`,
+    },
+    outOfMoney: '資金が足りないので、ここで止めました',
+  },
+
   saveFailed: '保存できません。閉じると続きが消えます',
 };

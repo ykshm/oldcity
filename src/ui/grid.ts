@@ -39,9 +39,10 @@ export function getStrength(size: number): number {
   return FAINTEST + (1 - FAINTEST) * share;
 }
 
-export function paintGrid(context: CanvasRenderingContext2D, frame: Frame, mapWidth: number, mapHeight: number) {
+export function paintGrid(context: CanvasRenderingContext2D, frame: Frame, mapWidth: number, mapHeight: number,
+                          opacity: number = 1) {
   const {originX, originY, pixelRatio, tileSize} = frame;
-  const strength = getStrength(tileSize / pixelRatio);
+  const strength = getStrength(tileSize / pixelRatio) * opacity;
   if (strength === 0) {
     return;
   }

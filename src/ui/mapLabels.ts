@@ -38,7 +38,8 @@ export class MapLabels {
   private cardSize: Size | null = null;
   private inspected: Place | null = null;
 
-  constructor(private placement: Placement, private camera: Camera) {}
+  // On a phone, announcements take the strip at the top, the pause button is in the way, and the label says what to do next
+  constructor(private placement: Placement, private camera: Camera, private isOnPhone: boolean = true) {}
 
   // The card lets touches through, so that the map can be moved with a finger on it. That leaves presses to the caller
   isOnCard(x: number, y: number): boolean {
@@ -86,7 +87,7 @@ export class MapLabels {
     if (plan.buildings.length > 0) {
       notes.push(strings.includesBuildings(plan.buildings.length));
     }
-    if (isLine && end === null) {
+    if (isLine && end === null && this.isOnPhone) {
       notes.push(isArea ? strings.chooseCorner : strings.chooseEnd);
     }
 
@@ -153,6 +154,9 @@ export class MapLabels {
 
   // What floats on top of the map
   getObstacles(): Area[] {
+    if (!this.isOnPhone) {
+      return [];
+    }
     const {bottom, left, right, top} = byId('pauseButton').getBoundingClientRect();
     return [{bottom, left, right, top}];
   }
@@ -178,7 +182,7 @@ export class MapLabels {
     }
 
     const clear = this.camera.getClearArea();
-    const top = {...clear, top: clear.top + NOTICE_HEIGHT};
+    const top = {...clear, top: clear.top + (this.isOnPhone ? NOTICE_HEIGHT : 0)};
     const obstacles = this.getObstacles();
 
     const {start, end} = this.placement;

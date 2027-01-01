@@ -5,39 +5,29 @@
  *
  */
 
-import { GiftToolId, isGiftTool, PresentId } from '../giftTable';
-import { EARTHQUAKE, WELCOME } from '../messages';
-import { AutoSave } from './autoSave';
-import { Camera } from './camera';
-import { City, SavedCity } from './city';
+import { GiftToolId } from '../giftTable';
+import { City } from './city';
+import { CityScreen, Images, ScreenListener, ScreenStart } from './cityScreen';
 import { Place, ToolName } from './construction';
-import { byId, setVisible } from './dom';
-import { getEventCue, getNoticeCues } from './eventSounds';
-import { onFontChanged } from './fonts';
-import { GameSheets } from './gameSheets';
+import { byId } from './dom';
 import { Draggable, Gestures } from './gestures';
 import { paintGrid } from './grid';
 import { Hud } from './hud';
 import { MapLabels, NOTICE_HEIGHT } from './mapLabels';
-import { MapView, Sprite } from './mapView';
 import { Marks } from './marks';
-import { getGiftSubject, Notices } from './notices';
-import { guardMap } from './pageGuards';
-import { OutlineUse, Placement } from './placement';
+import { OutlineUse } from './placement';
 import { preferences } from './preferences';
 import { findRevealingPosition } from './reveal';
-import { isMotionWelcome, Shake } from './shake';
 import { sounds } from './sounds';
-import { CANCEL_CUE, CLEAR_FIRST_CUE, Cue, getSpeedCue, getToolCue, INSPECT_CUE, NO_MONEY_CUE } from './soundTable';
+import { CANCEL_CUE, CLEAR_FIRST_CUE, getSpeedCue, getToolCue, INSPECT_CUE, NO_MONEY_CUE } from './soundTable';
 import { strings } from './strings';
 import { ToolPanel } from './toolPanel';
 
 /*
- * The game screen: ties the city to the map, the fingers and the figures, and keeps it all going.
+ * The game screen for phones: ties the city to the map, the fingers and the figures, and keeps it all going. See also
+ * cityScreen.ts.
  */
 
-const SAVE_SOON = 400; // After a decision in a sheet. By then the sheet has moved away
-const SAVE_WARNING_TIME = 8000;
 const REFRESH_INTERVAL = 250; // ms between looks at whether the city affects what is marked on it
 // Presses come in pairs by accident, or because someone is used to it. The buttons and the map move about in response
 // to the first, so the second could hit anything
@@ -51,65 +41,25 @@ const FINGER_SIZE = 44;
 const SMALLEST_VIEW = 12; // px per tile
 const CLOSER_VIEW = 24;
 const MARK_MARGIN = 8; // px between what is marked and what hides the map
-const GIFT_DELAY = 1000; // ms after the player's last decision before the city is given something
-const LONGEST_FRAME = 100; // ms. After a longer interruption, movements carry on as if it had lasted this long
 
-export type FrameListener = (duration: number, interval: number) => void;
-
-export class Game {
-  readonly camera: Camera;
-  onFrame: FrameListener | null = null;
-
-  readonly notices: Notices;
-
-  private placement: Placement;
+export class Game extends CityScreen {
+  protected hud: Hud;
   private gestures: Gestures;
-  private view: MapView;
   private marks: Marks;
   private labels: MapLabels;
-  private hud: Hud;
   private panel: ToolPanel;
-  private sheets: GameSheets;
-  private canvas = byId<HTMLCanvasElement>('map');
   private clearArea = byId('clearArea');
   private buildArea = byId('buildArea');
 
   private lastTap = {time: -Infinity, x: 0, y: 0};
-  private lastDecision = -Infinity;
   private lastRefresh = 0;
-  private isStale = false;
   private isPressingBuild = false;
-  // Given to the city, but the player hasn't been told yet, as there was something else on the screen
-  private newGifts: PresentId[] = [];
   // Where the camera was for the card with information. It goes when the map is moved
   private inspectedFrom = {x: 0, y: 0, tileSize: 0};
 
-  private shake = new Shake(isMotionWelcome);
-  private lastFrame = 0;
-  private isAwake = false;
-  private isCovered = false;
-  private needsRender = true;
-  private areFiguresStale = false;
+  constructor(city: City, images: Images, start: ScreenStart, listener: ScreenListener) {
+    super(city, images, start, listener);
 
-  private autoSave = new AutoSave(() => this.gestures.isActive(), () => {
-    if (this.hasUnsavedChanges) {
-      this.save();
-    }
-  });
-  private hasUnsavedChanges = false;
-  private hasSaveFailed = false;
-
-  private cleanups: Array<() => void> = [];
-
-  constructor(readonly city: City, tileImage: HTMLImageElement, spriteImage: HTMLImageElement,
-              saved: SavedCity | null, onNewCity: () => void) {
-    setVisible(byId('gameScreen'), true);
-    city.hasGifts = preferences.hasGifts;
-    guardMap(this.canvas);
-
-    this.camera = new Camera(city.map.width, city.map.height);
-    this.view = new MapView(this.canvas, city.map, this.camera, tileImage, spriteImage);
-    this.placement = new Placement(city.construction);
     this.marks = new Marks(this.placement);
     this.view.paintForeground = (context, frame) => {
       if (this.placement.tool !== null && preferences.hasGrid) {
@@ -119,41 +69,13 @@ export class Game {
     };
     this.labels = new MapLabels(this.placement, this.camera);
     this.gestures = new Gestures(this.canvas, this.camera, (x, y) => this.tap(x, y), this.makeDraggable());
-    this.notices = new Notices((x, y) => city.map.testBounds(x, y));
-    this.sheets = new GameSheets(city, this.notices, tileImage, {
-      isSaved: () => !this.hasSaveFailed,
-      onChanged: () => {
-        this.hud.update();
-        this.checkGifts();
-        this.hasUnsavedChanges = this.needsRender = true;
-        this.autoSave.schedule(SAVE_SOON);
-      },
-      onDisaster: (disaster, place) => {
-        this.hasUnsavedChanges = this.needsRender = true;
-        if (place !== null) {
-          this.showPlace(place);
-        } else if (disaster !== 'monster') {
-          this.hud.showNotice(strings.disasters.failed(strings.disasters.names[disaster]));
-        }
-        // Else there is a monster already, which has changed its course. As in the original, nothing is said about that
-      },
-      onNewCity,
-      onPlaceGift: (id) => this.placeGift(id),
-      onShowPlace: (place) => this.showPlace(place),
-      onToggled: (isOpen) => {
-        city.setHeld(isOpen);
-        this.gestures.reset();
-        // The next press may still be meant for the sheet
-        this.lastDecision = performance.now();
-      },
-    });
     this.hud = new Hud(city, {
       onFigures: () => this.sheets.openStatus(),
       onMenu: () => this.sheets.openMenu(),
       onNotice: () => this.showAnnouncedPlace(),
       onPause: () => this.togglePause(),
     });
-    this.panel = new ToolPanel(city, this.placement, tileImage, {
+    this.panel = new ToolPanel(city, this.placement, images.tiles, {
       onBuild: () => this.build(),
       onCancel: () => this.cancelPlan(),
       onSelectTool: (tool) => this.selectTool(tool),
@@ -163,101 +85,33 @@ export class Game {
       },
     });
 
-    this.measure();
-    const screen = saved && saved.screen;
-    if (screen) {
-      this.camera.tileSize = this.camera.clampTileSize(screen.tileSize);
-      this.camera.centreOn(screen.centreX, screen.centreY);
-    } else {
-      this.camera.centreOn(city.map.width / 2, city.map.height / 2);
-    }
-
-    city.onFiguresChanged = () => { this.areFiguresStale = true; };
-    city.onStep = () => {
-      this.needsRender = true;
-      this.hasUnsavedChanges = true;
-      this.isStale = true;
-    };
-    city.onAnnouncement = (announcement) => {
-      if (this.notices.announce(announcement, city.date, performance.now())) {
-        this.hud.showAnnouncement(this.notices.current);
-      }
-      if (announcement.subject === EARTHQUAKE) {
-        this.shake.begin(performance.now());
-      }
-      if (announcement.subject in strings.milestones) {
-        this.sheets.openCongratulations(announcement.subject);
-      }
-    };
-    city.onGift = (id) => {
-      if (this.notices.announce({subject: getGiftSubject(id)}, city.date, performance.now())) {
-        this.hud.showAnnouncement(this.notices.current);
-      }
-      this.newGifts.push(id);
-    };
-    city.onSound = (message, sprite) => this.playEvent(message, sprite);
-    this.notices.onShown = (subject) => getNoticeCues(subject).forEach((cue) => this.playCue(cue));
-    city.onBudgetDue = () => this.sheets.openBudget();
-
-    this.listen();
-    if (saved === null) {
-      city.onAnnouncement({subject: WELCOME});
-      this.save();
-    }
-    this.wake();
+    this.begin(start);
   }
 
-  // Puts the game to rest while something else covers the screen
-  setCovered(covered: boolean) {
-    this.isCovered = covered;
-    if (covered) {
-      this.sleep();
-    } else {
-      this.wake();
-    }
+  protected getMeasuredElements(): HTMLElement[] {
+    // The second changes along with the safe area, even if the canvas doesn't
+    return [this.canvas, this.clearArea];
   }
 
-  // Stops for good, without saving: another city takes the place of this one. The elements it used must be replaced
-  dispose() {
-    this.isCovered = true;
-    this.isAwake = false;
-    this.city.setRunning(false);
-    this.autoSave.cancel();
-    this.cleanups.forEach((cleanUp) => cleanUp());
-    this.sheets.dispose();
-    this.hud.dispose();
-    this.view.dispose();
+  protected onTextsResized() {
+    this.labels.forgetSizes();
+    this.hud.forgetLayout();
   }
 
-  // Listens to something that outlives this game
-  private listenTo(target: EventTarget, type: string, listener: () => void) {
-    target.addEventListener(type, listener);
-    this.cleanups.push(() => target.removeEventListener(type, listener));
+  protected isInteracting(): boolean {
+    return this.gestures.isActive();
   }
 
-  private listen() {
-    // The size of the canvas follows from Safari's toolbars, the orientation etc. This runs before the browser paints,
-    // so repainting here avoids a flash of the cleared canvas
-    const onResize = () => {
-      if (this.measure()) {
-        this.render();
-      }
-    };
+  protected resetInput() {
+    this.gestures.reset();
+  }
 
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(onResize);
-      observer.observe(this.canvas);
-      // Changes along with the safe area, even if the canvas doesn't
-      observer.observe(this.clearArea);
-      this.cleanups.push(() => observer.disconnect());
-    }
-    this.listenTo(window, 'resize', onResize);
+  protected stopPlacingGift() {
+    this.selectTool(null);
+  }
 
-    this.cleanups.push(onFontChanged(() => {
-      this.labels.forgetSizes();
-      this.hud.forgetLayout();
-      this.needsRender = true;
-    }));
+  protected listen() {
+    super.listen();
 
     // While a finger is on the button, the price on it must not change
     const buildButton = byId('buildButton');
@@ -266,20 +120,10 @@ export class Game {
       // The click comes right after this
       window.setTimeout(() => { this.isPressingBuild = false; }, 0);
     }));
-
-    this.listenTo(document, 'visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        this.sleep();
-      } else {
-        this.wake();
-      }
-    });
-    this.listenTo(window, 'pagehide', () => this.sleep());
-    this.listenTo(window, 'pageshow', () => this.wake());
   }
 
   // Returns true if anything changed
-  private measure(): boolean {
+  protected measure(): boolean {
     const {canvas, camera} = this;
     const outer = canvas.getBoundingClientRect();
     const inner = this.clearArea.getBoundingClientRect();
@@ -468,28 +312,9 @@ export class Game {
     }
   }
 
-  private playEvent(message: string, sprite: Sprite | null) {
-    const cue = getEventCue(message, sprite, this.camera);
-    if (cue !== null) {
-      this.playCue(cue);
-    }
-  }
-
-  // For what happens by itself. A sheet covers the city, and vehicles move on behind it: nobody could tell what that was
-  private playCue(cue: Cue) {
-    if (!this.sheets.isOpen) {
-      sounds.play(cue);
-    }
-  }
-
-  private get isGiftChosen(): boolean {
-    const {tool} = this.placement;
-    return tool !== null && isGiftTool(tool);
-  }
-
   // Marks a place in the middle of the screen, to be moved from there. There is no button for these at the bottom, so this
   // is also what shows that something is about to be built, and how to stop
-  private placeGift(id: GiftToolId) {
+  protected placeGift(id: GiftToolId) {
     if (!this.city.canPlaceGift(id)) {
       return;
     }
@@ -502,26 +327,6 @@ export class Game {
     this.updatePlan();
     this.revealMark();
     this.hud.showNotice(id === 'landfill' ? strings.gifts.landfill.placeHint : strings.gifts.placeHint);
-  }
-
-  // Gifts may have been disabled in the meantime
-  private checkGifts() {
-    const {tool} = this.placement;
-    if (this.isGiftChosen && !this.city.canPlaceGift(tool as GiftToolId)) {
-      this.selectTool(null);
-    }
-    if (!this.city.hasGifts) {
-      this.newGifts = [];
-    }
-  }
-
-  // Tells the player about a gift once nothing else is going on
-  private showNewGift(now: number) {
-    if (this.newGifts.length === 0 || this.sheets.isOpen || this.placement.plan !== null || this.gestures.isActive() ||
-        now - this.lastDecision < GIFT_DELAY || this.city.isInDisaster || this.notices.isDisasterRecent(now)) {
-      return;
-    }
-    this.sheets.openGift(this.newGifts.shift() as PresentId);
   }
 
   // What is marked on the map has changed
@@ -604,7 +409,7 @@ export class Game {
     this.hud.showAnnouncement(this.notices.current);
   }
 
-  private showPlace(place: Place) {
+  protected showPlace(place: Place) {
     const {camera} = this;
     const size = camera.tileSize < SMALLEST_VIEW ? camera.clampTileSize(CLOSER_VIEW) : camera.tileSize;
     const {x, y} = camera.getPositionCentring(place.x + 0.5, place.y + 0.5, size);
@@ -624,49 +429,7 @@ export class Game {
     this.hud.update();
   }
 
-  private wake() {
-    if (this.isAwake || this.isCovered || document.visibilityState === 'hidden') {
-      return;
-    }
-
-    this.isAwake = true;
-    this.view.repaintEverything();
-    this.needsRender = true;
-    this.measure();
-    this.city.setRunning(true);
-    this.autoSave.schedule();
-    this.lastFrame = performance.now();
-    window.requestAnimationFrame(this.frame);
-
-    if (this.city.isBudgetDue && !this.sheets.isOpen) {
-      this.sheets.openBudget();
-    }
-  }
-
-  private sleep() {
-    if (!this.isAwake) {
-      return;
-    }
-
-    this.isAwake = false;
-    this.city.setRunning(false);
-    this.gestures.reset();
-    this.autoSave.cancel();
-    if (this.hasUnsavedChanges) {
-      this.save();
-    }
-  }
-
-  private frame = () => {
-    if (!this.isAwake) {
-      return;
-    }
-
-    const now = performance.now();
-    const interval = now - this.lastFrame;
-    const elapsed = Math.min(interval, LONGEST_FRAME);
-    this.lastFrame = now;
-
+  protected step(now: number, elapsed: number) {
     const isMoving = this.gestures.isActive();
     this.gestures.step(elapsed);
     const haveSpritesMoved = this.city.moveSprites(elapsed);
@@ -697,32 +460,11 @@ export class Game {
       this.hud.update();
       this.panel.updateFunds();
     }
-
-    if (this.onFrame !== null) {
-      this.onFrame(performance.now() - now, interval);
-    }
-
-    window.requestAnimationFrame(this.frame);
   }
 
-  private render() {
+  protected render() {
     this.needsRender = false;
     this.view.render(this.city.getSpritesToPaint(), this.shake.getOffset(performance.now()));
     this.labels.position();
-  }
-
-  private save() {
-    const centre = this.camera.getCentre();
-
-    try {
-      this.city.save({centreX: centre.x, centreY: centre.y, tileSize: this.camera.tileSize});
-      this.hasUnsavedChanges = false;
-      this.hasSaveFailed = false;
-    } catch (error) {
-      if (!this.hasSaveFailed) {
-        this.hud.showNotice(strings.saveFailed, SAVE_WARNING_TIME);
-      }
-      this.hasSaveFailed = true;
-    }
   }
 }

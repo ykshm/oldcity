@@ -47,7 +47,7 @@ export interface Point {
 }
 
 // How far past the map's edges one can scroll, so that the outermost tiles are clear of the bars. There is more at the
-// bottom, as the pause button floats there.
+// bottom on a phone, as the pause button floats there.
 const MARGIN = 16;
 const MARGIN_BOTTOM = 72;
 
@@ -63,7 +63,7 @@ export class Camera {
   // viewport, or the map would jump whenever they appear
   bottomInset = 0;
 
-  constructor(readonly mapWidth: number, readonly mapHeight: number) {}
+  constructor(readonly mapWidth: number, readonly mapHeight: number, private bottomMargin: number = MARGIN_BOTTOM) {}
 
   // The size at which the whole map fits between the bars
   get minTileSize(): number {
@@ -83,7 +83,7 @@ export class Camera {
 
   rangeY(tileSize: number = this.tileSize): Range {
     const v = this.viewport;
-    return this.range(this.mapHeight * tileSize, v.top, v.bottom - this.bottomInset, MARGIN, MARGIN_BOTTOM);
+    return this.range(this.mapHeight * tileSize, v.top, v.bottom - this.bottomInset, MARGIN, this.bottomMargin);
   }
 
   clampPosition() {

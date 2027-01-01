@@ -14,7 +14,8 @@ import { create, createButton, setVisible } from './dom';
 import { setFont } from './fonts';
 import { makeGiftPage, makeGiftsPage, makeLandfillPage } from './giftSheet';
 import { HistoryEntry, Notices } from './notices';
-import { FontName, preferences } from './preferences';
+import { hasRoomForDesktop, readTraits } from './layout';
+import { FontName, LayoutSetting, preferences } from './preferences';
 import { createScreenInfo } from './screenInfo';
 import { createChoice, createHeading, createLink, createNote, createSwitch, Sheet, SheetPage } from './sheet';
 import { sounds } from './sounds';
@@ -35,6 +36,8 @@ export interface GameSheetsListener {
   // The place is null if nothing came of it
   onDisaster(disaster: Disaster, place: Place | null): void;
   onNewCity(): void;
+  // Another kind of screen may have to take over from this one
+  onLayoutChosen(): void;
   // The player wants to put something that the city was given on the map
   onPlaceGift(id: GiftToolId): void;
   // Is the city being saved without trouble?
@@ -53,6 +56,10 @@ export class GameSheets {
 
   get isOpen(): boolean {
     return this.sheet.isOpen;
+  }
+
+  close() {
+    this.sheet.close();
   }
 
   dispose() {
@@ -202,9 +209,9 @@ export class GameSheets {
                      title: strings.menuItems.disasters});
   }
 
-  private openSettings = () => {
+  openSettings = () => {
     const {city, listener} = this;
-    const {autoBudget, autoBulldoze, disasters, font, gifts, grid, sounds: soundTexts} = strings.settings;
+    const {autoBudget, autoBulldoze, disasters, font, gifts, grid, layout, sounds: soundTexts} = strings.settings;
     const list = create('div', 'rows');
     const add = (name: string, texts: {title: string, note: string}, isOn: boolean, set: (isOn: boolean) => void) => {
       const button = createSwitch(texts.title, texts.note, isOn, (value) => {
@@ -230,9 +237,22 @@ export class GameSheets {
     fonts.select(preferences.font);
     fonts.element.setAttribute('data-setting', 'font');
 
+    const layouts = createChoice(layout.title, (['auto', 'mobile', 'desktop'] as LayoutSetting[]).map((value) =>
+      ({texts: [layout.names[value]], value})), (value) => {
+        preferences.layout = value;
+        layouts.select(value);
+        listener.onLayoutChosen();
+      });
+    layouts.select(preferences.layout);
+    layouts.element.setAttribute('data-choice', 'layout');
+    // On a phone, there would be no way back
+    const isTooSmall = !hasRoomForDesktop(readTraits()) && preferences.layout !== 'desktop';
+    (layouts.element.lastElementChild as HTMLButtonElement).disabled = isTooSmall;
+
     const info = createScreenInfo();
     this.sheet.open({
-      content: [list, createHeading(font.title), fonts.element, info.element],
+      content: [list, createHeading(font.title), fonts.element, createHeading(layout.title), layouts.element,
+                createNote(isTooSmall ? layout.tooSmall : layout.note), info.element],
       name: 'settings',
       onBack: this.openMenu,
       onLeave: info.dispose,
@@ -240,7 +260,7 @@ export class GameSheets {
     });
   }
 
-  private openHistory = () => {
+  openHistory = () => {
     const {history} = this.notices;
     const list = create('ol', 'rows history');
     history.forEach((entry) => {

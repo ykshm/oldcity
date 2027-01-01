@@ -1,0 +1,536 @@
+/* Old City, a modified version of micropolisJS.
+ *
+ * This code is released under the GNU GPL v3, with some additional terms.
+ * Please see the files LICENSE and COPYING for details.
+ *
+ */
+
+/* The game screen for computers. app.css has the one for phones, and what both use. Nothing in here may have an effect on
+   that one: everything is for #gameScreen.desktop, which isn't there, or for the attribute data-layout of the page.
+
+   The font made of dots comes in only two sizes here, 12px and 24px. On an ordinary monitor, a pixel of the page is one of
+   the screen, and nothing in between would be sharp */
+
+#gameScreen.desktop {
+  --grey: #bfbfbf;
+  --light: #ffffff;
+  --dark: #5f5f5f;
+  --chosen: #ffff7f;
+  --top: 44px;
+  --left: 176px;
+  --bottom: 28px;
+  --residential: #00e600;
+  --commercial: #6666e6;
+  --industrial: #ffff00;
+
+  /* As in src/ui/layout.ts. With less, the page scrolls */
+  min-width: 960px;
+  min-height: 540px;
+  background: var(--grey);
+  color: #000000;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+[data-layout="desktop"] #app {
+  overflow: auto;
+  touch-action: auto;
+}
+
+/* Things that stand out, and things that are sunk in */
+.desktop #desktopBar, .desktop #palette, .desktop #newsBar,
+.desktop #desktopBar button, .desktop .tool, .desktop #newsBar button, .desktop #giftBar, .desktop #giftBar button {
+  border: 2px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  background: var(--grey);
+}
+
+.desktop #desktopBar button:active, .desktop #newsBar button:enabled:active, .desktop #giftBar button:enabled:active,
+.desktop #speedButtons button[aria-checked="true"], .desktop .tool:active, .desktop .tool[aria-pressed="true"],
+.desktop #whenBox, .desktop #desktopBar #funds, .desktop #chosenTool, .desktop #news {
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+}
+
+.desktop button:hover:enabled {
+  background: #d3d3d3;
+}
+
+.desktop #desktopBar button:focus-visible, .desktop .tool:focus-visible, .desktop #newsBar button:focus-visible {
+  outline: 2px solid #00007f;
+  outline-offset: -4px;
+}
+
+
+/* The bar at the top */
+
+#desktopBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--top);
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#desktopBar button {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 10px;
+}
+
+#desktopBar #openMenu {
+  font-weight: 700;
+}
+
+#cityLabel {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.desktop #desktopBar #funds {
+  min-width: 144px;
+  height: 36px;
+  padding: 0 8px;
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 700;
+  text-align: right;
+}
+
+#whenBox {
+  flex: 0 0 auto;
+  width: 136px;
+  height: 36px;
+  padding: 0 8px;
+  border: 2px solid;
+  line-height: 16px;
+}
+
+.desktop #paused {
+  margin-left: 8px;
+  padding: 1px 4px;
+  border-radius: 0;
+  background: var(--chosen);
+  font-size: var(--small, 12px);
+  line-height: 14px;
+}
+
+/* The letters in the middle, with a bar above if there is too little, and below if there is too much */
+#desktopBar #demandGauge {
+  display: flex;
+  justify-content: center;
+  width: 64px;
+  height: 40px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+#desktopBar #demandGauge:hover {
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+}
+
+.gaugeItem {
+  position: relative;
+  width: 18px;
+  height: 16px;
+  margin-top: 10px;
+  border: solid #000000;
+  border-width: 1px 0;
+  background: #ffffff;
+  font-weight: 700;
+  line-height: 14px;
+}
+
+.gaugeItem:first-child { border-left-width: 1px; }
+.gaugeItem:last-child { border-right-width: 1px; }
+
+.gaugeBar {
+  position: absolute;
+  bottom: 14px;
+  left: 4px;
+  box-sizing: content-box;
+  width: 8px;
+  border: solid #000000;
+  border-width: 1px 1px 0;
+}
+
+.gaugeBar.isLow {
+  top: 14px;
+  bottom: auto;
+  border-width: 0 1px 1px;
+}
+
+#speedButtons {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+}
+
+.desktop #desktopBar #speedButtons button {
+  width: 32px;
+  padding: 0;
+}
+
+.desktop #desktopBar #speedButtons button[aria-checked="true"], .desktop .tool[aria-pressed="true"] {
+  background: var(--chosen);
+}
+
+#speedButtons svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: auto;
+  fill: #000000;
+  stroke: none;
+}
+
+
+/* The tools at the left */
+
+#palette {
+  position: absolute;
+  top: var(--top);
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: var(--left);
+  padding: 3px 2px 2px;
+}
+
+#chosenTool {
+  flex: 0 0 auto;
+  height: 56px;
+  padding: 2px 8px;
+  border: 2px solid;
+  background: #ffffff;
+  white-space: nowrap;
+}
+
+#chosenName {
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 700;
+}
+
+#paletteTools {
+  flex: 0 1 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.tool {
+  display: block;
+  height: 82px;
+  padding-top: 2px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tool > * {
+  display: block;
+}
+
+/* "原子力発電所" is as wide as the button */
+.toolName {
+  margin: 0 -2px;
+}
+
+.picture {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 1px;
+  overflow: hidden;
+}
+
+.picture canvas, .picture svg {
+  display: block;
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+/* The ground of the map */
+.picture.bulldozer {
+  background: #cc7f66;
+}
+
+.picture.query {
+  background: #ffffff;
+  color: #ff7f00;
+  font-size: var(--title, 40px);
+  line-height: 48px;
+  font-weight: 700;
+}
+
+.desktop .tooExpensive .toolPrice, .desktop .tooExpensive #chosenNote {
+  color: #b00000;
+  font-weight: 700;
+}
+
+.desktop .tooExpensive .picture {
+  opacity: 0.5;
+}
+
+/* Less height: first the prices go, of which the one of the tool in use is still at the top, then some of the pictures */
+@media (max-height: 795px) {
+  .tool {
+    height: 66px;
+    padding-top: 0;
+  }
+
+  .toolPrice {
+    display: none;
+  }
+}
+
+@media (max-height: 667px) {
+  .tool {
+    height: 56px;
+  }
+
+  .picture {
+    height: 38px;
+  }
+
+  .picture canvas, .picture svg {
+    margin-top: -5px;
+  }
+
+  .picture.query {
+    line-height: 38px;
+  }
+}
+
+@media (max-height: 587px) {
+  #chosenTool {
+    display: flex;
+    gap: 8px;
+    height: 24px;
+    padding: 1px 6px;
+  }
+
+  #chosenName {
+    font-size: var(--small, 12px);
+    line-height: 18px;
+  }
+
+  #palette {
+    gap: 2px;
+  }
+
+  .tool {
+    height: 54px;
+  }
+
+  .picture {
+    height: 36px;
+  }
+}
+
+
+/* The map */
+
+#mapArea {
+  position: absolute;
+  top: var(--top);
+  right: 0;
+  bottom: var(--bottom);
+  left: var(--left);
+  overflow: hidden;
+}
+
+#map[data-pointer="build"] { cursor: crosshair; }
+#map[data-pointer="grab"] { cursor: grab; }
+#map[data-pointer="dragging"] { cursor: grabbing; }
+
+#cursorLabel, .desktop #planLabel, .desktop #inspection {
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: #ffffdf;
+  box-shadow: none;
+  color: #000000;
+}
+
+#cursorLabel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform;
+}
+
+#cursorNote, .desktop #planLabel.blocked #planNote {
+  color: #b00000;
+  font-weight: 700;
+}
+
+.desktop #planLabel {
+  padding: 2px 8px;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+.desktop #inspection {
+  width: 200px;
+  padding: 0 8px 6px;
+  background: var(--grey);
+  line-height: 18px;
+}
+
+.desktop #inspection strong {
+  margin: 0 -8px 6px;
+  padding: 2px 8px;
+  background: #00007f;
+  color: #ffffff;
+  font-size: var(--small, 13px);
+  line-height: 18px;
+}
+
+.desktop #inspection dt, .desktop #inspectedNote {
+  color: #000000;
+  font-size: var(--small, 12px);
+}
+
+.desktop #inspection dd {
+  font-weight: 700;
+}
+
+#giftBar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  width: 300px;
+  margin-left: -150px;
+  padding: 6px;
+}
+
+#giftBar button {
+  height: 36px;
+  font-weight: 700;
+}
+
+#giftBar #cancelPlanButton { flex: 0 0 90px; }
+
+#giftBar #buildButton {
+  flex: 1 1 auto;
+  background: var(--chosen);
+}
+
+.desktop #giftBar button:disabled, .desktop #newsBar button:disabled {
+  background: var(--grey);
+  color: #7f7f7f;
+  cursor: default;
+}
+
+
+/* The news */
+
+#newsBar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: var(--left);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--bottom);
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+#news {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 2px solid;
+  background: #ffffff;
+  line-height: 20px;
+  text-overflow: ellipsis;
+}
+
+#newsBar button {
+  flex: 0 0 auto;
+  height: 24px;
+  min-width: 28px;
+  padding: 0 8px;
+  line-height: 18px;
+}
+
+[data-kind="answer"] #news { background: #ffffdf; font-weight: 700; }
+[data-kind="good"] #news { background: #c8f5c8; }
+[data-kind="bad"] #news { background: #ffe2a8; }
+[data-kind="disaster"] #news { background: #c01818; color: #ffffff; font-weight: 700; }
+
+#zoomSize {
+  flex: 0 0 36px;
+  text-align: center;
+}
+
+
+/* The sheets are those of the phone for now. In the middle of the window, they look at home */
+
+/* The colours are those of app.css again */
+.desktop #sheetLayer {
+  --commercial: #5b9dff;
+  --industrial: #ffd23e;
+  --residential: #3ecf5b;
+  justify-content: center;
+  color: var(--text);
+}
+
+.desktop #sheet {
+  width: 480px;
+  max-height: calc(100% - 48px);
+  padding-right: 0;
+  border-radius: 8px;
+  animation: appear 0.15s;
+}
+
+.desktop #sheetLayer.isClosing #sheet {
+  opacity: 0;
+  transform: none !important;
+  transition: opacity 0.15s;
+}
+
+/* No handle: it isn't pulled down with a mouse */
+.desktop #sheetHeader {
+  height: 52px;
+  padding-top: 4px;
+}
+
+.desktop #sheetHeader::before {
+  display: none;
+}
+
+
+/* With less width, these are still in the menu */
+@media (max-width: 1119px) {
+  #desktopBar .shortcut {
+    display: none;
+  }
+}

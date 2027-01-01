@@ -6,7 +6,7 @@
  */
 
 import { Area } from './camera';
-import { City } from './city';
+import { City, Demand } from './city';
 import { byId, setText, setVisible } from './dom';
 import { Notice, NoticeKind } from './notices';
 import { strings } from './strings';
@@ -30,6 +30,14 @@ export interface HudListener {
   // The button in the announcement was pressed
   onNotice(): void;
 }
+
+// The heights of the three bars, up to the given one. Negative if there is too much already
+export function getDemandBars({residential, commercial, industrial}: Demand, largest: number): number[] {
+  return [residential, commercial, industrial].map((value, i) => Math.round(value / DEMAND_RANGES[i] * largest));
+}
+
+export const describeDemand = (heights: number[]): string => strings.demandSummary(heights.map((height) =>
+  height > 0 ? strings.demandHigh : height < 0 ? strings.demandLow : strings.demandNone));
 
 export class Hud {
   private funds = byId('funds');
@@ -145,16 +153,14 @@ export class Hud {
   }
 
   private updateDemand() {
-    const {residential, commercial, industrial} = this.city.demand;
-    const levels = [residential, commercial, industrial].map((value, i) => {
-      const height = Math.round(value / DEMAND_RANGES[i] * DEMAND_BAR_HEIGHT);
+    const heights = getDemandBars(this.city.demand, DEMAND_BAR_HEIGHT);
+    heights.forEach((height, i) => {
       const bar = this.demandBars[i];
       bar.style.height = Math.abs(height) + 'px';
       bar.style.transform = height > 0 ? 'translateY(-100%)' : 'translateY(1px)';
-      return height > 0 ? strings.demandHigh : height < 0 ? strings.demandLow : strings.demandNone;
     });
 
-    const summary = strings.demandSummary(levels);
+    const summary = describeDemand(heights);
     if (this.demand.getAttribute('aria-label') !== summary) {
       this.demand.setAttribute('aria-label', summary);
     }

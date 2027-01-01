@@ -29,7 +29,7 @@ const SPENT_TIME = 1400;
 const SPENT_RISE = 26;  // px
 const MARK_RADIUS = 13; // px. Of the marks at the ends of a road
 
-interface Box {
+export interface Box {
   x: number;
   y: number;
   width: number;
@@ -42,7 +42,8 @@ export class Marks {
   private built: Built | null = null;
   private builtAt = 0;
 
-  constructor(private placement: Placement) {}
+  // On a phone, the ends of what is marked are labelled, as they are chosen one after the other
+  constructor(private placement: Placement, private areEndsLabelled: boolean = true) {}
 
   celebrate(built: Built, now: number) {
     this.built = built;
@@ -123,6 +124,9 @@ export class Marks {
 
   private paintEnds(context: CanvasRenderingContext2D, frame: Frame, colour: string) {
     const {start, end} = this.placement;
+    if (!this.areEndsLabelled) {
+      return;
+    }
     if (end !== null) {
       paintEnd(context, getBox(frame, end, end), strings.lineEnd, colour, frame.pixelRatio);
     }
@@ -194,7 +198,7 @@ export class Marks {
 
 
 // The box on the canvas from one tile to another, with whole numbers as the map itself is painted
-function getBox({tileSize, originX, originY}: Frame, first: Place, last: Place): Box {
+export function getBox({tileSize, originX, originY}: Frame, first: Place, last: Place): Box {
   const x = Math.round(first.x * tileSize) - originX;
   const y = Math.round(first.y * tileSize) - originY;
   return {x, y, width: Math.round((last.x + 1) * tileSize) - originX - x,
@@ -248,7 +252,7 @@ function fill(context: CanvasRenderingContext2D, box: Box, colour: string) {
 
 
 // A line of the given width along the inside of the box, or outside if the inset is negative
-function strokeInside(context: CanvasRenderingContext2D, box: Box, colour: string, width: number, inset: number) {
+export function strokeInside(context: CanvasRenderingContext2D, box: Box, colour: string, width: number, inset: number) {
   const offset = inset + width / 2;
   context.strokeStyle = colour;
   context.lineWidth = width;
