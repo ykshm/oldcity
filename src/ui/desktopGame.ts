@@ -16,6 +16,8 @@ import { DesktopHud } from './desktopHud';
 import { makeMenus } from './desktopMenus';
 import { DesktopTool, getNeighbour, getToolColour } from './desktopTools';
 import { byId, setText, setVisible } from './dom';
+import { EDGE_SPEED, EdgeMove } from './edgeMove';
+import { AsideName } from './gameSheets';
 import { paintGrid } from './grid';
 import { InstantBuilder, Progress } from './instantBuilder';
 import { findWhatToLeave, KeyControls } from './keyControls';
@@ -67,6 +69,7 @@ export class DesktopGame extends CityScreen {
   private labels: MapLabels;
   private overview: Overview;
   private wheel = new WheelSteps();
+  private edge = new EdgeMove();
   private cursorLabel = byId('cursorLabel');
   private labelSize = {height: 0, width: 0};
 
@@ -85,12 +88,11 @@ export class DesktopGame extends CityScreen {
       bottomMargin: BOTTOM_MARGIN,
       makeWindows: (onToggled, onUsed) => {
         const area = byId('mapArea');
-        const makeAside = (name: 'status' | 'graph', side: Side) => new WindowFrame({
+        const makeAside = (name: AsideName, side: Side) => new WindowFrame({
           area, id: name + 'Window', isModal: false, onToggled: () => undefined, onUsed: () => onUsed(name), side,
         });
         // At different sides, so that both can be read
-        return {graph: makeAside('graph', 'left'), main: new WindowFrame({area, id: 'window', isModal: true, onToggled}),
-                status: makeAside('status', 'right')};
+        return {controls: makeAside('controls', 'right'), graph: makeAside('graph', 'left'), main: new WindowFrame({area, id: 'window', isModal: true, onToggled}), status: makeAside('status', 'right')};
       },
     });
 
@@ -137,6 +139,7 @@ export class DesktopGame extends CityScreen {
     this.menu = new MenuBar(makeMenus(city, this.sheets, {
       isOverviewOpen: () => this.overview.isOpen,
       isSaved: () => this.isSaved,
+      onControls: () => this.sheets.openControls(),
       onGraph: () => this.openGraph(),
       onNewCity: listener.onNewCity,
       onOverview: (isOpen) => this.overview.setOpen(isOpen),
@@ -304,7 +307,9 @@ export class DesktopGame extends CityScreen {
   }
 
   protected step(now: number, elapsed: number) {
-    if (this.mover.step(elapsed, this.keys.direction)) {
+    const {direction} = this.keys;
+    const areKeysDown = direction.x !== 0 || direction.y !== 0;
+    if (areKeysDown ? this.mover.step(elapsed, direction) : this.mover.step(elapsed, this.getEdgeDirection(), EDGE_SPEED)) {
       this.noteMapMoved();
       // The button may be down, with the map moving below it
       const {point} = this.mouse;
@@ -439,6 +444,7 @@ export class DesktopGame extends CityScreen {
 
   private press(point: Point, isSpecial: boolean) {
     const place = this.findPlace(point);
+    this.edge.begin(point, this.camera.viewport);
     this.mover.stop();
     this.isStraight = isSpecial;
     this.updateHover();
@@ -491,6 +497,13 @@ export class DesktopGame extends CityScreen {
       }
       this.updateHover();
     }
+  }
+
+  // Which way the map has to go for a line, or an area to bulldoze, that is longer than what is in view
+  private getEdgeDirection(): Point {
+    const {builder, mouse: {isActive, point}, placement} = this;
+    const isDrawing = builder.isGoingOn || placement.start !== null && !this.isGiftChosen;
+    return isActive && isDrawing && point !== null ? this.edge.getDirection(point, this.camera.viewport) : {x: 0, y: 0};
   }
 
   private release(isCancelled: boolean) {

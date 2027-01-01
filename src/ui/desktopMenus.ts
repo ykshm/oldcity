@@ -18,6 +18,7 @@ import { countGifts } from './toolPalette';
 export interface MenuListener {
   onNewCity(): void;
   onStatus(): void;
+  onControls(): void;
   onGraph(): void;
   // The map of the whole city
   isOverviewOpen(): boolean;
@@ -30,7 +31,11 @@ export function makeMenus(city: City, sheets: GameSheets, listener: MenuListener
   const {menus} = desktop;
   return [
     {
-      getItems: () => [{name: 'about', text: strings.about, type: 'link', url: 'about.html'}],
+      getItems: () => [
+        {name: 'controls', onPress: () => listener.onControls(), text: menus.controls, type: 'action'},
+        {type: 'line'},
+        {name: 'about', text: strings.about, type: 'link', url: 'about.html'},
+      ],
       hint: menus.hint,
       name: 'game',
       title: strings.gameTitle,

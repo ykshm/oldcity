@@ -470,6 +470,7 @@ export const strings = {
       city: '都市',
       windows: '窓',
       newCity: '新しい都市…',
+      controls: '操作の説明…',
       allSettings: 'すべての設定…',
       saved: '自動で保存しています',
       hint: 'メニューは F10 キーでも開きます',
@@ -494,6 +495,41 @@ export const strings = {
     },
     outOfMoney: '資金が足りないので、ここで止めました',
     soundNote: '鳴らないときは、パソコンとブラウザの音量を確かめてください',
+
+    // See controlsPage.ts
+    controls: {
+      title: '操作の説明',
+      mouse: 'マウス',
+      keys: 'キー',
+      inputs: {
+        press: '左を押す',
+        drag: '左で引く',
+        special: 'Shift+左で引く',
+        ask: '右を押す',
+        dragMap: '右か中で引く',
+        grab: 'スペース+左で引く',
+        wheel: 'ホイール',
+        move: '矢印、W A S D',
+        hold: 'B、R、P、T',
+        step: 'X、Z',
+        menu: 'F10',
+        leave: 'Esc',
+      },
+      effects: {
+        press: '選んだ道具ですぐ建てる。「調べる」なら、その場所を調べる',
+        drag: '道路、線路、送電線、公園、区画、撤去を続けて行う。端に近づくと地図が動く',
+        special: '道路、線路、送電線、公園はまっすぐ。撤去は四角で囲み、離すと撤去',
+        ask: 'どの道具のときも、その場所を調べる',
+        dragMap: '地図を動かす',
+        grab: '地図を動かす',
+        wheel: '地図の拡大と縮小。右下の「−」「+」も同じ',
+        move: '地図を動かす',
+        hold: '押している間だけ、撤去、道路、送電線、線路を使う',
+        step: '次の道具、前の道具を選ぶ',
+        menu: 'メニューを開く。矢印で選び、Enter で決める',
+        leave: '窓、選んだ範囲、道具などを、1つずつやめる',
+      },
+    },
 
     // The map of the whole city
     overview: {

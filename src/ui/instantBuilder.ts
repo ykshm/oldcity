@@ -72,6 +72,11 @@ export class InstantBuilder {
     return this.tool !== null;
   }
 
+  // Would it go on if the mouse moved?
+  get isGoingOn(): boolean {
+    return this.tool !== null && !this.isOutOfMoney && isDragged(this.tool);
+  }
+
   // So far
   get total(): Total | null {
     return this.tool === null ? null : {cost: this.cost, count: this.count, tool: this.tool};

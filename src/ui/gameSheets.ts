@@ -10,6 +10,7 @@ import { makeBudgetPage } from './budgetSheet';
 import { City, Disaster, DISASTERS, SPEEDS } from './city';
 import { askConfirmation } from './confirmation';
 import { Place } from './construction';
+import { makeControlsPage } from './controlsPage';
 import { create, createButton, setVisible } from './dom';
 import { setFont } from './fonts';
 import { makeChooserPage, makeGiftPage, makeGiftsPage, makeLandfillPage } from './giftSheet';
@@ -62,9 +63,11 @@ export interface AsideHolder extends PageHolder {
   update(page: SheetPage): void;
 }
 
+export type AsideName = 'status' | 'graph' | 'controls';
+
 // What shows the pages on a computer. onUsed: the player turned to one of those aside
-export type MakeWindows = (onToggled: (isOpen: boolean) => void, onUsed: (name: 'status' | 'graph') => void) =>
-  {main: PageHolder, status: AsideHolder, graph: AsideHolder};
+export type MakeWindows = (onToggled: (isOpen: boolean) => void, onUsed: (name: AsideName) => void) =>
+  {main: PageHolder} & {[name in AsideName]: AsideHolder};
 
 export class GameSheets {
   private sheet: PageHolder;
@@ -81,7 +84,7 @@ export class GameSheets {
     } else {
       const windows = this.windows = makeWindows(onToggled, (name) => this.bringToFront(windows[name]));
       this.sheet = windows.main;
-      this.asides = [windows.status, windows.graph];
+      this.asides = [windows.status, windows.graph, windows.controls];
     }
   }
 
@@ -200,6 +203,13 @@ export class GameSheets {
       // First, as its size decides where there is room for the window
       this.graph.update();
       this.windows.graph.open(this.graph.getPage());
+    }
+  }
+
+  // What the mouse and the keys do. It can stay open, so that the player can try it. Only on a computer
+  openControls() {
+    if (this.windows !== null) {
+      this.windows.controls.open(makeControlsPage());
     }
   }
 

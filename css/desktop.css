@@ -1510,6 +1510,31 @@ svg .money { color: #000000; }
 }
 
 
+/* What the mouse and the keys do */
+
+.desktop .window .controls {
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  background: #ffffff;
+}
+
+.desktop .window .controls > div {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  column-gap: 8px;
+  padding: 2px 8px;
+}
+
+.desktop .window .controls > div + div {
+  border-top: 1px solid var(--grey);
+}
+
+.desktop .window .controls dt {
+  color: #000000;
+  font-weight: 700;
+}
+
+
 /* With less width, these are still in the menu */
 @media (max-width: 1119px) {
   #desktopBar .shortcut {

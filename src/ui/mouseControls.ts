@@ -6,6 +6,7 @@
  */
 
 import { Camera, Point } from './camera';
+import { EDGE_REACH } from './edgeMove';
 
 /*
  * The mouse on the map, on the screen for computers.
@@ -41,7 +42,7 @@ export interface MouseListener {
 }
 
 export class MouseControls {
-  // Where the mouse was last, if it is on the map
+  // Where the mouse was last, if it is on the map. With a tool in use, also if it is just outside: then it is at the edge
   point: Point | null = null;
 
   private mode: 'none' | 'use' | 'drag' = 'none';
@@ -124,9 +125,9 @@ export class MouseControls {
     }
 
     const wasInside = this.point !== null;
-    this.point = isInside ? point : null;
+    this.point = isInside ? point : this.mode === 'use' && this.isInside(point, EDGE_REACH) ? this.clampToMap(point) : null;
     if (this.mode === 'use') {
-      if (wasInside && !isInside) {
+      if (wasInside && this.point === null) {
         // Up to the edge. A fast mouse is far beyond it by now
         this.listener.onDrag(this.clampToMap(point), isSpecial(e));
       }
@@ -204,9 +205,9 @@ export class MouseControls {
     return {x: Math.min(Math.max(x, 0), width - 1), y: Math.min(Math.max(y, 0), height - 1)};
   }
 
-  private isInside({x, y}: Point): boolean {
+  private isInside({x, y}: Point, reach: number = 0): boolean {
     const {width, height} = this.camera.viewport;
-    return x >= 0 && y >= 0 && x < width && y < height;
+    return x >= -reach && y >= -reach && x < width + reach && y < height + reach;
   }
 }
 

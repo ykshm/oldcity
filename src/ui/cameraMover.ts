@@ -8,7 +8,7 @@
 import { Camera, Point } from './camera';
 
 /*
- * Moves the camera by itself, or for as long as a key is down.
+ * Moves the camera by itself, or for as long as a key is down or the mouse is at the edge.
  */
 
 const GLIDE_TIME = 220;  // ms
@@ -37,13 +37,13 @@ export class CameraMover {
   }
 
   // Returns true if the map moved
-  step(elapsed: number, direction: Point): boolean {
+  step(elapsed: number, direction: Point, speed: number = KEY_SPEED): boolean {
     const {camera} = this;
     const {x, y} = camera;
     if (direction.x !== 0 || direction.y !== 0) {
       this.glide = null;
-      camera.x += direction.x * KEY_SPEED * elapsed;
-      camera.y += direction.y * KEY_SPEED * elapsed;
+      camera.x += direction.x * speed * elapsed;
+      camera.y += direction.y * speed * elapsed;
       camera.clampPosition();
     } else if (this.glide !== null) {
       const {from, to} = this.glide;
