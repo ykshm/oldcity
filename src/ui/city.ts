@@ -16,6 +16,7 @@ import { Storage as UntypedStorage } from '../storage';
 import { NUCLEAR } from '../tileValues';
 import { BudgetSettings, BudgetSituation, estimateIncome, estimateNeeds, SERVICES, Upkeep } from './budgetPlan';
 import { Construction, Place } from './construction';
+import { History, HistoryRange, readHistory } from './history';
 import { inspect, Inspection } from './inspection';
 import { Sprite } from './mapView';
 import { Announcement } from './notices';
@@ -347,6 +348,17 @@ export class City {
       score: evaluation.cityScore,
       survey: this.survey,
     };
+  }
+
+  // For the graphs. The simulation keeps these, and saves them
+  getHistory(range: HistoryRange): History {
+    const {_census: census, _cityTime: time, _phaseCycle: nextPhase} = this.simulation;
+    return readHistory(census, range, time, nextPhase);
+  }
+
+  // What the simulation knows about each part of the map. Only to be read
+  get blockMaps(): any {
+    return this.simulation.blockMaps;
   }
 
   get isAutoBudget(): boolean {
