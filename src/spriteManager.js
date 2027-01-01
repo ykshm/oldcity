@@ -11,7 +11,7 @@
  *
  */
 
-import { AirplaneSprite } from './airplaneSprite.js';
+import { AirplaneSprite, HOT_X as AIRPLANE_HOT_X, HOT_Y as AIRPLANE_HOT_Y } from './airplaneSprite.js';
 import { BoatSprite } from './boatSprite.js';
 import { CopterSprite } from './copterSprite.js';
 import { EventEmitter } from './eventEmitter.js';
@@ -146,8 +146,8 @@ SpriteManager.prototype.generatePlane = function(x, y) {
     return;
 
   this.makeSprite(SpriteConstants.SPRITE_AIRPLANE,
-                  SpriteUtils.worldToPix(x),
-                  SpriteUtils.worldToPix(y));
+                  SpriteUtils.worldToPix(x) + 48 + AIRPLANE_HOT_X,
+                  SpriteUtils.worldToPix(y) + 12 + AIRPLANE_HOT_Y);
 };
 
 

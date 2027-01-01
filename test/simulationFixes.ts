@@ -415,12 +415,13 @@ describe("the corrected porting errors", () => {
     it.each([true, false])("should let aircraft collide only if disasters are on: %s", (enabled) => {
         const simulation = newSimulation();
         simulation.disasterManager.disastersEnabled = enabled;
-        simulation.spriteManager.generatePlane(50, 50);
-        simulation.spriteManager.generateCopter(50, 50);
+        const {SPRITE_AIRPLANE, SPRITE_HELICOPTER} = require("../src/spriteConstants");
+        // They don't come out of an airport at the same place
+        simulation.spriteManager.makeSprite(SPRITE_AIRPLANE, 800, 800);
+        simulation.spriteManager.makeSprite(SPRITE_HELICOPTER, 800, 800);
 
         simulation.spriteManager.moveObjects(simulation._constructSimData());
 
-        const {SPRITE_AIRPLANE} = require("../src/spriteConstants");
         expect(simulation.spriteManager.getSprite(SPRITE_AIRPLANE) === null).toBe(enabled);
     });
 

@@ -18,13 +18,20 @@ import { Random } from './random.ts';
 import { SPRITE_AIRPLANE, SPRITE_HELICOPTER } from './spriteConstants.ts';
 import { SpriteUtils } from './spriteUtils.js';
 
+// Here, x and y are where planes collide and explode. The original keeps the coordinates of another point, and this is
+// how far it is from there (the "hot spot")
+export const HOT_X = 48;
+export const HOT_Y = 16;
+
 function AirplaneSprite(map, spriteManager, x, y) {
   this.init(SPRITE_AIRPLANE, map, spriteManager, x, y);
   this.width = 48;
   this.height = 48;
   this.xOffset = -24;
   this.yOffset = -24;
-  if (x > SpriteUtils.worldToPix(map.width - 20)) {
+  if (x - HOT_X > SpriteUtils.worldToPix(map.width - 20)) {
+    // There is no room to take off to the east
+    this.x -= 100 + 48;
     this.destX = this.x - 200;
     this.frame = 7;
   } else {
