@@ -13,6 +13,7 @@ import { Place } from './construction';
 import { create, createButton, setVisible } from './dom';
 import { setFont } from './fonts';
 import { makeChooserPage, makeGiftPage, makeGiftsPage, makeLandfillPage } from './giftSheet';
+import { GraphPage } from './graphPage';
 import { HistoryEntry, Notices } from './notices';
 import { hasRoomForDesktop, readTraits } from './layout';
 import { FontName, LayoutSetting, preferences } from './preferences';
@@ -54,15 +55,23 @@ export interface Setting {
   set(isOn: boolean): void;
 }
 
-// What shows the pages on a computer. The one aside can stay open while the game goes on
-export type MakeWindows = (onToggled: (isOpen: boolean) => void) => {main: PageHolder, aside: PageHolder & {
-  readonly hasFocus: boolean,
-  update(page: SheetPage): void,
-}};
+// A window that can stay open while the game goes on
+export interface AsideHolder extends PageHolder {
+  readonly hasFocus: boolean;
+  setInFront(isInFront: boolean): void;
+  update(page: SheetPage): void;
+}
+
+// What shows the pages on a computer. onUsed: the player turned to one of those aside
+export type MakeWindows = (onToggled: (isOpen: boolean) => void, onUsed: (name: 'status' | 'graph') => void) =>
+  {main: PageHolder, status: AsideHolder, graph: AsideHolder};
 
 export class GameSheets {
   private sheet: PageHolder;
-  private aside: ReturnType<MakeWindows>['aside'] | null = null;
+  // On a computer: what stays open while the game goes on, the one used last at the end
+  private asides: AsideHolder[] = [];
+  private windows: ReturnType<MakeWindows> | null = null;
+  private graph: GraphPage | null = null;
 
   constructor(private city: City, private notices: Notices, private tileImage: HTMLImageElement,
               private listener: GameSheetsListener, makeWindows: MakeWindows | null = null) {
@@ -70,15 +79,15 @@ export class GameSheets {
     if (makeWindows === null) {
       this.sheet = new Sheet(onToggled);
     } else {
-      const {aside, main} = makeWindows(onToggled);
-      this.sheet = main;
-      this.aside = aside;
+      const windows = this.windows = makeWindows(onToggled, (name) => this.bringToFront(windows[name]));
+      this.sheet = windows.main;
+      this.asides = [windows.status, windows.graph];
     }
   }
 
   // On a computer, the menus at the top lead everywhere. There is no page to go back to
   private get backToMenu(): (() => void) | undefined {
-    return this.aside === null ? this.openMenu : undefined;
+    return this.windows === null ? this.openMenu : undefined;
   }
 
   get isOpen(): boolean {
@@ -89,26 +98,32 @@ export class GameSheets {
     this.sheet.close();
   }
 
-  // The one that stays open while the game goes on
+  // Is any of those open that stay open while the game goes on?
   get isAsideOpen(): boolean {
-    return this.aside !== null && this.aside.isOpen;
+    return this.asides.some(({isOpen}) => isOpen);
   }
 
   get isAsideFocused(): boolean {
-    return this.aside !== null && this.aside.hasFocus;
+    return this.asides.some(({hasFocus, isOpen}) => isOpen && hasFocus);
   }
 
+  // The one in use, or else the one in front
   closeAside() {
-    if (this.aside !== null) {
-      this.aside.close();
+    const open = this.asides.filter(({isOpen}) => isOpen);
+    const aside = open.filter(({hasFocus}) => hasFocus)[0] || open[open.length - 1];
+    if (aside !== undefined) {
+      aside.close();
     }
+  }
+
+  private bringToFront(aside: AsideHolder) {
+    this.asides = this.asides.filter((other) => other !== aside).concat(aside);
+    this.asides.forEach((other) => other.setInFront(other === aside));
   }
 
   dispose() {
     this.sheet.dispose();
-    if (this.aside !== null) {
-      this.aside.dispose();
-    }
+    this.asides.forEach((aside) => aside.dispose());
   }
 
   openMenu = () => {
@@ -175,13 +190,26 @@ export class GameSheets {
   }
 
   openStatus(onBack?: () => void) {
-    (this.aside || this.sheet).open({...this.makeStatus(), onBack});
+    (this.windows === null ? this.sheet : this.windows.status).open({...this.makeStatus(), onBack});
+  }
+
+  // Only on a computer
+  openGraph() {
+    if (this.windows !== null) {
+      this.graph = this.graph || new GraphPage((range) => this.city.getHistory(range));
+      // First, as its size decides where there is room for the window
+      this.graph.update();
+      this.windows.graph.open(this.graph.getPage());
+    }
   }
 
   // While the city goes on
-  refreshStatus() {
-    if (this.aside !== null && this.aside.isOpen) {
-      this.aside.update(this.makeStatus());
+  refreshAsides() {
+    if (this.windows !== null && this.windows.status.isOpen) {
+      this.windows.status.update(this.makeStatus());
+    }
+    if (this.windows !== null && this.windows.graph.isOpen && this.graph !== null) {
+      this.graph.update();
     }
   }
 
@@ -204,7 +232,7 @@ export class GameSheets {
     const {city, tileImage} = this;
     const later = () => this.sheet.close();
     const place = (tool: GiftToolId) => this.placeGift(tool);
-    const note = this.aside === null ? strings.gifts.laterNote :
+    const note = this.windows === null ? strings.gifts.laterNote :
       strings.desktop.laterNote(id === 'landfill' ? strings.gifts.names.landfill : strings.gifts.title);
     this.sheet.open(id === 'landfill' ? makeLandfillPage(city.getLandfill(), tileImage, later, place, note) :
                     makeGiftPage(getGift(id) as Gift, city.getGiven(id), city.debt, tileImage, later, place, note));
@@ -305,7 +333,8 @@ export class GameSheets {
     add('autoBudget', autoBudget, city.isAutoBudget, (value) => { city.isAutoBudget = value; });
     add('disasters', disasters, city.hasDisasters, (value) => { city.hasDisasters = value; });
     add('grid', grid, preferences.hasGrid, (value) => { preferences.hasGrid = value; });
-    add('sounds', soundTexts, sounds.isOn, (value) => sounds.setOn(value));
+    // The switch on the side of an iPhone says nothing to somebody with a mouse
+    add('sounds', this.windows === null ? soundTexts : {...soundTexts, note: strings.desktop.soundNote}, sounds.isOn, (value) => sounds.setOn(value));
     add('gifts', gifts, city.hasGifts, (value) => { city.hasGifts = preferences.hasGifts = value; });
     return settings;
   }

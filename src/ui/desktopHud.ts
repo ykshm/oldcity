@@ -28,6 +28,7 @@ const SPEED_ICONS = ['M5 3h3v12H5zM10 3h3v12h-3z', 'M6 3l7 6-7 6z', 'M3 3l6 6-6 
 export interface DesktopHudListener {
   onBudget(): void;
   onStatus(): void;
+  onGraph(): void;
   onHistory(): void;
   // 0 to pause
   onSpeed(speed: number): void;
@@ -57,6 +58,7 @@ export class DesktopHud implements ScreenHud {
     setText(byId('cityLabel'), city.name);
     ['funds', 'openBudget'].forEach((id) => byId(id).addEventListener('click', () => listener.onBudget()));
     ['demandGauge', 'openStatus'].forEach((id) => byId(id).addEventListener('click', () => listener.onStatus()));
+    byId('openGraph').addEventListener('click', () => listener.onGraph());
     byId('openHistory').addEventListener('click', () => listener.onHistory());
     byId('zoomIn').addEventListener('click', () => listener.onZoom(1));
     byId('zoomOut').addEventListener('click', () => listener.onZoom(-1));

@@ -7,6 +7,7 @@
 
 import { Point } from './camera';
 import { byId, create, createButton, createIcon, setText, setVisible } from './dom';
+import { preferences } from './preferences';
 import { PageHolder, SheetPage } from './sheet';
 import { strings } from './strings';
 
@@ -33,12 +34,15 @@ const clamp = (value: number, room: number, size: number) => Math.round(Math.max
 export const keepInside = ({x, y}: Point, size: Size, room: Size): Point =>
   ({x: clamp(x, room.width, size.width), y: clamp(y, room.height, size.height)});
 
-// Where a window appears that hasn't been moved: in the middle of the area, a little higher than that, or at its top right
-export function findFirstPlace(size: Size, area: Point & Size, room: Size, isAside: boolean): Point {
+export type Side = 'left' | 'right';
+
+// Where a window appears that hasn't been moved: in the middle of the area, a little higher than that, or in one of its
+// upper corners
+export function findFirstPlace(size: Size, area: Point & Size, room: Size, side: Side | null): Point {
   const spareWidth = area.width - size.width;
   const spareHeight = area.height - size.height;
-  return keepInside(isAside ? {x: area.x + spareWidth - ASIDE_GAP, y: area.y + ASIDE_GAP} :
-                              {x: area.x + spareWidth / 2, y: area.y + spareHeight * 0.4}, size, room);
+  return keepInside(side === null ? {x: area.x + spareWidth / 2, y: area.y + spareHeight * 0.4} :
+    {x: area.x + (side === 'right' ? spareWidth - ASIDE_GAP : ASIDE_GAP), y: area.y + ASIDE_GAP}, size, room);
 }
 
 export interface WindowOptions {
@@ -47,6 +51,9 @@ export interface WindowOptions {
   isModal: boolean;
   // Where it should appear
   area: HTMLElement;
+  side?: Side;
+  // The player has pressed it, or it has just opened. Only for those that can be open together
+  onUsed?(): void;
   onToggled(isOpen: boolean): void;
 }
 
@@ -61,9 +68,7 @@ export class WindowFrame implements PageHolder {
 
   private page: SheetPage | null = null;
   private place: Point = {x: 0, y: 0};
-  // Where the player has moved it, for each of the pages
-  private moved: {[page: string]: Point} = {};
-  private drag: {id: number, x: number, y: number} | null = null;
+  private drag: {id: number, x: number, y: number, hasMoved: boolean} | null = null;
   private guardTimer = 0;
   private callTimer = 0;
   private observer: ResizeObserver | null = null;
@@ -97,6 +102,7 @@ export class WindowFrame implements PageHolder {
     header.addEventListener('pointermove', this.onMove);
     header.addEventListener('pointerup', this.onUp);
     header.addEventListener('pointercancel', this.onUp);
+    frame.addEventListener('pointerdown', () => this.noteUse());
     layer.addEventListener('pointerdown', (e) => {
       if (e.target === layer) {
         this.call();
@@ -120,6 +126,11 @@ export class WindowFrame implements PageHolder {
     return this.frame.contains(document.activeElement);
   }
 
+  // Of two windows that overlap, which one is in front?
+  setInFront(isInFront: boolean) {
+    this.layer.classList.toggle('isBehind', !isInFront);
+  }
+
   open(page: SheetPage) {
     const {body, frame, page: last} = this;
     this.page = page;
@@ -133,8 +144,9 @@ export class WindowFrame implements PageHolder {
     this.fill(page);
     setVisible(this.layer, true);
     body.scrollTop = 0;
-    this.moveTo(this.moved[page.name] || this.findPlace());
+    this.moveTo(preferences.getWindowPlace(page.name) || this.findPlace());
     this.guard();
+    this.noteUse();
     if (last === null) {
       this.setRestInert(true);
       this.options.onToggled(true);
@@ -220,14 +232,20 @@ export class WindowFrame implements PageHolder {
     return {height: this.frame.offsetHeight, width: this.frame.offsetWidth};
   }
 
+  private noteUse() {
+    if (this.options.onUsed !== undefined) {
+      this.options.onUsed();
+    }
+  }
+
   private getRoom(): Size {
     return {height: this.screen.clientHeight, width: this.screen.clientWidth};
   }
 
   private findPlace(): Point {
-    const {area, isModal} = this.options;
+    const {area, side = null} = this.options;
     return findFirstPlace(this.getSize(), {height: area.offsetHeight, width: area.offsetWidth, x: area.offsetLeft, y: area.offsetTop},
-                          this.getRoom(), !isModal);
+                          this.getRoom(), side);
   }
 
   private moveTo(place: Point) {
@@ -239,13 +257,13 @@ export class WindowFrame implements PageHolder {
 
   private onResize = () => {
     if (this.page !== null) {
-      this.moveTo(this.moved[this.page.name] || this.findPlace());
+      this.moveTo(preferences.getWindowPlace(this.page.name) || this.findPlace());
     }
   }
 
   private onDown = (e: PointerEvent) => {
     if (this.drag === null && e.button === 0 && (e.target as Element).closest('button') === null) {
-      this.drag = {id: e.pointerId, x: e.clientX - this.place.x, y: e.clientY - this.place.y};
+      this.drag = {hasMoved: false, id: e.pointerId, x: e.clientX - this.place.x, y: e.clientY - this.place.y};
       this.header.setPointerCapture(e.pointerId);
     }
   }
@@ -253,12 +271,16 @@ export class WindowFrame implements PageHolder {
   private onMove = (e: PointerEvent) => {
     if (this.drag !== null && this.drag.id === e.pointerId && this.page !== null) {
       this.moveTo({x: e.clientX - this.drag.x, y: e.clientY - this.drag.y});
-      this.moved[this.page.name] = this.place;
+      this.drag.hasMoved = true;
     }
   }
 
   private onUp = (e: PointerEvent) => {
     if (this.drag !== null && this.drag.id === e.pointerId) {
+      if (this.drag.hasMoved && this.page !== null) {
+        // Also for the next time the game is played
+        preferences.setWindowPlace(this.page.name, this.place);
+      }
       this.drag = null;
     }
   }

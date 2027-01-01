@@ -493,6 +493,65 @@ export const strings = {
       key: (letter: string) => `${letter} を押している間だけ使うこともできます`,
     },
     outOfMoney: '資金が足りないので、ここで止めました',
+    soundNote: '鳴らないときは、パソコンとブラウザの音量を確かめてください',
+
+    // The map of the whole city
+    overview: {
+      title: '全体の地図',
+      choose: '表示を選ぶ',
+      fold: '畳む',
+      unfold: '開く',
+      mapLabel: (kind: string) => `全体の地図(${kind})`,
+      groups: ['街', '重ねる情報'],
+      kinds: {
+        all: 'すべて', residential: '住宅', commercial: '商業', industrial: '工業', transport: '交通',
+        density: '人口密度', growth: '成長', landValue: '地価', crime: '犯罪', pollution: '公害', traffic: '交通量',
+        power: '電力', fire: '消防の範囲', police: '警察の範囲',
+      } as {[kind: string]: string},
+      // For those without colours of their own
+      notes: {
+        all: '建物と地形', residential: '建物は住宅だけ', commercial: '建物は商業だけ', industrial: '建物は工業だけ',
+        transport: '道路と線路だけ',
+      } as {[kind: string]: string},
+      // From little to much. Short enough for one line
+      levels: {
+        density: ['低い', '中', '高い', '最高'],
+        growth: ['急減', '減少', '増加', '急増'],
+        landValue: ['低い', '中', '高い', '最高'],
+        crime: ['少し', '中', '多い', '最多'],
+        pollution: ['弱い', '中', '強い', '最大'],
+        traffic: ['少し', '中', '多い', '最多'],
+        power: ['電気あり', '停電', '送電線'],
+        fire: ['弱い', '中', '強い', '最大'],
+        police: ['弱い', '中', '強い', '最大'],
+      } as {[kind: string]: string[]},
+      legendHint: (kind: string) => `${kind}。色の無い所は、ほとんど無いか、変わらない所です。地図に重ねると、その場所の段階に枠が付きます`,
+    },
+
+    graph: {
+      title: 'グラフ',
+      label: 'グラフ。左右の矢印キーで、昔の値を見られます',
+      range: '期間',
+      ranges: {10: '10年', 120: '120年'} as {[range: number]: string},
+      // The records of the second make up less than its name says. See docs/ui-desktop.md
+      notes: {
+        10: '毎月の記録を120回分(10年)まで出します。',
+        120: '10か月ごとの記録を120回分(約100年)まで出します。',
+      } as {[range: number]: string},
+      names: {residential: '住宅', commercial: '商業', industrial: '工業', crime: '犯罪', pollution: '公害', money: '収支'},
+      letters: {residential: '住', commercial: '商', industrial: '工', crime: '犯', pollution: '公', money: '収'},
+      titles: {
+        people: '人口(人。3つの合計が都市の人口)',
+        troubles: '犯罪と公害(都市の平均。最大255)',
+        money: '1年の収支($。毎年1月に変わる)',
+      },
+      switchHint: '押すと、線を出すかどうかが変わります',
+      at: (date: string) => `${date}の値`,
+      orMore: (amount: string) => `${amount}以上`,
+      orLess: (amount: string) => `${amount}以下`,
+      empty: {10: 'まだ記録がありません。毎月1つ増えます', 120: 'まだ記録がありません。10か月に1つ増えます'} as {[range: number]: string},
+      nothing: '出す線が選ばれていません。',
+    },
 
     // The buildings and the landfill that the city was given
     giftsLeft: (count: number) => count > 0 ? `${count}つ置ける` : '今は無い',

@@ -55,6 +55,27 @@ describe("preferences", () => {
         expect(new Preferences().hasSounds).toBe(true);
     });
 
+    it("should remember the map of the whole city", () => {
+        expect(new Preferences().overview).toEqual({isOpen: true, kind: "all"});
+        new Preferences().overview = {isOpen: false, kind: "crime"};
+        expect(new Preferences().overview).toEqual({isOpen: false, kind: "crime"});
+        stored[KEY] = '{"overview":{"isOpen":1,"kind":"weather"}}';
+        expect(new Preferences().overview).toEqual({isOpen: true, kind: "all"});
+        stored[KEY] = '{"overview":null}';
+        expect(new Preferences().overview).toEqual({isOpen: true, kind: "all"});
+    });
+
+    it("should remember where the windows are, each by itself", () => {
+        expect(new Preferences().getWindowPlace("graph")).toBeUndefined();
+        new Preferences().setWindowPlace("graph", {x: 10, y: 20});
+        new Preferences().setWindowPlace("status", {x: 30, y: 40});
+        expect(new Preferences().getWindowPlace("graph")).toEqual({x: 10, y: 20});
+        expect(new Preferences().getWindowPlace("status")).toEqual({x: 30, y: 40});
+        stored[KEY] = '{"windowPlaces":{"graph":{"x":null,"y":5},"status":7}}';
+        expect(new Preferences().getWindowPlace("graph")).toBeUndefined();
+        expect(new Preferences().getWindowPlace("status")).toBeUndefined();
+    });
+
     it("should be remembered, without losing one another", () => {
         // As an earlier version stored it
         stored[KEY] = '{"hasGrid":false}';

@@ -33,11 +33,11 @@ describe("where a window can be", () => {
     });
 
     it("should appear over the middle of the map, or at its right", () => {
-        const {x, y} = findFirstPlace(size, map, room, false);
+        const {x, y} = findFirstPlace(size, map, room, null);
         expect(x + size.width / 2).toBe(map.x + map.width / 2);
         expect(y).toBeGreaterThan(map.y);
         expect(y + size.height / 2).toBeLessThan(map.y + map.height / 2);
-        expect(findFirstPlace(size, map, room, true)).toEqual({x: 1280 - 16 - 440, y: 60});
+        expect(findFirstPlace(size, map, room, "right")).toEqual({x: 1280 - 16 - 440, y: 60});
     });
 });
 

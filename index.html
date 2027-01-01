@@ -160,6 +160,7 @@
             <div id="speedButtons" role="radiogroup" data-label="menuItems.speed"></div>
             <button id="openBudget" class="shortcut" type="button" data-text="menuItems.budget"></button>
             <button id="openStatus" class="shortcut" type="button" data-text="menuItems.status"></button>
+            <button id="openGraph" class="shortcut" type="button" data-text="desktop.graph.title"></button>
           </header>
 
           <aside id="palette" data-label="toolbar">
@@ -169,6 +170,19 @@
 
           <div id="mapArea">
             <canvas id="map"></canvas>
+            <!-- src/ui/overview.ts -->
+            <section id="overview" data-label="desktop.overview.title">
+              <header id="overviewTitle"><h2 data-text="desktop.overview.title"></h2><button id="overviewFold" type="button"><span></span></button></header>
+              <div id="overviewBody">
+                <div id="overviewMap"><canvas id="overviewCanvas" role="img"></canvas><div id="overviewFrame"></div></div>
+                <div id="overviewLegend"></div>
+                <div id="overviewChoice">
+                  <span id="overviewKind"></span>
+                  <button id="overviewChoose" type="button" aria-haspopup="menu" aria-expanded="false" data-text="desktop.overview.choose"></button>
+                </div>
+              </div>
+              <div id="overviewList" role="menu" data-label="desktop.overview.choose" hidden></div>
+            </section>
             <div id="planLabel" role="status" hidden><div id="planTitle"></div><div id="planNote"></div></div>
             <div id="inspection" role="status" hidden><strong id="inspectedZone"></strong><p id="inspectedNote" hidden></p><dl id="inspectedValues"></dl></div>
             <div id="cursorLabel" hidden><div id="cursorTitle"></div><div id="cursorNote"></div></div>

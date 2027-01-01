@@ -5,6 +5,9 @@
  *
  */
 
+import { Point } from './camera';
+import { OVERVIEW_KINDS, OverviewKind } from './overviewKinds';
+
 /*
  * What the player prefers whichever city it is. Kept apart from the city, so that a new one doesn't change it.
  */
@@ -21,7 +24,20 @@ interface Values {
   hasSounds?: unknown;
   font?: unknown;
   layout?: unknown;
+  overview?: unknown;
+  windowPlaces?: unknown;
 }
+
+// The map of the whole city, on the screen for computers
+export interface OverviewState {
+  isOpen: boolean;
+  kind: OverviewKind;
+}
+
+const isObject = (value: unknown): value is {[key: string]: unknown} =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isPoint = (value: unknown): value is Point => isObject(value) &&
+  typeof value.x === 'number' && typeof value.y === 'number';
 
 function load(): Values {
   try {
@@ -77,6 +93,28 @@ export class Preferences {
 
   set layout(value: LayoutSetting) {
     this.change({layout: value});
+  }
+
+  get overview(): OverviewState {
+    const stored = isObject(this.values.overview) ? this.values.overview : {};
+    const kind = stored.kind as OverviewKind;
+    return {isOpen: stored.isOpen !== false, kind: OVERVIEW_KINDS.indexOf(kind) === -1 ? 'all' : kind};
+  }
+
+  set overview(value: OverviewState) {
+    this.change({overview: value});
+  }
+
+  // Where the player has moved a window on the screen for computers. Undefined if nowhere yet
+  getWindowPlace(page: string): Point | undefined {
+    const places = this.values.windowPlaces;
+    const place = isObject(places) ? places[page] : undefined;
+    return isPoint(place) ? {x: place.x, y: place.y} : undefined;
+  }
+
+  setWindowPlace(page: string, {x, y}: Point) {
+    const places = this.values.windowPlaces;
+    this.change({windowPlaces: {...(isObject(places) ? places : {}), [page]: {x, y}}});
   }
 
   private change(changed: Values) {

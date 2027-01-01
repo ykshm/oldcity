@@ -24,13 +24,14 @@ import { Marks } from './marks';
 import { MenuBar } from './menuBar';
 import { MouseControls } from './mouseControls';
 import { Notice } from './notices';
+import { Overview } from './overview';
 import { preferences } from './preferences';
 import { sounds } from './sounds';
 import { CANCEL_CUE, CLEAR_FIRST_CUE, getSpeedCue, getToolCue, INSPECT_CUE, NO_MONEY_CUE } from './soundTable';
 import { strings } from './strings';
 import { getToolName, ToolPalette } from './toolPalette';
 import { PaletteTool } from './toolPictures';
-import { WindowFrame } from './windowFrame';
+import { Side, WindowFrame } from './windowFrame';
 import { findNearestStep, findZoomSteps, WheelSteps, ZoomStep } from './zoomSteps';
 
 /*
@@ -64,6 +65,7 @@ export class DesktopGame extends CityScreen {
   private builder: InstantBuilder;
   private marks: Marks;
   private labels: MapLabels;
+  private overview: Overview;
   private wheel = new WheelSteps();
   private cursorLabel = byId('cursorLabel');
   private labelSize = {height: 0, width: 0};
@@ -81,11 +83,14 @@ export class DesktopGame extends CityScreen {
   constructor(city: City, images: Images, start: ScreenStart, listener: ScreenListener) {
     super(city, images, start, listener, {
       bottomMargin: BOTTOM_MARGIN,
-      makeWindows: (onToggled) => {
+      makeWindows: (onToggled, onUsed) => {
         const area = byId('mapArea');
-        // The one in front is added last
-        const aside = new WindowFrame({area, id: 'statusWindow', isModal: false, onToggled: () => undefined});
-        return {aside, main: new WindowFrame({area, id: 'window', isModal: true, onToggled})};
+        const makeAside = (name: 'status' | 'graph', side: Side) => new WindowFrame({
+          area, id: name + 'Window', isModal: false, onToggled: () => undefined, onUsed: () => onUsed(name), side,
+        });
+        // At different sides, so that both can be read
+        return {graph: makeAside('graph', 'left'), main: new WindowFrame({area, id: 'window', isModal: true, onToggled}),
+                status: makeAside('status', 'right')};
       },
     });
 
@@ -104,8 +109,21 @@ export class DesktopGame extends CityScreen {
       }
     };
 
+    this.overview = new Overview(city, this.camera, images.tiles, {
+      onGo: (place, isFar) => {
+        this.mover.stop();
+        if (isFar) {
+          this.mover.glideTo(place.x, place.y, this.camera.tileSize);
+        } else {
+          this.camera.centreOn(place.x, place.y);
+        }
+        this.noteMapMoved();
+      },
+      onToggled: () => this.keys.reset(),
+    });
     this.hud = new DesktopHud(city, {
       onBudget: () => this.sheets.openBudget(),
+      onGraph: () => this.openGraph(),
       onHistory: () => this.sheets.openHistory(),
       onShowPlace: (notice) => this.showReportedPlace(notice),
       onSpeed: (speed) => this.setSpeed(speed),
@@ -117,11 +135,15 @@ export class DesktopGame extends CityScreen {
     });
     this.palette = new ToolPalette(city, (tool) => this.pressTool(tool));
     this.menu = new MenuBar(makeMenus(city, this.sheets, {
+      isOverviewOpen: () => this.overview.isOpen,
       isSaved: () => this.isSaved,
+      onGraph: () => this.openGraph(),
       onNewCity: listener.onNewCity,
+      onOverview: (isOpen) => this.overview.setOpen(isOpen),
       onStatus: () => this.openStatus(),
     }), () => {
       this.keys.reset();
+      this.overview.closeList();
       this.inspect(null);
     });
     this.mouse = new MouseControls(this.canvas, this.camera, {
@@ -144,7 +166,7 @@ export class DesktopGame extends CityScreen {
       },
     });
     this.keys = new KeyControls({
-      isListening: () => !this.isOutOfSight && !this.menu.isOpen && !this.sheets.isOpen && !isAsking(),
+      isListening: () => !this.isOutOfSight && !this.menu.isOpen && !this.overview.isListOpen && !this.sheets.isOpen && !isAsking(),
       onGrabChanged: () => this.updatePointer(),
       onHoldTool: (tool) => this.holdTool(tool),
       onLeave: () => this.leave(),
@@ -180,15 +202,18 @@ export class DesktopGame extends CityScreen {
     super.dispose();
     this.keys.dispose();
     this.menu.dispose();
+    this.overview.dispose();
   }
 
   protected isInteracting(): boolean {
-    return this.mouse.isActive || this.mover.isGliding || this.menu.isOpen || isAsking();
+    return this.mouse.isActive || this.overview.isActive || this.mover.isGliding || this.menu.isOpen || this.overview.isListOpen ||
+           isAsking();
   }
 
   protected resetInput() {
     this.keys.reset();
     this.mouse.reset();
+    this.overview.reset();
     this.mover.stop();
     this.camera.clampPosition();
   }
@@ -196,6 +221,7 @@ export class DesktopGame extends CityScreen {
   protected onPageToggled(isOpen: boolean) {
     if (isOpen) {
       this.menu.close();
+      this.overview.closeList();
       this.inspect(null);
     }
   }
@@ -217,6 +243,8 @@ export class DesktopGame extends CityScreen {
     camera.setViewport({bottom: height, height, left: 0, right: width, top: 0, width});
     this.resetInput();
     this.view.resize(width, height);
+    this.overview.fit(width, height);
+    this.sheets.refreshAsides();
     this.findSteps();
     return true;
   }
@@ -285,6 +313,7 @@ export class DesktopGame extends CityScreen {
       }
     }
 
+    this.overview.advance(now);
     const haveSpritesMoved = this.city.moveSprites(elapsed);
     const isShaking = this.shake.advance(now);
     const havePicturesChanged = this.view.animator.advance(now, this.city.isPaused);
@@ -310,6 +339,12 @@ export class DesktopGame extends CityScreen {
     this.view.render(this.city.getSpritesToPaint(), this.shake.getOffset(performance.now()));
     this.labels.position();
     this.positionLabel();
+    this.overview.updateFrame();
+  }
+
+  protected wake() {
+    super.wake();
+    this.overview.repaint();
   }
 
   // What the mouse does now: one of the tools, or placing something that the city was given
@@ -320,6 +355,11 @@ export class DesktopGame extends CityScreen {
   private openStatus() {
     this.inspect(null);
     this.sheets.openStatus();
+  }
+
+  private openGraph() {
+    this.inspect(null);
+    this.sheets.openGraph();
   }
 
   // A button of the palette
@@ -379,13 +419,13 @@ export class DesktopGame extends CityScreen {
       aside: sheets.isAsideOpen,
       gift: isGiftChosen,
       inspection: this.marks.inspected !== null,
-      menu: menu.isOpen,
+      menu: menu.isOpen || this.overview.isListOpen,
       question: isAsking(),
       tool: this.tool !== 'query',
       window: sheets.isOpen,
     }, sheets.isAsideFocused)) {
       case 'question': byId('cancelButton').click(); break;
-      case 'menu': menu.close(); break;
+      case 'menu': menu.close(); this.overview.closeList(); break;
       case 'window': sheets.close(); break;
       case 'gift': this.cancelGift(); break;
       case 'area': this.mouse.reset(); break;
@@ -600,7 +640,7 @@ export class DesktopGame extends CityScreen {
     this.lastRefresh = now;
     this.isStale = false;
     this.palette.updateGifts();
-    this.sheets.refreshStatus();
+    this.sheets.refreshAsides();
     if (inspected !== null) {
       this.labels.showInspection(inspected, this.city.inspect(inspected.x, inspected.y));
     }
@@ -692,6 +732,7 @@ export class DesktopGame extends CityScreen {
     const {point} = this.mouse;
     // What is marked already has its own outline
     const isShown = point !== null && !(this.isGiftChosen && this.placement.plan !== null) && !this.mouse.isDraggingMap;
+    this.overview.setSeeThrough(this.mouse.isActive ? point : null);
     const found = isShown ? this.findPlace(point as Point) : null;
     const place = found === null || tool === 'query' ? found : this.city.construction.clampPlace(tool, found);
     if (!isForced && (old === null ? place === null : place !== null && old.x === place.x && old.y === place.y)) {
