@@ -12,7 +12,7 @@
  */
 
 import { BaseSprite } from './baseSprite.js';
-import { SHIP_CRASHED, SOUND_HONKHONK } from './messages.ts';
+import { SHIP_CRASHED, SOUND_EXPLOSIONHIGH, SOUND_HONKHONK } from './messages.ts';
 import { MiscUtils } from './miscUtils.js';
 import { Random } from './random.ts';
 import { SPRITE_SHIP } from './spriteConstants.ts';
@@ -176,6 +176,8 @@ BoatSprite.prototype.explodeSprite = function() {
   this.frame = 0;
   this.spriteManager.makeExplosionAt(this.x, this.y);
   this._emitEvent(SHIP_CRASHED, {showable: true, x: this.worldX, y: this.worldY});
+  // The explosion makes the same sound once more when it begins to move
+  this._emitEvent(SOUND_EXPLOSIONHIGH);
 };
 
 

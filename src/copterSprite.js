@@ -12,7 +12,7 @@
  */
 
 import { BaseSprite } from './baseSprite.js';
-import { HEAVY_TRAFFIC, HELICOPTER_CRASHED, SOUND_HEAVY_TRAFFIC } from './messages.ts';
+import { HEAVY_TRAFFIC, HELICOPTER_CRASHED, SOUND_EXPLOSIONHIGH, SOUND_HEAVY_TRAFFIC } from './messages.ts';
 import { MiscUtils } from './miscUtils.js';
 import { Random } from './random.ts';
 import { SPRITE_HELICOPTER, SPRITE_MONSTER, SPRITE_TORNADO } from './spriteConstants.ts';
@@ -108,6 +108,8 @@ CopterSprite.prototype.explodeSprite = function() {
   this.frame = 0;
   this.spriteManager.makeExplosionAt(this.x, this.y);
   this._emitEvent(HELICOPTER_CRASHED, {x: this.worldX, y: this.worldY});
+  // The explosion makes the same sound once more when it begins to move
+  this._emitEvent(SOUND_EXPLOSIONHIGH);
 };
 
 

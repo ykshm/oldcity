@@ -364,10 +364,15 @@ async function checkEvents(browser, url) {
   check('the same announcement again: silent', await start('city.startDisaster("fire")') === '', heard);
   await pause(10200);
   await start('city.startDisaster("crash")');
-  check('a crash: the siren is heard', heard === 'siren 100', heard);
+  check('a crash: the explosion and the siren are heard', heard === 'explosion-high 100,siren 100', heard);
   await tapButton(page, '#pauseButton');
   heard = await takePlayed(page);
-  check('a crash: so is the explosion, once time passes', /explosion-high 100/.test(heard), heard);
+  check('a crash: the explosion is heard again, once time passes', /explosion-high 100/.test(heard), heard);
+  // The second one comes too soon after the first
+  await page.evaluate(() => { window.oldCity.city.startDisaster('crash'); });
+  await pause(400);
+  heard = await takePlayed(page);
+  check('a crash while time passes: the explosion is heard once', (heard.match(/explosion-high/g) || []).length === 1, heard);
   await finish(s, 'events');
 }
 

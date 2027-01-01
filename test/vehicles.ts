@@ -323,4 +323,48 @@ describe("vehicles and monsters", () => {
             expect(manager.getSprite(S.SPRITE_MONSTER)).not.toBeNull();
         });
     });
+
+    describe("a crash", () => {
+
+        it.each(["SPRITE_AIRPLANE", "SPRITE_HELICOPTER", "SPRITE_SHIP", "SPRITE_TRAIN"])(
+            "should be heard at once, and again when the explosion begins to move: %s", (type) => {
+                const {SOUND_EXPLOSIONHIGH} = modules.Messages;
+                const vehicle = manager.makeSprite(S[type], 800, 800);
+                const heard: any[] = [];
+                manager.addEventListener(SOUND_EXPLOSIONHIGH, ({sprite}: any) => heard.push(sprite));
+                let crashes = 0;
+                modules.Messages.CRASHES.forEach((message: string) => manager.addEventListener(message, () => {
+                    // The news comes before the sound
+                    expect(heard).toEqual([]);
+                    crashes++;
+                }));
+
+                vehicle.explodeSprite();
+
+                expect(crashes).toBe(1);
+                expect(heard).toEqual([vehicle]);
+                const explosion = manager.getSprite(S.SPRITE_EXPLOSION);
+                // Explosions move in every other step
+                moveSprites();
+                expect(heard).toEqual([vehicle]);
+                moveSprites();
+                expect(heard).toEqual([vehicle, explosion]);
+                moveSprites(20);
+                expect(heard.length).toBe(2);
+                expect(manager.getSpriteList()).toEqual([]);
+            });
+
+        it("should be heard twice for each of two aircraft that collide", () => {
+            simulation.disasterManager.disastersEnabled = true;
+            manager.makeSprite(S.SPRITE_AIRPLANE, 800, 800);
+            manager.makeSprite(S.SPRITE_HELICOPTER, 800, 800);
+            let count = 0;
+            manager.addEventListener(modules.Messages.SOUND_EXPLOSIONHIGH, () => count++);
+
+            moveSprites();
+            expect(count).toBe(2);
+            moveSprites(20);
+            expect(count).toBe(4);
+        });
+    });
 });

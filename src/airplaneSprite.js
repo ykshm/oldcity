@@ -12,7 +12,7 @@
  */
 
 import { BaseSprite } from './baseSprite.js';
-import { PLANE_CRASHED } from './messages.ts';
+import { PLANE_CRASHED, SOUND_EXPLOSIONHIGH } from './messages.ts';
 import { MiscUtils } from './miscUtils.js';
 import { Random } from './random.ts';
 import { SPRITE_AIRPLANE, SPRITE_HELICOPTER } from './spriteConstants.ts';
@@ -108,6 +108,8 @@ AirplaneSprite.prototype.explodeSprite = function() {
   this.frame = 0;
   this.spriteManager.makeExplosionAt(this.x, this.y);
   this._emitEvent(PLANE_CRASHED, {showable: true, x: this.worldX, y: this.worldY});
+  // The explosion makes the same sound once more when it begins to move
+  this._emitEvent(SOUND_EXPLOSIONHIGH);
 };
 
 
