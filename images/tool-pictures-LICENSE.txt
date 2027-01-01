@@ -1,0 +1,61 @@
+The pictures in tool-pictures.png, except the last two in each row, were made
+for Micropolis, and come from its release as free software.
+
+  Original:  https://github.com/SimHacker/micropolis
+             folder micropolis-activity/images/, the files ic*.xpm
+             (commit c1ba672d6d9afbba50658fbc33da7f2d59ad0d29)
+  Copyright: Copyright (C) 1989 - 2007 Electronic Arts Inc.
+  License:   GNU GPL, version 3 or later, with additional terms, below
+
+They were added to Old City on 2027-01-01, and have been changed: 32 of them
+were converted from XPM and put together in one PNG file, without changing any
+of their pixels. The game shows some of them paler.
+
+The last two in each row, the gift and the landfill, are not from the original.
+They were drawn for Old City in the style of the others, and are under the same
+license as the rest of it.
+
+Old City is a modified version of micropolisJS, not the original program, and
+is neither affiliated with nor endorsed by Electronic Arts. How to get and
+convert the pictures again is in scripts/tool-pictures/ of
+https://github.com/ykshm/oldcity
+
+------------------------------------------------------------------------------
+
+From the file micropolis-activity/README of the original:
+
+  The following copyright notice applies to the original source code
+  of Micropolis (in src/sim/) as well as to the X11 Tk port of Micropolis
+  (in res/*.tcl), and to all of the non-text files in this source code
+  release, including:
+
+      [...]
+      images/*		All graphical images
+      [...]
+
+  Micropolis, Unix Version.  This game was released for the Unix platform
+  in or about 1990 and has been modified for inclusion in the One Laptop
+  Per Child program.  Copyright (C) 1989 - 2007 Electronic Arts Inc.  If
+  you need assistance with this program, you may contact:
+    http://wiki.laptop.org/go/Micropolis  or email  micropolis@laptop.org.
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or (at
+  your option) any later version.
+
+  This program is distributed in the hope that it will be useful, but
+  WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+  General Public License for more details.  You should have received a
+  copy of the GNU General Public License along with this program.  If
+  not, see <http://www.gnu.org/licenses/>.
+
+It continues with "ADDITIONAL TERMS per GNU GPL Section 7". They are the same,
+word for word, as those in the file LICENSE of this repository, and apply to
+these pictures too. In the published game that file is ../LICENSE.txt, and the
+GNU General Public License is ../COPYING.txt.
+
+"Micropolis is a registered trademark of Micropolis Corporation (Micropolis
+GmbH) and is licensed here as a courtesy of the owner under the Micropolis
+Public Name License." (https://www.micropolis.com)
