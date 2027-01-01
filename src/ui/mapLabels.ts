@@ -75,6 +75,9 @@ export class MapLabels {
       }
     } else if (plan.verdict === 'tooLarge') {
       notes.push(strings.areaTooLarge(LARGEST_AREA));
+      if (!this.isOnPhone && end !== null) {
+        notes.push(strings.desktop.areaSize((Math.abs(end.x - start.x) + 1) * (Math.abs(end.y - start.y) + 1)));
+      }
     } else if (plan.verdict === 'notWater') {
       notes.push(strings.gifts.landfill.waterOnly);
     } else if (plan.verdict === 'nearChannel') {
@@ -89,6 +92,9 @@ export class MapLabels {
     }
     if (isLine && end === null && this.isOnPhone) {
       notes.push(isArea ? strings.chooseCorner : strings.chooseEnd);
+    }
+    if (isArea && isBuildable && !this.isOnPhone) {
+      notes.push(strings.desktop.areaHint);
     }
 
     setText(this.planNote, notes.join('\n'));

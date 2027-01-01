@@ -138,11 +138,14 @@
         </div>
       </main>
 
-      <!-- On a computer, this takes the place of the above. src/ui/main.ts adds the sheet to it. See src/ui/layout.ts -->
+      <!-- On a computer, this takes the place of the above. See src/ui/layout.ts. src/ui/windowFrame.ts adds the windows -->
       <template id="desktopScreen">
         <main id="gameScreen" class="desktop" hidden>
+          <!-- Behind an open menu. Pressing it closes that -->
+          <div id="menuCover" hidden></div>
           <header id="desktopBar">
-            <button id="openMenu" type="button" data-text="menu"></button>
+            <!-- src/ui/menuBar.ts, and what is in the menus is in desktopMenus.ts -->
+            <div id="menuBar" role="menubar" data-label="menu"></div>
             <span id="cityLabel"></span>
             <button id="funds" type="button"></button>
             <div id="whenBox">

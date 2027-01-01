@@ -75,8 +75,6 @@ function showLoadingFailure() {
 function takeScreens(): {[layout in Layout]: Node} {
   const mobile = byId('gameScreen');
   const desktop = byId<HTMLTemplateElement>('desktopScreen').content.querySelector('main') as HTMLElement;
-  // Both use the same sheet
-  desktop.appendChild(byId('sheetLayer').cloneNode(true));
   return {desktop: desktop.cloneNode(true), mobile: mobile.cloneNode(true)};
 }
 

@@ -341,7 +341,7 @@ export const strings = {
     autoBudget: {title: '自動予算', note: '毎年1月に予算の画面を開かず、今の配分で支払います'},
     disasters: {title: '災害が起きる', note: 'オフでもメニューから起こせます'},
     font: {title: '文字の形', names: {pixel: 'ドット', smooth: 'なめらか'}},
-    gifts: {title: 'プレゼント(試作)', note: '条件を満たすと特別な建物をもらえます。絵は仮のものです'},
+    gifts: {title: 'プレゼント(試作)', note: '条件を満たすと特別な建物をもらえます'},
     grid: {title: 'マス目を表示する', note: '道具を選んでいる間、地図に細い線を出します'},
     layout: {
       title: '画面',
@@ -466,6 +466,15 @@ export const strings = {
     free: '無料',
     size: (size: number) => `${size}×${size}マス`,
     speed: (name: string) => `速度: ${name}`,
+    menus: {
+      city: '都市',
+      windows: '窓',
+      newCity: '新しい都市…',
+      allSettings: 'すべての設定…',
+      saved: '自動で保存しています',
+      hint: 'メニューは F10 キーでも開きます',
+    },
+    closeHint: '閉じる(Esc)',
     openBudget: '資金(押すと予算)',
     openStatus: (demand: string) => `${demand}(押すと都市の状況)`,
     history: '履歴',
@@ -474,6 +483,8 @@ export const strings = {
     // null stands for the whole map
     zoomSize: (size: number | null) => size === null ? '全体' : size < 1 ? '半分' : `${size}倍`,
     toolHint: {
+      gifts: 'もらった建物を選んで置きます',
+      landfill: '水の上を3×3マスずつ埋め立てます',
       query: '押した場所のことを調べます。ほかの道具のときは右クリック',
       bulldozer: 'Shift を押しながら引くと、四角く囲んだ範囲を撤去',
       straight: '引くと続けて建ちます。Shift を押しながら引くと、まっすぐ',
@@ -482,6 +493,21 @@ export const strings = {
       key: (letter: string) => `${letter} を押している間だけ使うこともできます`,
     },
     outOfMoney: '資金が足りないので、ここで止めました',
+
+    // The buildings and the landfill that the city was given
+    giftsLeft: (count: number) => count > 0 ? `${count}つ置ける` : '今は無い',
+    landfillLeft: (count: number) => `残り ${count}`,
+    nextLandfill: (left: number) => `残り ${left} 区画です。続けて場所を選べます。やめるときは Esc`,
+    laterNote: (name: string) => `後で置くときは、左の「${name}」を押します。`,
+    chooseGift: '置くものを選ぶ',
+    eitherNote: (names: string[]) => `${names.map((name) => `「${name}」`).join('と')}は、どちらか1つを選びます。`,
+    giftList: '一覧と条件を見る',
+
+    // Bulldozing an area
+    areaNote: 'Shift+引くで範囲',
+    areaHint: '離すと撤去、Esc でやめる',
+    areaSize: (count: number) => `今は ${groupDigits(count)}マス`,
+    cleared: (count: number, cost: number) => `${groupDigits(count)}マスを撤去しました(${MINUS}$${groupDigits(cost)})`,
   },
 
   saveFailed: '保存できません。閉じると続きが消えます',

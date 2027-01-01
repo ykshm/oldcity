@@ -39,7 +39,9 @@
 
 /* Things that stand out, and things that are sunk in */
 .desktop #desktopBar, .desktop #palette, .desktop #newsBar,
-.desktop #desktopBar button, .desktop .tool, .desktop #newsBar button, .desktop #giftBar, .desktop #giftBar button {
+.desktop #desktopBar button, .desktop .tool, .desktop #newsBar button, .desktop #giftBar, .desktop #giftBar button,
+.desktop .menuList, .desktop .window, .desktop .window button, [data-layout="desktop"] #confirmationBox,
+[data-layout="desktop"] #confirmationBox button {
   border: 2px solid;
   border-color: var(--light) var(--dark) var(--dark) var(--light);
   background: var(--grey);
@@ -47,15 +49,18 @@
 
 .desktop #desktopBar button:active, .desktop #newsBar button:enabled:active, .desktop #giftBar button:enabled:active,
 .desktop #speedButtons button[aria-checked="true"], .desktop .tool:active, .desktop .tool[aria-pressed="true"],
+.desktop .window button:enabled:active, .desktop .window .choice button[aria-checked="true"],
+[data-layout="desktop"] #confirmationBox button:active,
 .desktop #whenBox, .desktop #desktopBar #funds, .desktop #chosenTool, .desktop #news {
   border-color: var(--dark) var(--light) var(--light) var(--dark);
 }
 
-.desktop button:hover:enabled {
+.desktop button:hover:enabled:not([aria-pressed="true"], [aria-checked="true"]), [data-layout="desktop"] #confirmationBox button:hover {
   background: #d3d3d3;
 }
 
-.desktop #desktopBar button:focus-visible, .desktop .tool:focus-visible, .desktop #newsBar button:focus-visible {
+.desktop #desktopBar button:focus-visible, .desktop .tool:focus-visible, .desktop #newsBar button:focus-visible,
+.desktop .window button:focus-visible, .desktop .window a:focus-visible, [data-layout="desktop"] #confirmationBox button:focus-visible {
   outline: 2px solid #00007f;
   outline-offset: -4px;
 }
@@ -83,14 +88,115 @@
   padding: 0 10px;
 }
 
-#desktopBar #openMenu {
+
+/* The menus */
+
+#menuCover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+/* So that an open menu is in front of the window that may stay open */
+#desktopBar {
+  z-index: 3;
+}
+
+#menuBar {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+}
+
+.desktop #desktopBar .menuTitle {
+  height: 28px;
+  padding: 0 8px;
+  border-color: transparent;
+}
+
+.desktop #desktopBar .menuTitle:hover {
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  background: var(--grey);
+}
+
+.desktop #desktopBar .menuTitle:first-child {
   font-weight: 700;
 }
+
+.desktop #desktopBar .menuTitle[aria-expanded="true"] {
+  border-color: #00007f;
+  background: #00007f;
+  color: #ffffff;
+}
+
+.menuList {
+  position: absolute;
+  top: 36px;
+  left: 0;
+  min-width: 176px;
+  padding: 2px;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+.desktop #desktopBar .menuItem {
+  display: block;
+  width: 100%;
+  height: 24px;
+  padding: 0 16px 0 24px;
+  border: 0;
+  background: none;
+  color: #000000;
+  line-height: 24px;
+  text-align: left;
+  text-decoration: none;
+}
+
+/* The mouse moves the focus along, so there is only ever one of these */
+.desktop #desktopBar .menuItem:focus {
+  outline: none;
+  background: #00007f;
+  color: #ffffff;
+}
+
+.desktop #desktopBar .menuItem[aria-disabled="true"] {
+  background: none;
+  color: #7f7f7f;
+  cursor: default;
+}
+
+.menuItem[aria-checked="true"]::before {
+  content: "✓";
+  float: left;
+  width: 16px;
+  margin-left: -18px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Symbol", sans-serif;
+}
+
+.menuLine {
+  height: 2px;
+  margin: 3px 2px;
+  border-top: 1px solid var(--dark);
+  background: var(--light);
+}
+
+.menuNote {
+  padding: 2px 16px 2px 24px;
+  color: #2b2b2b;
+}
+
+
+/* The rest of the bar */
 
 #cityLabel {
   flex: 1 1 0;
   min-width: 0;
-  padding: 0 6px;
+  /* Or it would look like another menu */
+  margin-left: 2px;
+  padding: 2px 12px;
+  border-left: 1px solid var(--dark);
+  box-shadow: inset 1px 0 var(--light);
   overflow: hidden;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -225,9 +331,10 @@
 }
 
 #paletteTools {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  align-content: start;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(6, 1fr);
   gap: 2px;
   min-height: 0;
   overflow-x: hidden;
@@ -235,49 +342,50 @@
   scrollbar-width: none;
 }
 
+/* Six columns: a tool takes two or three */
 .tool {
-  display: block;
-  height: 82px;
-  padding-top: 2px;
+  position: relative;
+  grid-column: span 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 3px 0 0;
   line-height: 14px;
-  text-align: center;
   white-space: nowrap;
 }
 
-.tool > * {
-  display: block;
+.tool.isNarrow {
+  grid-column: span 2;
 }
 
-/* "原子力発電所" is as wide as the button */
 .toolName {
-  margin: 0 -2px;
+  margin-top: 1px;
 }
 
+/* See src/ui/toolPictures.ts. In the file, those of tools in use are below the others */
 .picture {
-  width: 48px;
-  height: 48px;
-  margin: 0 auto 1px;
-  overflow: hidden;
-}
-
-.picture canvas, .picture svg {
-  display: block;
-  width: 48px;
-  height: 48px;
+  flex: 0 0 auto;
+  background-image: url("../images/tool-pictures.png");
+  background-position-y: 0;
   image-rendering: pixelated;
 }
 
-/* The ground of the map */
-.picture.bulldozer {
-  background: #cc7f66;
+.tool[aria-pressed="true"] .picture {
+  background-position-y: -60px;
 }
 
-.picture.query {
-  background: #ffffff;
-  color: #ff7f00;
-  font-size: var(--title, 40px);
-  line-height: 48px;
+.toolBadge {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  display: none;
+  min-width: 16px;
+  padding: 0 4px;
+  border: 1px solid #000000;
+  background: var(--chosen);
   font-weight: 700;
+  line-height: 14px;
 }
 
 .desktop .tooExpensive .toolPrice, .desktop .tooExpensive #chosenNote {
@@ -285,64 +393,50 @@
   font-weight: 700;
 }
 
-.desktop .tooExpensive .picture {
+.desktop .tooExpensive .picture, .desktop .tool.isEmpty .picture {
   opacity: 0.5;
 }
 
-/* Less height: first the prices go, of which the one of the tool in use is still at the top, then some of the pictures */
-@media (max-height: 795px) {
-  .tool {
-    height: 66px;
-    padding-top: 0;
-  }
-
-  .toolPrice {
-    display: none;
-  }
+.hasLongName #chosenName {
+  font-size: var(--small, 12px);
 }
 
-@media (max-height: 667px) {
-  .tool {
-    height: 56px;
-  }
+/* ToolPalette.fit chooses the first of these with which all of the tools are in view */
+[data-room="roomy"] .tool { padding: 7px 0 4px; }
 
-  .picture {
-    height: 38px;
-  }
+[data-room="tight"] .tool, [data-room="noPrices"] .tool, [data-room="small"] .tool { padding-top: 0; }
 
-  .picture canvas, .picture svg {
-    margin-top: -5px;
-  }
+[data-room="noPrices"] .toolPrice, [data-room="small"] .toolPrice { display: none; }
 
-  .picture.query {
-    line-height: 38px;
-  }
+[data-room="noPrices"] .toolBadge, [data-room="small"] .toolBadge { display: block; }
+
+[data-room="small"] .tool {
+  line-height: 13px;
 }
 
-@media (max-height: 587px) {
-  #chosenTool {
-    display: flex;
-    gap: 8px;
-    height: 24px;
-    padding: 1px 6px;
-  }
+[data-room="small"] .toolName {
+  margin-top: 0;
+}
 
-  #chosenName {
-    font-size: var(--small, 12px);
-    line-height: 18px;
-  }
+#palette[data-room="small"] {
+  gap: 2px;
+  padding: 1px 2px;
+}
 
-  #palette {
-    gap: 2px;
-  }
+[data-room="small"] #paletteTools {
+  row-gap: 1px;
+}
 
-  .tool {
-    height: 54px;
-  }
+[data-room="small"] #chosenTool {
+  display: flex;
+  gap: 8px;
+  height: 22px;
+  padding: 0 6px;
+}
 
-  .picture {
-    height: 36px;
-  }
+[data-room="small"] #chosenName {
+  font-size: var(--small, 12px);
+  line-height: 18px;
 }
 
 
@@ -434,8 +528,9 @@
 
 #giftBar #cancelPlanButton { flex: 0 0 90px; }
 
-#giftBar #buildButton {
-  flex: 1 1 auto;
+#giftBar #buildButton { flex: 1 1 auto; }
+
+#giftBar #buildButton:enabled {
   background: var(--chosen);
 }
 
@@ -492,39 +587,599 @@
 }
 
 
-/* The sheets are those of the phone for now. In the middle of the window, they look at home */
+/* The windows. What they show is made for the sheet of the phone, whose looks are in app.css. Here it gets those of old
+   programs: grey, with edges that stand out or are sunk in */
 
-/* The colours are those of app.css again */
-.desktop #sheetLayer {
-  --commercial: #5b9dff;
-  --industrial: #ffd23e;
-  --residential: #3ecf5b;
-  justify-content: center;
-  color: var(--text);
+.desktop .windowLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
 }
 
-.desktop #sheet {
-  width: 480px;
-  max-height: calc(100% - 48px);
-  padding-right: 0;
-  border-radius: 8px;
-  animation: appear 0.15s;
+.desktop .windowLayer.isModal {
+  inset: 0;
+  z-index: 4;
+  background: rgba(0, 0, 0, 0.2);
 }
 
-.desktop #sheetLayer.isClosing #sheet {
-  opacity: 0;
-  transform: none !important;
-  transition: opacity 0.15s;
+.desktop .window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  max-height: min(100vh - 32px, 640px);
+  padding: 2px;
+  outline: none;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
 }
 
-/* No handle: it isn't pulled down with a mouse */
-.desktop #sheetHeader {
-  height: 52px;
-  padding-top: 4px;
+.desktop .window[data-page="gifts"] { width: 580px; }
+.desktop .window[data-page="status"] { width: 380px; }
+
+.desktop .window.isGuarded {
+  pointer-events: none;
 }
 
-.desktop #sheetHeader::before {
+.desktop .windowTitle {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 3px 0 8px;
+  background: #00007f;
+  color: #ffffff;
+  cursor: move;
+  touch-action: none;
+}
+
+/* With another window in front, or when the map is in use */
+.desktop .windowLayer:not(.isModal) .window:not(:focus-within) .windowTitle {
+  background: #5f5f5f;
+}
+
+.desktop .window.isCalling .windowTitle {
+  background: #6666e6;
+}
+
+.desktop .windowTitle h2 {
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-size: var(--small, 13px);
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop .window .windowClose {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 18px;
+}
+
+.desktop .windowClose svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  color: #000000;
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+
+.desktop .windowBody {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 10px 12px 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+.desktop .windowBody::-webkit-scrollbar { width: 16px; }
+.desktop .windowBody::-webkit-scrollbar-track { background: #dfdfdf; }
+
+.desktop .windowBody::-webkit-scrollbar-thumb {
+  border: 2px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  background: var(--grey);
+}
+
+.desktop .windowFooter {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--dark);
+  box-shadow: inset 0 1px var(--light);
+}
+
+.desktop .window button {
+  border-radius: 0;
+  color: #000000;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+  cursor: default;
+}
+
+.desktop .windowFooter button {
+  min-width: 104px;
+  height: 30px;
+  padding: 0 12px;
+  font-weight: 700;
+}
+
+.desktop .window .primary, .desktop .window .giftButton {
+  background: var(--chosen);
+}
+
+.desktop .window .primary:hover, .desktop .window .giftButton:hover {
+  background: #ffffbf;
+}
+
+.desktop .window button:disabled {
+  background: var(--grey);
+  color: #7f7f7f;
+}
+
+.desktop .window h3 {
+  margin: 12px 0 4px;
+  font-size: var(--small, 12px);
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.desktop .window h3:first-child {
+  margin-top: 0;
+}
+
+.desktop .window .note, .desktop .window .rowNote, .desktop .window .giftState, .desktop .window .giftDetails,
+.desktop .window .budgetDetail, .desktop .window dt, .desktop .window small, .desktop .window #screenInfo,
+.desktop .window .demandWord, .desktop .window .problems li::before {
+  color: #2b2b2b;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+/* Lists on white, as they are where things can be chosen */
+.desktop .window .rows {
+  margin-top: 0;
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  background: #ffffff;
+}
+
+.desktop .window .note + .rows {
+  margin-top: 8px;
+}
+
+.desktop .window .row {
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.desktop .window .rows > * + *, .desktop .window .history li + li {
+  border-top: 1px solid var(--grey);
+}
+
+.desktop .window .rowTitle, .desktop .window .row {
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+.desktop .window button.row:hover {
+  background: #ffffdf;
+}
+
+.desktop .window .rowAction {
+  padding: 1px 8px;
+  border: 2px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  border-radius: 0;
+  background: var(--grey);
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+.desktop .window .dot {
+  border: 1px solid #000000;
+  border-radius: 0;
+}
+
+
+/* On or off: a box with a mark in it */
+.desktop .window .switch {
+  padding: 5px 8px;
+  text-align: left;
+}
+
+.desktop .window .switch .rowTitle {
+  font-weight: 700;
+}
+
+.desktop .window .switchState {
+  order: -1;
   display: none;
+}
+
+.desktop .window .switchTrack {
+  order: -1;
+  width: 18px;
+  height: 18px;
+  border: 2px solid;
+  border-color: var(--dark) var(--grey) var(--grey) var(--dark);
+  border-radius: 0;
+  background: #ffffff;
+  transition: none;
+}
+
+.desktop .window .switchTrack::after {
+  display: none;
+}
+
+.desktop .window .switch[aria-checked="true"] .switchTrack::after {
+  display: block;
+  top: 0;
+  left: 4px;
+  width: 6px;
+  height: 11px;
+  border: solid #000000;
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  background: none;
+  transform: rotate(40deg);
+  transition: none;
+}
+
+/* One of several */
+.desktop .window .choice {
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.desktop .window .choice button {
+  flex: 1 1 0;
+  min-height: 28px;
+}
+
+.desktop .window .choice button[aria-checked="true"] {
+  background: var(--chosen);
+  font-weight: 700;
+}
+
+.desktop .window .choice + .note {
+  margin-top: 4px;
+}
+
+
+/* The budget */
+
+.desktop .window .summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  column-gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  border-radius: 0;
+  background: #ffffff;
+  text-align: right;
+}
+
+.desktop .window .summary dd {
+  font-size: var(--small, 13px);
+  line-height: 18px;
+}
+
+.desktop .window .positive { color: #006f00; }
+.desktop .window .negative { color: #b00000; }
+
+.desktop .window .warning {
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: #ffe2a8;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+/* One below the other, so that the lines can be compared */
+.desktop .window .budgetRows {
+  display: block;
+  margin-top: 4px;
+}
+
+.desktop .window .budgetRow {
+  display: grid;
+  grid-template-columns: 1fr 208px;
+  align-items: center;
+  column-gap: 8px;
+  padding: 7px 0;
+}
+
+.desktop .window .budgetRow + .budgetRow {
+  border-top: 1px solid #a0a0a0;
+  box-shadow: inset 0 1px #dfdfdf;
+}
+
+.desktop .window .budgetLabel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  margin: 0;
+  line-height: 18px;
+}
+
+.desktop .window .budgetLabel strong {
+  font-size: var(--small, 13px);
+  line-height: 18px;
+}
+
+.desktop .window .budgetDetail {
+  grid-column: 1 / 3;
+  margin: 0;
+}
+
+.desktop .window .step {
+  flex: 0 0 24px;
+  height: 24px;
+}
+
+.desktop .window .step svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+
+/* The knob is 12px wide, and its middle moves from one end of the track to the other. See slider.ts */
+.desktop .window .sliderLine {
+  height: 24px;
+  cursor: default;
+}
+
+.desktop .window .sliderTrack {
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  height: 8px;
+  border: 1px solid var(--dark);
+  border-radius: 0;
+  background: linear-gradient(to right, #00007f calc(var(--share) * 100%), #ffffff 0);
+}
+
+.desktop .window .sliderKnob {
+  top: 2px;
+  left: calc(8px + (100% - 16px) * var(--share) - 6px);
+  width: 12px;
+  height: 20px;
+  border: 2px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  border-radius: 0;
+  outline: 1px solid #000000;
+  background: var(--grey);
+  box-shadow: none;
+}
+
+
+/* The state of the city */
+
+.desktop .window .approvalBar {
+  height: 16px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: #e67373;
+}
+
+.desktop .window .approvalBar div {
+  border-right: 1px solid #000000;
+  background: #00e600;
+  box-shadow: none;
+}
+
+.desktop .window .approvalLegend, .desktop .window .problems li, .desktop .window .demandRow {
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+.desktop .window .problems li {
+  flex: 1 1 0;
+  padding: 2px 0;
+  border: 1px solid var(--dark);
+  border-radius: 0;
+  background: #ffffff;
+}
+
+.desktop .window .demandRow {
+  height: 22px;
+}
+
+.desktop .window .demandTrack {
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: #ffffff;
+}
+
+.desktop .window .demandTrack::after {
+  background: #000000;
+}
+
+.desktop .window .demandWord {
+  flex-basis: 84px;
+}
+
+.desktop .window .statistics {
+  padding: 2px 8px;
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  background: #ffffff;
+}
+
+.desktop .window .statistics > div {
+  padding: 2px 0;
+  border-top: 0;
+  line-height: 18px;
+}
+
+.desktop .window .statistics dd {
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+
+/* What the city was given */
+
+.desktop .window .gift {
+  padding: 8px;
+}
+
+.desktop .window .gift.earned {
+  background: #ffffdf;
+}
+
+.desktop .window .gift .rowTitle, .desktop .window .giftChoice .rowTitle {
+  font-weight: 700;
+}
+
+.desktop .window .giftPicture {
+  outline: 1px solid #000000;
+}
+
+.desktop .window .gift.locked .giftPicture {
+  opacity: 0.6;
+}
+
+.desktop .window .gift.earned .giftState {
+  color: #b04000;
+  font-weight: 700;
+}
+
+.desktop .window .gift.placed .giftState {
+  color: #006f00;
+}
+
+.desktop .window .giftValues {
+  color: #000000;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+.desktop .window .giftButton {
+  width: 64px;
+  height: 30px;
+  font-weight: 700;
+}
+
+.desktop .window .giftChoices {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  margin-bottom: 0;
+}
+
+.desktop .window .note + .giftChoices {
+  margin-top: 8px;
+}
+
+.desktop .window .giftChoice {
+  padding: 8px;
+  border: 1px solid var(--dark);
+  border-radius: 0;
+  background: #ffffff;
+}
+
+.desktop .window .giftChoice .giftButton {
+  width: 100%;
+}
+
+.desktop .window .giftTexts {
+  margin: 10px 0;
+}
+
+.desktop .window .giftBox {
+  padding: 10px;
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  background: #ffffff;
+}
+
+.desktop .window .congratulations {
+  font-size: var(--small, 13px);
+  line-height: 20px;
+}
+
+
+/* A question. It may also be asked in front of the screen for new cities */
+
+[data-layout="desktop"] #confirmation {
+  --grey: #bfbfbf;
+  --light: #ffffff;
+  --dark: #5f5f5f;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+[data-layout="desktop"] #confirmationBox {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  width: 400px;
+  padding: 2px 2px 10px;
+  border-radius: 0;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+  color: #000000;
+  text-align: left;
+}
+
+[data-layout="desktop"] #confirmationBox h2, [data-layout="desktop"] #confirmationBox p {
+  grid-column: 1 / 4;
+  margin: 0;
+  font-size: var(--small, 13px);
+  line-height: 18px;
+}
+
+[data-layout="desktop"] #confirmationBox h2 {
+  padding: 3px 8px;
+  background: #00007f;
+  color: #ffffff;
+}
+
+[data-layout="desktop"] #confirmationBox p {
+  padding: 8px 12px 10px;
+  color: #000000;
+}
+
+[data-layout="desktop"] #confirmationBox button {
+  grid-row: 3;
+  width: auto;
+  min-width: 104px;
+  min-height: 0;
+  height: 30px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 0;
+  color: #000000;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+  font-weight: 700;
+}
+
+[data-layout="desktop"] #confirmationBox #cancelButton {
+  grid-column: 2;
+}
+
+[data-layout="desktop"] #confirmationBox #confirmButton {
+  grid-column: 3;
+  margin-right: 10px;
+  color: #b00000;
 }
 
 

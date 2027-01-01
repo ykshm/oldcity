@@ -26,13 +26,21 @@ export interface SheetPage {
   onLeave?: () => void;
 }
 
+// What shows the pages: the sheet, or a window on the screen for computers (windowFrame.ts)
+export interface PageHolder {
+  readonly isOpen: boolean;
+  open(page: SheetPage): void;
+  close(): void;
+  dispose(): void;
+}
+
 // The sheet may come up just when the player presses the map. What appears under the finger must not react
 const GUARD_TIME = 350; // ms
 const CLOSE_TIME = 200;       // ms. As in app.css
 const DRAG_TO_CLOSE = 70;     // px
 const FLICK_SPEED = 0.5;      // px per ms
 
-export class Sheet {
+export class Sheet implements PageHolder {
   private layer = byId('sheetLayer');
   private sheet = byId('sheet');
   private header = byId('sheetHeader');

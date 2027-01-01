@@ -16,12 +16,13 @@ export interface Question {
   text: string;
   confirm: string;
   onConfirm: () => void;
+  onCancel?: () => void;
 }
 
 // The question appears where the finger just was
 const GUARD_TIME = 400; // ms
 
-export function askConfirmation({title, text, confirm, onConfirm}: Question) {
+export function askConfirmation({title, text, confirm, onConfirm, onCancel = () => undefined}: Question) {
   const layer = byId('confirmation');
   const askedAt = performance.now();
   const answer = (action: () => void) => () => {
@@ -37,10 +38,10 @@ export function askConfirmation({title, text, confirm, onConfirm}: Question) {
   setText(button, confirm);
   // These replace those of the last question
   button.onclick = answer(onConfirm);
-  byId('cancelButton').onclick = answer(() => undefined);
+  byId('cancelButton').onclick = answer(onCancel);
   layer.onclick = (e) => {
     if (e.target === layer) {
-      answer(() => undefined)();
+      answer(onCancel)();
     }
   };
   setVisible(layer, true);

@@ -14,7 +14,7 @@ import { Place } from './construction';
 import { byId, setVisible } from './dom';
 import { getEventCue, getNoticeCues } from './eventSounds';
 import { onFontChanged } from './fonts';
-import { GameSheets } from './gameSheets';
+import { GameSheets, MakeWindows } from './gameSheets';
 import { MapView, Sprite } from './mapView';
 import { getGiftSubject, Notice, Notices } from './notices';
 import { guardMap } from './pageGuards';
@@ -100,7 +100,7 @@ export abstract class CityScreen {
   private hasSaveFailed = false;
 
   constructor(readonly city: City, images: Images, {predecessor}: ScreenStart, listener: ScreenListener,
-              bottomMargin?: number) {
+              {bottomMargin, makeWindows}: {bottomMargin?: number, makeWindows?: MakeWindows} = {}) {
     setVisible(byId('gameScreen'), true);
     city.hasGifts = preferences.hasGifts;
     guardMap(this.canvas);
@@ -115,7 +115,7 @@ export abstract class CityScreen {
       this.notices = new Notices((x, y) => city.map.testBounds(x, y));
     }
     this.sheets = new GameSheets(city, this.notices, images.tiles, {
-      isSaved: () => !this.hasSaveFailed,
+      isSaved: () => this.isSaved,
       onChanged: () => {
         this.hud.update();
         this.checkGifts();
@@ -140,8 +140,9 @@ export abstract class CityScreen {
         this.resetInput();
         // The next press may still be meant for the sheet
         this.lastDecision = performance.now();
+        this.onPageToggled(isOpen);
       },
-    });
+    }, makeWindows);
   }
 
   // Puts the game to rest while something else covers the screen
@@ -198,6 +199,8 @@ export abstract class CityScreen {
   protected abstract step(now: number, elapsed: number): void;
   protected abstract render(): void;
   protected abstract onTextsResized(): void;
+  // A page was opened or put away, other than one that leaves the game to the player
+  protected onPageToggled(_isOpen: boolean) { /* Nothing more to do on a phone */ }
 
   // Call at the end of the constructor
   protected begin({isNew, view}: ScreenStart) {
@@ -288,6 +291,11 @@ export abstract class CityScreen {
     });
     this.listenTo(window, 'pagehide', () => this.sleep());
     this.listenTo(window, 'pageshow', () => this.wake());
+  }
+
+  // Is the city being saved without trouble?
+  protected get isSaved(): boolean {
+    return !this.hasSaveFailed;
   }
 
   protected get isGiftChosen(): boolean {

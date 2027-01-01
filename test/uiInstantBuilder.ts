@@ -207,7 +207,7 @@ describe("building at once", () => {
 
 describe("the tools on the screen for computers", () => {
     it("should come one after another, and begin again", () => {
-        expect(getNeighbour("query", 1)).toBe("road");
+        expect(getNeighbour("query", 1)).toBe("wire");
         expect(getNeighbour("query", -1)).toBe("bulldozer");
         expect(getNeighbour("bulldozer", -1)).toBe("airport");
         expect(getNeighbour("airport", 1)).toBe("bulldozer");

@@ -5,19 +5,19 @@
  *
  */
 
-import { getGift, Gift, GiftToolId, PresentId } from '../giftTable';
+import { getGift, Gift, GiftBuilding, GiftToolId, PresentId } from '../giftTable';
 import { makeBudgetPage } from './budgetSheet';
 import { City, Disaster, DISASTERS, SPEEDS } from './city';
 import { askConfirmation } from './confirmation';
 import { Place } from './construction';
 import { create, createButton, setVisible } from './dom';
 import { setFont } from './fonts';
-import { makeGiftPage, makeGiftsPage, makeLandfillPage } from './giftSheet';
+import { makeChooserPage, makeGiftPage, makeGiftsPage, makeLandfillPage } from './giftSheet';
 import { HistoryEntry, Notices } from './notices';
 import { hasRoomForDesktop, readTraits } from './layout';
 import { FontName, LayoutSetting, preferences } from './preferences';
 import { createScreenInfo } from './screenInfo';
-import { createChoice, createHeading, createLink, createNote, createSwitch, Sheet, SheetPage } from './sheet';
+import { createChoice, createHeading, createLink, createNote, createSwitch, PageHolder, Sheet, SheetPage } from './sheet';
 import { sounds } from './sounds';
 import { getSpeedCue } from './soundTable';
 import { makeStatusPage } from './statusSheet';
@@ -46,12 +46,39 @@ export interface GameSheetsListener {
 
 const PAUSED = 0; // Not one of SPEEDS
 
+// Something that is either on or off
+export interface Setting {
+  name: string;
+  texts: {title: string, note: string};
+  isOn: boolean;
+  set(isOn: boolean): void;
+}
+
+// What shows the pages on a computer. The one aside can stay open while the game goes on
+export type MakeWindows = (onToggled: (isOpen: boolean) => void) => {main: PageHolder, aside: PageHolder & {
+  readonly hasFocus: boolean,
+  update(page: SheetPage): void,
+}};
+
 export class GameSheets {
-  private sheet: Sheet;
+  private sheet: PageHolder;
+  private aside: ReturnType<MakeWindows>['aside'] | null = null;
 
   constructor(private city: City, private notices: Notices, private tileImage: HTMLImageElement,
-              private listener: GameSheetsListener) {
-    this.sheet = new Sheet((isOpen) => listener.onToggled(isOpen));
+              private listener: GameSheetsListener, makeWindows: MakeWindows | null = null) {
+    const onToggled = (isOpen: boolean) => listener.onToggled(isOpen);
+    if (makeWindows === null) {
+      this.sheet = new Sheet(onToggled);
+    } else {
+      const {aside, main} = makeWindows(onToggled);
+      this.sheet = main;
+      this.aside = aside;
+    }
+  }
+
+  // On a computer, the menus at the top lead everywhere. There is no page to go back to
+  private get backToMenu(): (() => void) | undefined {
+    return this.aside === null ? this.openMenu : undefined;
   }
 
   get isOpen(): boolean {
@@ -62,8 +89,26 @@ export class GameSheets {
     this.sheet.close();
   }
 
+  // The one that stays open while the game goes on
+  get isAsideOpen(): boolean {
+    return this.aside !== null && this.aside.isOpen;
+  }
+
+  get isAsideFocused(): boolean {
+    return this.aside !== null && this.aside.hasFocus;
+  }
+
+  closeAside() {
+    if (this.aside !== null) {
+      this.aside.close();
+    }
+  }
+
   dispose() {
     this.sheet.dispose();
+    if (this.aside !== null) {
+      this.aside.dispose();
+    }
   }
 
   openMenu = () => {
@@ -130,8 +175,17 @@ export class GameSheets {
   }
 
   openStatus(onBack?: () => void) {
-    this.sheet.open({...makeStatusPage(this.city.name, this.city.getReport()), onBack});
+    (this.aside || this.sheet).open({...this.makeStatus(), onBack});
   }
+
+  // While the city goes on
+  refreshStatus() {
+    if (this.aside !== null && this.aside.isOpen) {
+      this.aside.update(this.makeStatus());
+    }
+  }
+
+  private makeStatus = (): SheetPage => makeStatusPage(this.city.name, this.city.getReport());
 
   openCongratulations(subject: string) {
     const {name} = this.city;
@@ -150,14 +204,30 @@ export class GameSheets {
     const {city, tileImage} = this;
     const later = () => this.sheet.close();
     const place = (tool: GiftToolId) => this.placeGift(tool);
-    this.sheet.open(id === 'landfill' ? makeLandfillPage(city.getLandfill(), tileImage, later, place) :
-                    makeGiftPage(getGift(id) as Gift, city.getGiven(id), city.debt, tileImage, later, place));
+    const note = this.aside === null ? strings.gifts.laterNote :
+      strings.desktop.laterNote(id === 'landfill' ? strings.gifts.names.landfill : strings.gifts.title);
+    this.sheet.open(id === 'landfill' ? makeLandfillPage(city.getLandfill(), tileImage, later, place, note) :
+                    makeGiftPage(getGift(id) as Gift, city.getGiven(id), city.debt, tileImage, later, place, note));
   }
 
-  private openGifts = () => {
+  openGifts = () => {
     const {city, tileImage} = this;
     const page = makeGiftsPage(city.getGifts(), city.getLandfill(), city.debt, tileImage, (id) => this.placeGift(id));
-    this.sheet.open({...page, onBack: this.openMenu});
+    this.sheet.open({...page, onBack: this.backToMenu});
+  }
+
+  // For the tool on the screen for computers: what there is to place now. If that is just one thing, it takes no window
+  chooseGift() {
+    const {city, tileImage} = this;
+    const gifts = city.getGifts().filter(({state}) => state === 'earned');
+    const buildings = gifts.reduce((all, {id}) => all.concat((getGift(id) as Gift).buildings), [] as GiftBuilding[]);
+    if (buildings.length === 0) {
+      this.openGifts();
+    } else if (buildings.length === 1) {
+      this.listener.onPlaceGift(buildings[0].id);
+    } else {
+      this.sheet.open(makeChooserPage(gifts, buildings, city.debt, tileImage, (id) => this.placeGift(id), this.openGifts));
+    }
   }
 
   private placeGift(id: GiftToolId) {
@@ -165,20 +235,31 @@ export class GameSheets {
     this.listener.onPlaceGift(id);
   }
 
+  private ask(disaster: Disaster, onAgreed: () => void, onCancel?: () => void) {
+    askConfirmation({
+      confirm: strings.disasters.start,
+      onCancel,
+      onConfirm: () => {
+        onAgreed();
+        this.listener.onDisaster(disaster, this.city.startDisaster(disaster));
+      },
+      text: strings.disasters.confirmation,
+      title: strings.disasters.question(strings.disasters.names[disaster]),
+    });
+  }
+
+  // For the menu on a computer. The city waits for the answer, as it does for a window
+  askForDisaster(disaster: Disaster) {
+    const onAnswered = () => this.listener.onToggled(false);
+    this.listener.onToggled(true);
+    this.ask(disaster, onAnswered, onAnswered);
+  }
+
   private openDisasters = () => {
     const hasPlant = this.city.hasNuclearPlant;
     let chosen: Disaster | null = null;
     const start = createButton('danger', strings.disasters.start, () => {
-      const disaster = chosen as Disaster;
-      askConfirmation({
-        confirm: strings.disasters.start,
-        onConfirm: () => {
-          this.sheet.close();
-          this.listener.onDisaster(disaster, this.city.startDisaster(disaster));
-        },
-        text: strings.disasters.confirmation,
-        title: strings.disasters.question(strings.disasters.names[disaster]),
-      });
+      this.ask(chosen as Disaster, () => this.sheet.close());
     });
     start.disabled = true;
 
@@ -205,21 +286,20 @@ export class GameSheets {
       return button;
     });
 
-    this.sheet.open({content: [list], footer: [start], name: 'disasters', onBack: this.openMenu,
+    this.sheet.open({content: [list], footer: [start], name: 'disasters', onBack: this.backToMenu,
                      title: strings.menuItems.disasters});
   }
 
-  openSettings = () => {
+  // In the settings, and in the menu on a computer
+  getSettings(): Setting[] {
     const {city, listener} = this;
-    const {autoBudget, autoBulldoze, disasters, font, gifts, grid, layout, sounds: soundTexts} = strings.settings;
-    const list = create('div', 'rows');
+    const {autoBudget, autoBulldoze, disasters, gifts, grid, sounds: soundTexts} = strings.settings;
+    const settings: Setting[] = [];
     const add = (name: string, texts: {title: string, note: string}, isOn: boolean, set: (isOn: boolean) => void) => {
-      const button = createSwitch(texts.title, texts.note, isOn, (value) => {
+      settings.push({isOn, name, set: (value) => {
         set(value);
         listener.onChanged();
-      });
-      button.setAttribute('data-setting', name);
-      list.appendChild(button);
+      }, texts});
     };
     add('autoBulldoze', autoBulldoze, city.isAutoBulldoze, (value) => { city.isAutoBulldoze = value; });
     add('autoBudget', autoBudget, city.isAutoBudget, (value) => { city.isAutoBudget = value; });
@@ -227,6 +307,18 @@ export class GameSheets {
     add('grid', grid, preferences.hasGrid, (value) => { preferences.hasGrid = value; });
     add('sounds', soundTexts, sounds.isOn, (value) => sounds.setOn(value));
     add('gifts', gifts, city.hasGifts, (value) => { city.hasGifts = preferences.hasGifts = value; });
+    return settings;
+  }
+
+  openSettings = () => {
+    const {listener} = this;
+    const {font, layout} = strings.settings;
+    const list = create('div', 'rows');
+    this.getSettings().forEach(({isOn, name, set, texts}) => {
+      const button = createSwitch(texts.title, texts.note, isOn, set);
+      button.setAttribute('data-setting', name);
+      list.appendChild(button);
+    });
 
     const fonts = createChoice(font.title, (['pixel', 'smooth'] as FontName[]).map((value) =>
       ({texts: [font.names[value]], value})), (value) => {
@@ -254,7 +346,7 @@ export class GameSheets {
       content: [list, createHeading(font.title), fonts.element, createHeading(layout.title), layouts.element,
                 createNote(isTooSmall ? layout.tooSmall : layout.note), info.element],
       name: 'settings',
-      onBack: this.openMenu,
+      onBack: this.backToMenu,
       onLeave: info.dispose,
       title: strings.menuItems.settings,
     });
@@ -271,7 +363,7 @@ export class GameSheets {
     const page: SheetPage = {
       content: history.length === 0 ? [createNote(strings.history.empty)] : [list],
       name: 'history',
-      onBack: this.openMenu,
+      onBack: this.backToMenu,
       title: strings.menuItems.history,
     };
     this.sheet.open(page);

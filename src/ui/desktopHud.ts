@@ -26,7 +26,6 @@ const SPEED_ICONS = ['M5 3h3v12H5zM10 3h3v12h-3z', 'M6 3l7 6-7 6z', 'M3 3l6 6-6 
                      'M1 3l5 6-5 6zM6 3l5 6-5 6zM11 3l5 6-5 6z'];
 
 export interface DesktopHudListener {
-  onMenu(): void;
   onBudget(): void;
   onStatus(): void;
   onHistory(): void;
@@ -56,7 +55,6 @@ export class DesktopHud implements ScreenHud {
 
   constructor(private city: City, private listener: DesktopHudListener) {
     setText(byId('cityLabel'), city.name);
-    byId('openMenu').addEventListener('click', () => listener.onMenu());
     ['funds', 'openBudget'].forEach((id) => byId(id).addEventListener('click', () => listener.onBudget()));
     ['demandGauge', 'openStatus'].forEach((id) => byId(id).addEventListener('click', () => listener.onStatus()));
     byId('openHistory').addEventListener('click', () => listener.onHistory());

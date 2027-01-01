@@ -27,7 +27,7 @@ const TOOLS: {[code: string]: ToolName} = {KeyB: 'bulldozer', KeyP: 'wire', KeyR
 
 // move: for as long as the key is down. grab: the left button moves the map
 export type KeyAction = {type: 'move', direction: Point} | {type: 'hold', tool: ToolName} |
-                        {type: 'step', by: number} | {type: 'grab'} | {type: 'leave'};
+                        {type: 'step', by: number} | {type: 'grab'} | {type: 'leave'} | {type: 'menu'};
 
 export function getKeyAction(code: string, doKeysMoveMap: boolean = DO_KEYS_MOVE_MAP): KeyAction | null {
   if (code in DIRECTIONS) {
@@ -41,8 +41,19 @@ export function getKeyAction(code: string, doKeysMoveMap: boolean = DO_KEYS_MOVE
     case 'KeyZ': return {by: -1, type: 'step'};
     case 'Space': return {type: 'grab'};
     case 'Escape': return {type: 'leave'};
+    case 'F10': return {type: 'menu'};
     default: return null;
   }
+}
+
+// What the Esc key can put an end to. aside: the window that can stay open. It goes before the rest if it has the focus
+export type Leavable = 'question' | 'menu' | 'window' | 'gift' | 'area' | 'aside' | 'inspection' | 'tool';
+const LEAVING_ORDER: Leavable[] = ['question', 'menu', 'window', 'gift', 'area', 'aside', 'inspection', 'tool'];
+
+// One thing each time. Null if there is nothing
+export function findWhatToLeave(present: {[name in Leavable]: boolean}, isAsideFocused: boolean): Leavable | null {
+  const found = LEAVING_ORDER.filter((name) => present[name])[0] || null;
+  return isAsideFocused && present.aside && found !== 'question' && found !== 'menu' && found !== 'window' ? 'aside' : found;
 }
 
 // Which way to go with these keys down. Diagonally, it is no faster than straight
@@ -68,6 +79,7 @@ export interface KeyListener {
   isListening(): boolean;
   // Returns false if there was nothing to leave, and the browser may use the key
   onLeave(): boolean;
+  onMenu(): void;
   onStepTool(by: number): void;
   onHoldTool(tool: ToolName): void;
   onReleaseTool(): void;
@@ -140,6 +152,10 @@ export class KeyControls {
     }
 
     e.preventDefault();
+    if (action.type === 'menu') {
+      this.listener.onMenu();
+      return;
+    }
     if (e.repeat || this.down.indexOf(e.code) !== -1) {
       return;
     }

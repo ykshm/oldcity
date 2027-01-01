@@ -14,8 +14,11 @@ import { ToolName } from './construction';
 // The first stands for finding out about places
 export type DesktopTool = 'query' | ToolName;
 
-export const DESKTOP_TOOLS: DesktopTool[] = ['bulldozer', 'query', 'road', 'rail', 'wire', 'park', 'residential', 'commercial',
-                                             'industrial', 'police', 'fire', 'stadium', 'coal', 'nuclear', 'port', 'airport'];
+export const DESKTOP_TOOLS: DesktopTool[] = ['bulldozer', 'query', 'wire', 'road', 'rail', 'residential', 'commercial',
+                                             'industrial', 'police', 'fire', 'park', 'stadium', 'coal', 'nuclear', 'port',
+                                             'airport'];
+// Those that come three in a row, as in the original game. Their names are short
+export const NARROW_TOOLS: DesktopTool[] = ['bulldozer', 'query', 'wire', 'residential', 'commercial', 'industrial'];
 
 // The colours around the place under the mouse, as in the original game or close to them
 const COLOURS: {[tool: string]: string} = {
