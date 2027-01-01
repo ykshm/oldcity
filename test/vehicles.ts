@@ -261,6 +261,30 @@ describe("vehicles and monsters", () => {
         });
     });
 
+    describe("a train", () => {
+
+        // That is a population of a little over 400, as the player sees it
+        it.each([[0, false], [11, false], [20, false], [21, true], [1000, true]])(
+            "should need a city of a certain size: %d", (totalPop, comes) => {
+                const limits = playDice();
+
+                manager.generateTrain({totalPop}, 40, 50);
+
+                // Small cities don't even roll the dice
+                expect(limits).toEqual(comes ? [25] : []);
+                expect(manager.getSprite(S.SPRITE_TRAIN) !== null).toBe(comes);
+            });
+
+        it("should come once in 26 times, and be the only one", () => {
+            const limits = playDice(1, 25, 0);
+            [false, false, true, true].forEach((comes) => {
+                manager.generateTrain({totalPop: 21}, 40, 50);
+                expect(manager.getSprite(S.SPRITE_TRAIN) !== null).toBe(comes);
+            });
+            expect(limits).toEqual([25, 25, 25]);
+        });
+    });
+
     describe("a monster", () => {
 
         it("should change its course instead of being joined by another one", () => {

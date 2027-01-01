@@ -162,7 +162,7 @@ SpriteManager.prototype.generatePlane = function(x, y) {
 
 
 SpriteManager.prototype.generateTrain = function(census, x, y) {
-  if (census.totalPop > 10 &&
+  if (census.totalPop > 20 &&
       this.getSprite(SpriteConstants.SPRITE_TRAIN) === null &&
       Random.getRandom(25) === 0)
     this.makeSprite(SpriteConstants.SPRITE_TRAIN,
