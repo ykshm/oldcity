@@ -12,12 +12,15 @@
 const KEY = 'oldcityPreferences';
 
 export type FontName = 'pixel' | 'smooth';
+// Which of the screens to use. See layout.ts
+export type LayoutSetting = 'auto' | 'mobile' | 'desktop';
 
 interface Values {
   hasGrid?: unknown;
   hasGifts?: unknown;
   hasSounds?: unknown;
   font?: unknown;
+  layout?: unknown;
 }
 
 function load(): Values {
@@ -65,6 +68,15 @@ export class Preferences {
 
   set font(value: FontName) {
     this.change({font: value});
+  }
+
+  get layout(): LayoutSetting {
+    const {layout} = this.values;
+    return layout === 'mobile' || layout === 'desktop' ? layout : 'auto';
+  }
+
+  set layout(value: LayoutSetting) {
+    this.change({layout: value});
   }
 
   private change(changed: Values) {
