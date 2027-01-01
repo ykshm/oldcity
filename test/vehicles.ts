@@ -107,6 +107,20 @@ describe("vehicles and monsters", () => {
             expect(limits[0]).toBe(5);
         });
 
+        it.each([[0, 0, -2, -34], [2020, 1700, 2018, 1666]])(
+            "should choose where to go from the map and its surroundings: %d, %d", (right, down, x, y) => {
+                manager.generatePlane(40, 50);
+                const plane = manager.getSprite(S.SPRITE_AIRPLANE);
+                plane.destX = plane.x;
+                plane.destY = plane.y;
+                const limits = playDice(right, down);
+
+                moveSprites();
+
+                expect(limits).toEqual([2020, 1700]);
+                expect([plane.destX, plane.destY]).toEqual([x, y]);
+            });
+
         it("should fly the same way with the same random numbers", () => {
             const fly = (seed: number) => {
                 clearSky();

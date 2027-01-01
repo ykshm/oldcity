@@ -70,8 +70,9 @@ AirplaneSprite.prototype.move = function(spriteCycle, disasterManager, blockMaps
   var absDist = SpriteUtils.absoluteDistance(this.x, this.y, this.destX, this.destY);
   if (absDist < 50) {
     // We're pretty close to the destination
-    this.destX = Random.getRandom(SpriteUtils.worldToPix(this.map.width)) + 8;
-    this.destY = Random.getRandom(SpriteUtils.worldToPix(this.map.height)) + 8;
+    // The next one may be up to 50 pixels off the map
+    this.destX = Random.getRandom(SpriteUtils.worldToPix(this.map.width) + 100) - 50 + HOT_X;
+    this.destY = Random.getRandom(SpriteUtils.worldToPix(this.map.height) + 100) - 50 + HOT_Y;
   }
 
   if (disasterManager.disastersEnabled) {
