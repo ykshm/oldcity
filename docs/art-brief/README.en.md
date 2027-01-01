@@ -175,9 +175,9 @@ Positions are pixels counted from the left and from the top (0 to 47), and all s
 
 - Layout: an angular building in the middle, about 30 pixels wide, with a large sign board above the front.
 - Colours: walls `r` and `B`. The sign is `k` with lights along its edge, as dots of `y` and `o`.
-- Roof: `d`, with one die on it (a square of 8×8 pixels in `w` with dots of `k`).
+- Sign: a large "777" of a slot machine on the front (three sevens in `r` on `w`). No die: it is hard to tell at the size of the game (decided by the owner on 2027-01-01).
 - Forecourt: a driveway in `m`, and a row of trees with dots of `y`. A road of 6 to 8 pixels to the bottom edge.
-- What sets it apart: the die on the roof and the sign with lights. Do not write anything on the sign. No names or marks of real places, and no people.
+- What sets it apart: the "777" sign and the lights along its edge. Do not write anything else. No names or marks of real places, and no people.
 
 ### `crab-statue` (statue of a crab)
 
