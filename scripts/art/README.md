@@ -53,6 +53,8 @@
 
 `images/tiles.png` には、12種類とも採用した絵(`art/gifts/accepted/<ID>.png`、2026-12-31)が入っている。銀行は、2027-01-01に、作業役が描いた絵(`art/gifts/trial/bank/bank-opus-b.png`、スクリプト `scripts/art/trial/draw_bank_b.py`)に置き換えた。カジノも同じ日に、作業役が描いた絵(`art/gifts/trial/casino/casino-opus-b.png`、`scripts/art/trial/draw_casino_b.py`)に置き換えた。仮の絵(`art/gifts/placeholder/`)は、どれも使っていない。
 
+時計塔の番号は、2027-01-01に 414〜422 から 1051〜1059 へ移した。414〜422 は、元のゲームの教会(画面では「学校」)が使うので、`gifts.json` には入れない。空きは 1060〜1087 の28枚。
+
 ## 採用の手順
 
 1. `check.py` と `preview.py` を実行し、見本を見る。
