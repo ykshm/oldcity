@@ -233,7 +233,12 @@ export class Overview {
         button.setAttribute('role', 'menuitemradio');
         button.setAttribute('data-kind', kind);
         button.tabIndex = -1;
-        button.addEventListener('pointerenter', () => button.focus());
+        // As in the menus
+        button.addEventListener('pointermove', () => {
+          if (document.activeElement !== button) {
+            button.focus();
+          }
+        });
         this.items.push(button);
         this.list.appendChild(button);
       });

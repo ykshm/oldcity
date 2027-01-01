@@ -157,8 +157,9 @@ export class MenuBar {
         const element = this.makeItem(item);
         element.tabIndex = -1;
         element.setAttribute('data-item', item.name);
-        element.addEventListener('pointerenter', () => {
-          if (isUsable(element)) {
+        // Not when it is entered: a mouse that rests where the list opens must not take over from the keys
+        element.addEventListener('pointermove', () => {
+          if (this.state.item !== index && isUsable(element)) {
             this.state = {...this.state, item: index};
             element.focus();
           }

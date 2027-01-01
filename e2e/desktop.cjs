@@ -657,6 +657,21 @@ async function checkMenus(browser, url) {
   const isClosed = !await isListShown() && await focused() === 'settings';
   await page.keyboard.press('Escape');
   check('menu keys: Esc closes the menu, then leaves the bar', isClosed && await focused() === null);
+  // A mouse that is where the list appears
+  await page.mouse.move(260, 150);
+  await page.keyboard.press('F10');
+  for (let i = 0; i < 4; i++)
+    await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await pause(200);
+  const isLeftToKeys = await focused() === 'budget' && await isListShown();
+  await page.mouse.move(262, 152);
+  const isFollowing = await focused() !== 'budget';
+  check('menu keys: a mouse only takes over if it moves', isLeftToKeys && isFollowing);
+  for (let i = 0; i < 2; i++)
+    await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   // The browser goes on from where it was, which is in the bar
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
