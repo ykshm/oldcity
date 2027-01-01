@@ -169,7 +169,7 @@ Positions are pixels counted from the left and from the top (0 to 47), and all s
 - Walls and roof: left wall `w`, front `l`. Four thick columns along the front. The roof is `d`, with a line of stone in `m` along its edge.
 - Entrance: the shape of a large round vault door in the middle (a ring of `m` with lines of `k`, about 8 pixels across).
 - Forecourt: a path in `m` (4 to 8 pixels wide) from the entrance to the bottom edge. Flower beds with dots of `y` at both sides.
-- What sets it apart: the round door and the thick columns. No currency signs and no marks of real banks. Do not repeat the wide steps and the gable of the library.
+- What sets it apart: the round door and the thick columns. The dollar sign "$" may be used (decided by the owner on 2027-01-01). No marks of real banks. Do not repeat the wide steps and the gable of the library.
 
 ### `casino`
 
