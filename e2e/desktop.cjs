@@ -920,8 +920,7 @@ const OVERLAYS = {
   traffic: ['trafficDensityMap', 2], fire: ['fireStationEffectMap', 8], police: ['policeStationEffectMap', 8], growth: ['rateOfGrowthMap', 8],
 };
 // From a copy, as reading the canvas itself would change how the browser draws it
-const readOverview = `(() => {
-  const canvas = document.getElementById('overviewCanvas');
+const readCanvas = `((canvas) => {
   const copy = document.createElement('canvas');
   copy.width = canvas.width;
   copy.height = canvas.height;
@@ -930,7 +929,7 @@ const readOverview = `(() => {
   return context.getImageData(0, 0, copy.width, copy.height).data;
 })`;
 const compareOverview = (page, kind) => page.evaluate(([[name, size], isGrowth, offset, read]) => {
-  const data = eval(read)();
+  const data = eval(read)(document.getElementById('overviewCanvas'));
   const blocks = window.oldCity.city.simulation.blockMaps[name];
   const colours = isGrowth ? ['255,0,0', '255,127,0', '0,160,0', '0,255,0'] : ['191,191,191', '255,255,0', '255,127,0', '255,0,0'];
   let wrong = 0, marked = 0;
@@ -946,18 +945,18 @@ const compareOverview = (page, kind) => page.evaluate(([[name, size], isGrowth, 
         wrong++;
     }
   return {marked, wrong};
-}, [OVERLAYS[kind], kind === 'growth', kind === 'pollution' ? 10 : 0, readOverview]);
+}, [OVERLAYS[kind], kind === 'growth', kind === 'pollution' ? 10 : 0, readCanvas]);
 
 const overviewState = (page) => page.evaluate((read) => {
   const canvas = document.getElementById('overviewCanvas');
-  const data = eval(read)();
+  const data = eval(read)(document.getElementById('overviewCanvas'));
   let sum = 0;
   for (let i = 0; i < data.length; i += 4)
     sum = (sum * 31 + data[i] * 7 + data[i + 1] * 3 + data[i + 2]) % 1000000007;
   const box = (id) => document.getElementById(id).getBoundingClientRect().toJSON();
   return {frame: box('overviewFrame'), isShown: canvas.getBoundingClientRect().width > 0, map: box('overviewMap'), panel: box('overview'),
           kind: document.getElementById('overviewKind').textContent, legend: document.getElementById('overviewLegend').innerText.split(/\s+/).join(' '), sum};
-}, readOverview);
+}, readCanvas);
 const findOverviewFaults = (page) => page.evaluate(() => {
   const faults = [];
   const panel = document.getElementById('overview').getBoundingClientRect();
@@ -1318,7 +1317,327 @@ async function checkGraph(browser, url) {
     await fits(`${width}x${height}`);
     await picture(page, `desktop-graph-${width}`);
   }
+
+  // What was chosen
+  await page.locator('#graphWindow .choice button').nth(1).click();
+  await page.locator('.graphSwitch[data-series="crime"]').click();
+  await page.locator('.graphSwitch[data-series="money"]').click();
+  await page.reload();
+  await page.locator('#continueButton').click();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  await page.locator('#openGraph').click();
+  await isOpen(page, 'graph', 'graphWindow');
+  now = await graph();
+  check('graph: the range and the lines are still those that were chosen', now.crime === null && now.money === null && now.home !== null &&
+        await page.locator('#graphWindow .choice button').nth(1).getAttribute('aria-checked') === 'true' &&
+        await page.locator('.graphSwitch[aria-checked="false"]').count() === 2);
   await finish(s, 'graph');
+}
+
+
+// The window of a first screen: in the middle, with all of its texts in view
+const findStartFaults = (page, id) => page.evaluate((i) => {
+  const faults = [];
+  const f = document.getElementById(i).getBoundingClientRect();
+  if (Math.abs(f.left + f.right - innerWidth) > 2 || Math.abs(f.top + f.bottom - innerHeight) > 2)
+    faults.push('it is not in the middle');
+  if (f.left < 0 || f.top < 0)
+    faults.push('it is too large');
+  const boxes = [];
+  for (const e of document.querySelectorAll(`#${i} *`)) {
+    if (e.children.length > 0 || e.textContent.trim() === '' || e.getBoundingClientRect().width === 0 || e.closest('#newCityBack'))
+      continue;
+    if (parseFloat(getComputedStyle(e).fontSize) < 12)
+      faults.push(`"${e.textContent}" is too small`);
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const r = range.getBoundingClientRect();
+    const b = (e.closest('button') || e.parentElement).getBoundingClientRect();
+    if (r.left < b.left || r.right > b.right || r.top < b.top || r.bottom > b.bottom || r.right > f.right || r.bottom > f.bottom)
+      faults.push(`"${e.textContent}" does not fit`);
+    for (const [text, o] of boxes)
+      if (r.left < o.right && o.left < r.right && r.top < o.bottom - 2 && o.top < r.bottom - 2)
+        faults.push(`"${e.textContent}" overlaps "${text}"`);
+    boxes.push([e.textContent, r]);
+  }
+  return faults;
+}, id);
+const SIZES = [[960, 540], [1920, 1080], [1280, 800]];
+
+async function checkStart(browser, url) {
+  const s = await openDesktop(browser, url, LAPTOP);
+  const {page} = s;
+  const backdrop = () => page.evaluate((read) => {
+    const canvas = document.getElementById('startBackdrop');
+    const data = eval(read)(canvas);
+    let empty = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i] + data[i + 1] + data[i + 2] === 0)
+        empty++;
+    return {width: canvas.width, height: canvas.height, empty: empty / (data.length / 4)};
+  }, readCanvas);
+  const colour = (id) => page.evaluate((i) => getComputedStyle(document.getElementById(i)).backgroundColor, id);
+  const preview = () => page.evaluate(() => document.getElementById('newCityMap').toDataURL());
+  const grey = 'rgb(191, 191, 191)';
+
+  check('start: a grey window in front of a map', await layout(page) === 'desktop' && await colour('startContent') === grey &&
+        await page.locator('#continueButton').isHidden() && await page.locator('#aboutLink').isVisible());
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({width, height});
+    await pause(100);
+    const {empty, ...size} = await backdrop();
+    const faults = await findStartFaults(page, 'startContent');
+    check(`start: ${width}x${height}`, faults.length === 0 && size.width === width && size.height === height && empty < 0.1,
+          faults.join('; ') + JSON.stringify({empty, ...size}));
+    await picture(page, `desktop-start-${width}`);
+  }
+
+  // The size of the window decides here, too
+  await page.setViewportSize({width: 700, height: 700});
+  await page.waitForFunction(() => document.documentElement.dataset.layout === 'mobile', null, {timeout: 5000});
+  check('start: in a small window, it is that for phones', await colour('startContent') !== grey &&
+        await page.locator('#startBackdrop').isHidden() && (await page.locator('#newCityButton').boundingBox()).height >= 52);
+  await picture(page, 'desktop-start-as-phone');
+  await page.locator('#newCityButton').click();
+  check('start: so is the next one', (await box2(page, 'newCityContent')).height > 500 && await page.locator('#newCityCancel').isHidden());
+  await page.setViewportSize({width: 1280, height: 800});
+  await page.waitForFunction(() => document.documentElement.dataset.layout === 'desktop', null, {timeout: 5000});
+  check('start: and back again, in the middle of it', await colour('newCityFrame') === grey && (await backdrop()).width === 1280);
+  await page.keyboard.press('Escape');
+  check('new city: Esc leads back', await page.locator('#newCityScreen').isHidden() && await page.locator('#newCityButton').isVisible());
+
+  await page.locator('#newCityButton').click();
+  check('new city: one window at a time, with the name to be typed', await page.locator('#newCityButton').isHidden() &&
+        await page.evaluate(() => document.activeElement.id) === 'cityName');
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({width, height});
+    await pause(100);
+    const faults = await findStartFaults(page, 'newCityFrame');
+    const map = await box2(page, 'newCityMap');
+    const wanted = {960: 360, 1280: 480, 1920: 720}[width];
+    check(`new city: ${width}x${height}`, faults.length === 0 && near(map.width - 4, wanted, 0.1) && near(map.height - 4, wanted / 1.2, 0.1),
+          faults.join('; ') + map.width);
+    await picture(page, `desktop-new-city-${width}`);
+  }
+  const first = await preview();
+  await page.locator('#anotherMapButton').click();
+  const second = await preview();
+  check('new city: another map', first !== second && second.length > 1000);
+  for (const id of ['newCityBack', 'newCityCancel']) {
+    await page.locator('#' + id).click();
+    const isBack = await page.locator('#newCityButton').isVisible();
+    await page.locator('#newCityButton').click();
+    check(`new city: ${id} leads back`, isBack);
+  }
+  await page.locator('#levels button').nth(1).click();
+  await page.keyboard.press('Tab');
+  await page.locator('#cityName').selectText();
+  await page.keyboard.type('Green');
+  const isLand = await page.evaluate((read) => {
+    const canvas = document.getElementById('newCityMap');
+    const data = eval(read)(canvas);
+    const size = canvas.width / 120;
+    window.chosenMap = [];
+    for (let y = 0; y < 100; y++)
+      for (let x = 0; x < 120; x++) {
+        const at = (Math.floor((y + 0.5) * size) * canvas.width + Math.floor((x + 0.5) * size)) * 4;
+        window.chosenMap.push(data[at + 2] > data[at] && data[at + 2] > data[at + 1]);
+      }
+    return window.chosenMap.filter((isWater) => !isWater).length;
+  }, readCanvas);
+  await page.locator('#startCityButton').click();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  const same = await page.evaluate(() => window.chosenMap.filter((isWater, i) => {
+    const value = window.oldCity.city.map.getTileValue(i % 120, Math.floor(i / 120));
+    return isWater === (value >= 2 && value <= 4);
+  }).length / 12000);
+  const {funds} = await state(page);
+  check('new city: begins with what was chosen', funds === 10000 && await text(page, 'cityLabel') === 'Green' && same > 0.95 && isLand > 0,
+        `${funds}, ${same}`);
+  check('new city: the pictures of the first screens are gone', await page.evaluate(() =>
+    ['startBackdrop', 'newCityMap', 'savedMap'].every((id) => document.getElementById(id).width === 0)));
+
+  // From the game, and with something to lose
+  await buildTown(page);
+  await look(page, 60, 45);
+  await page.evaluate(() => { window.oldCity.hasUnsavedChanges = true; window.oldCity.save(); });
+  await page.locator('[data-menu="city"]').click();
+  await page.locator('[data-item="newCity"]').click();
+  check('new city: in front of the game', await page.locator('#palette').isVisible() && await colour('newCityFrame') === grey);
+  const since = await getTime(page);
+  await page.locator('#startCityButton').click();
+  const isAsked = await page.locator('#confirmation').isVisible();
+  await pause(450);
+  await page.keyboard.press('Escape');
+  const isStill = await page.locator('#confirmation').isHidden() && await page.locator('#newCityScreen').isVisible();
+  await page.keyboard.press('Escape');
+  check('new city: Esc answers no, then leads back to the game', isAsked && isStill && await page.locator('#newCityScreen').isHidden() &&
+        await text(page, 'cityLabel') === 'Green' && await getTime(page) - since < 4);
+  await choose(page, 'road');
+  check('new city: the game can be used again', (await state(page)).tool === 'road');
+
+  await page.reload();
+  await page.locator('#continueButton').waitFor();
+  await pause(200);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({width, height});
+    await pause(100);
+    const faults = await findStartFaults(page, 'startContent');
+    const summary = await text(page, 'continueSummary');
+    check(`start with a city: ${width}x${height}`, faults.length === 0 && summary.includes('Green') && summary.includes('$10,000') &&
+          (await box2(page, 'savedMap')).width === 244, faults.join('; '));
+    await picture(page, `desktop-start-city-${width}`);
+  }
+  await page.locator('#continueButton').click();
+  await page.waitForFunction(() => window.oldCity !== undefined);
+  check('start with a city: goes on with it', await text(page, 'cityLabel') === 'Green' && await layout(page) === 'desktop' &&
+        isRoad(await tile(page, 50, 27)));
+  await finish(s, 'start');
+
+  // Chosen by the player, with and without room
+  for (const [setting, width, expected] of [['mobile', 1280, 'mobile'], ['desktop', 500, 'desktop']]) {
+    const other = await openDesktop(browser, url, {width, height: 700, scale: 1}, {storageState: {cookies: [], origins: [{
+      origin: url.slice(0, -1), localStorage: [{name: 'oldcityPreferences', value: JSON.stringify({layout: setting})}]}]}});
+    const isRight = await layout(other.page) === expected;
+    await other.page.locator('#newCityButton').click();
+    await other.page.locator('#startCityButton').click();
+    await other.page.waitForFunction(() => window.oldCity !== undefined);
+    check(`start: ${setting}, if the player chose it`, isRight && await layout(other.page) === expected);
+    await finish(other, `start ${setting}`);
+  }
+}
+
+
+async function checkEdge(browser, url) {
+  const s = await openDesktop(browser, url, LAPTOP);
+  const {page} = s;
+  await found(page);
+  await clear(page);
+  const {width, height} = await state(page);
+  const right = LEFT + width;
+  const bottom = TOP + height;
+  const begin = async (tool) => {
+    await page.evaluate(() => window.oldCity.city.simulation.budget.setFunds(20000));
+    await choose(page, tool);
+    await look(page, 60, 50);
+    await page.mouse.move(700, 300);
+    return state(page);
+  };
+  const rest = async (ms) => {
+    const from = await state(page);
+    const time = Date.now();
+    await pause(ms);
+    const to = await state(page);
+    return {x: to.x - from.x, y: to.y - from.y, time: Date.now() - time};
+  };
+
+  // Each of the edges
+  for (const [name, x, y, dx, dy] of [['right', right - 10, 300, 1, 0], ['left', LEFT + 10, 300, -1, 0], ['top', 700, TOP + 10, 0, -1],
+                                      ['bottom', 700, bottom - 10, 0, 1], ['outside', 700, TOP - 20, 0, -1]]) {
+    await begin('road');
+    await page.mouse.down();
+    await page.mouse.move(x, y, {steps: 8});
+    const moved = await rest(500);
+    const along = moved.x * dx + moved.y * dy;
+    await page.mouse.up();
+    await frames(page);
+    const after = await rest(200);
+    check(`edge: ${name}: the map moves that way, not too fast, until the button goes up`, along > 60 && along < moved.time * 0.3 + 60 &&
+          near(moved.x * dy + moved.y * dx, 0, 0.01) && near(after.x, 0, 0.01) && near(after.y, 0, 0.01), JSON.stringify([moved, after]));
+  }
+
+  // One road, without gaps
+  await clear(page);
+  const before = await begin('road');
+  await moveTo(page, 60, 50);
+  await page.mouse.down();
+  const {y} = await page.evaluate(() => window.oldCity.mouse.point);
+  await page.mouse.move(right - 5, y + TOP, {steps: 8});
+  await pause(1500);
+  await picture(page, 'desktop-edge');
+  await page.mouse.up();
+  const now = await state(page);
+  const roads = await page.evaluate(() => {
+    const line = [];
+    for (let x = 60; x < 120; x++)
+      line.push(window.oldCity.city.map.getTileValue(x, 50));
+    return line;
+  });
+  const length = roads.findIndex((v) => !isRoad(v));
+  const inView = Math.floor((before.x + width) / 32) - 60;
+  check('edge: the road goes on with the map, without gaps', length > inView + 5 && roads.slice(length).every((v) => v === 0) &&
+        now.funds === 20000 - length * 10, `${length}, ${inView}, ${now.funds}`);
+
+  // An area
+  const start = await begin('bulldozer');
+  await page.keyboard.down('Shift');
+  await page.mouse.down();
+  await page.mouse.move(1000, bottom - 5, {steps: 5});
+  await pause(700);
+  await frames(page);
+  const marked = await page.evaluate(() => {
+    const {plan, start: from} = window.oldCity.placement;
+    return {from, isMarked: plan !== null};
+  });
+  const held = await state(page);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  check('edge: an area to bulldoze, too', held.y - start.y > 60 && marked.isMarked && near(held.x, start.x, 0.01), `${held.y - start.y}`);
+
+  // When nothing is drawn
+  for (const [name, tool, isDown] of [['no button down', 'road', false], ['asking', 'query', true], ['a police station', 'police', true]]) {
+    await begin(tool);
+    if (isDown)
+      await page.mouse.down();
+    await page.mouse.move(right - 5, 300, {steps: 5});
+    const moved = await rest(300);
+    if (isDown)
+      await page.mouse.up();
+    check(`edge: stays where it is: ${name}`, moved.x === 0 && moved.y === 0);
+  }
+  await begin('road');
+  await page.mouse.move(right - 10, 400);
+  await page.mouse.down();
+  const moved = await rest(300);
+  await page.mouse.up();
+  check('edge: stays where it is: a press right there', moved.x === 0 && moved.y === 0 && (await state(page)).funds === 19990);
+  await finish(s, 'edge');
+}
+
+
+async function checkControls(browser, url) {
+  const s = await openDesktop(browser, url, LAPTOP);
+  const {page} = s;
+  await found(page);
+  await clear(page);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({width, height});
+    await pause(450);
+    await page.locator('[data-menu="game"]').click();
+    await page.locator('[data-item="controls"]').click();
+    const isShown = await isOpen(page, 'controls', 'controlsWindow');
+    const faults = await findWindowFaults(page);
+    const r = await box2(page, 'controlsWindow');
+    const isWhole = await page.evaluate(() => {
+      const body = document.querySelector('#controlsWindow .windowBody');
+      return body.scrollHeight <= body.clientHeight;
+    });
+    check(`controls: ${width}x${height}: all of it is in view`, isShown && isWhole && faults.length === 0 && r.left >= 0 && r.top >= 0 &&
+          r.right <= width && r.bottom <= height, faults.join('; '));
+    await picture(page, `desktop-controls-${width}`);
+    if (width !== 1280)
+      await page.keyboard.press('Escape');
+  }
+  const words = await text(page, 'controlsWindow');
+  check('controls: name the mouse and the keys', ['W A S D', 'スペース', 'Shift', 'ホイール', 'Esc', 'F10'].every((word) => words.includes(word)));
+  await choose(page, 'road');
+  await look(page, 60, 50);
+  await clickAt(page, 50, 52);
+  check('controls: can be tried with the window open', isRoad(await tile(page, 50, 52)) && await page.locator('#controlsWindow').isVisible());
+  await page.keyboard.press('Escape');
+  check('controls: Esc closes it', await page.locator('#controlsWindow').isHidden() && (await state(page)).tool === 'road');
+  await finish(s, 'controls');
 }
 
 
@@ -1480,8 +1799,11 @@ async function checkSharpScreen(browser, url) {
 
 run(async (browser, url) => {
   console.log(`Font: ${FONT}`);
+  await checkStart(browser, url);
   await checkChoice(browser, url);
   await checkBuilding(browser, url);
+  await checkEdge(browser, url);
+  await checkControls(browser, url);
   await checkMap(browser, url);
   await checkWindows(browser, url);
   await checkMenus(browser, url);
