@@ -262,9 +262,9 @@ var residentialFound = function(map, x, y, simData) {
     // 81.8% of them are above -20880, so nearly 82% of the time, we will never take this branch.
     // Thus, there's approximately a 9% chance that the value will be in the range, and we *might* grow.
     if (zoneScore > -350 && (zoneScore - 26380) > Random.getRandom16Signed()) {
-      // If this zone is empty, and residential demand is strong, we might make a hospital
+      // If this zone is empty, and residential demand is strong, we might make a hospital or a church
       if (population === 0 && Random.getChance(3)) {
-        makeHospital(map, x, y, simData, zonePower);
+        makeHospitalOrChurch(map, x, y, simData, zonePower);
         return;
       }
 
@@ -289,11 +289,18 @@ var residentialFound = function(map, x, y, simData) {
 };
 
 
-var makeHospital = function(map, x, y, simData, zonePower) {
+var makeHospitalOrChurch = function(map, x, y, simData, zonePower) {
   // We only build a hospital if the population requires it
   if (simData.census.needHospital > 0) {
     ZoneUtils.putZone(map, x, y, TileValues.HOSPITAL, zonePower);
     simData.census.needHospital = 0;
+    return;
+  }
+
+  // The church of the original. This game shows it as a school (decided by the owner on 2027-01-01)
+  if (simData.census.needChurch > 0) {
+    ZoneUtils.putZone(map, x, y, TileValues.CHURCH, zonePower);
+    simData.census.needChurch = 0;
     return;
   }
 };
@@ -310,11 +317,24 @@ var hospitalFound = function(map, x, y, simData) {
 };
 
 
+var churchFound = function(map, x, y, simData) {
+  simData.census.churchPop += 1;
+
+  // As for a hospital. Like the repairs below, just as in the original's DoHospChur
+  if (simData.census.needChurch === -1) {
+    if (Random.getRandom(20) === 0)
+      ZoneUtils.putZone(map, x, y, TileValues.FREEZ, map.getTile(x, y).isPowered());
+  }
+};
+
+
 var Residential = {
   registerHandlers: function(mapScanner, repairManager) {
     mapScanner.addAction(TileUtils.isResidentialZone, residentialFound);
     mapScanner.addAction(TileValues.HOSPITAL, hospitalFound);
     repairManager.addAction(TileValues.HOSPITAL, 15, 3);
+    mapScanner.addAction(TileValues.CHURCH, churchFound);
+    repairManager.addAction(TileValues.CHURCH, 15, 3);
   },
   getZonePopulation: getZonePopulation
 };

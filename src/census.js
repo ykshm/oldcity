@@ -128,6 +128,14 @@ Census.prototype.take10Census = function(budget) {
   else if (this.hospitalPop === resPopScaled)
     this.needHospital = 0;
 
+  // The church of the original, judged in the same way. This game shows it as a school
+  if (this.churchPop < resPopScaled)
+    this.needChurch = 1;
+  else if (this.churchPop > resPopScaled)
+    this.needChurch = -1;
+  else if (this.churchPop === resPopScaled)
+    this.needChurch = 0;
+
   this.changed = true;
 };
 
