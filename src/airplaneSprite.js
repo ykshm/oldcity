@@ -61,15 +61,14 @@ AirplaneSprite.prototype.move = function(spriteCycle, disasterManager, blockMaps
       }
       this.frame = frame;
     } else {
-      var d = SpriteUtils.getDir(this.x, this.y, this.destX, this.destY);
+      var d = this.spriteManager.getDir(this.x, this.y, this.destX, this.destY);
       frame = SpriteUtils.turnTo(frame, d);
       this.frame = frame;
     }
   }
 
-  var absDist = SpriteUtils.absoluteDistance(this.x, this.y, this.destX, this.destY);
-  if (absDist < 50) {
-    // We're pretty close to the destination
+  if (this.spriteManager.lastDistance < 50) {
+    // We're pretty close to the destination, or something else was to its own, see SpriteManager.getDir
     // The next one may be up to 50 pixels off the map
     this.destX = Random.getRandom(SpriteUtils.worldToPix(this.map.width) + 100) - 50 + HOT_X;
     this.destY = Random.getRandom(SpriteUtils.worldToPix(this.map.height) + 100) - 50 + HOT_Y;

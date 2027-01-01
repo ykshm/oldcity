@@ -83,9 +83,9 @@ MonsterSprite.prototype.move = function(spriteCycle, disasterManager, blockMaps)
     else
       frame--;
 
-    var absDist = SpriteUtils.absoluteDistance(this.x, this.y, this.destX, this.destY);
+    this.spriteManager.getDir(this.x, this.y, this.destX, this.destY);
 
-    if (absDist < 60) {
+    if (this.spriteManager.lastDistance < 60) {
       if (this.flag === 0) {
         this.flag = 1;
         this.destX = this.origX;
@@ -98,7 +98,7 @@ MonsterSprite.prototype.move = function(spriteCycle, disasterManager, blockMaps)
     }
 
     // Perhaps switch to a cardinal direction
-    dir = SpriteUtils.getDir(this.x, this.y, this.destX, this.destY);
+    dir = this.spriteManager.getDir(this.x, this.y, this.destX, this.destY);
     dir = Math.floor((dir - 1) / 2);
 
     if (dir !== currentDir && Random.getChance(10)) {

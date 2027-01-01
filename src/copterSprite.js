@@ -67,8 +67,8 @@ CopterSprite.prototype.move = function(spriteCycle, disasterManager, blockMaps) 
     }
 
     // If near destination, let's get her on the ground
-    var absDist = SpriteUtils.absoluteDistance(this.x, this.y, this.origX, this.origY);
-    if (absDist < 30) {
+    this.spriteManager.getDir(this.x, this.y, this.origX, this.origY);
+    if (this.spriteManager.lastDistance < 30) {
       this.frame = 0;
       return;
     }
@@ -90,7 +90,7 @@ CopterSprite.prototype.move = function(spriteCycle, disasterManager, blockMaps) 
   var frame = this.frame;
 
   if ((spriteCycle & 3) === 0) {
-    var dir = SpriteUtils.getDir(this.x, this.y, this.destX, this.destY);
+    var dir = this.spriteManager.getDir(this.x, this.y, this.destX, this.destY);
     frame = SpriteUtils.turnTo(frame, dir);
     this.frame = frame;
   }

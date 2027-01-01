@@ -277,8 +277,8 @@ const EXPECTED_MAPS: {[seed: number]: string} = {
     12: "b2f88f3e",
 };
 
-// The lines from the crash on were recorded again on 2026-12-31: planes come down where they do in the original. Before
-// that, the same was done for the last one: woods no longer catch random fires
+// The lines from the monster on were recorded again on 2027-01-01: sprites move in the order of the original, and so get
+// other random numbers
 const EXPECTED_SCENARIO: string[] = [
     "new map: 1900/1, funds 20000, pop 0, score 500, traffic 0, tiles 7c473cd0, state ac1d2b80",
     "zones built: 1900/1, funds 216702, pop 0, score 500, traffic 0, tiles da124024, state 07eadfe2",
@@ -291,15 +291,15 @@ const EXPECTED_SCENARIO: string[] = [
     "services, year 6: 1909/1, funds 196029, pop 23860, score 431, traffic 3576, tiles a8e3bb4a, state 23295cd1",
     "manual budget: 1912/1, funds 198834, pop 15420, score 248, traffic 1784, tiles bc6201f1, state ba019be2",
     "loaded copy: 1914/1, funds 199218, pop 21180, score 411, traffic 678, tiles 0e804cb7, state 0a087727",
-    "monster: 1912/7, funds 198834, pop 15420, score 248, traffic 326, tiles cc4b14e6, state c7673113",
-    "tornado: 1913/1, funds 199018, pop 19060, score 374, traffic 352, tiles 7cdf199c, state 567d6a2e",
-    "fire: 1913/7, funds 199018, pop 21860, score 374, traffic 512, tiles e5ebcb6f, state 90783a7a",
-    "flood: 1914/1, funds 199263, pop 21660, score 343, traffic 266, tiles b5d54332, state 57513971",
-    "crash: 1914/7, funds 199263, pop 21700, score 343, traffic 358, tiles bbf5ffe3, state d4fd2a4b",
-    "meltdown: 1915/1, funds 199398, pop 19020, score 175, traffic 26, tiles 383ac58f, state 03e1fe0f",
-    "random disasters 1: 1920/1, funds 199133, pop 5800, score 26, traffic 0, tiles fddd10f5, state ef66d36e",
-    "random disasters 2: 1925/1, funds 198081, pop 2560, score 28, traffic 0, tiles 1610843e, state 81e93eaa",
-    "random disasters 3: 1930/1, funds 196985, pop 2080, score 35, traffic 0, tiles 2d11a133, state adc38b84",
+    "monster: 1912/7, funds 198834, pop 15220, score 248, traffic 1792, tiles fd6408b2, state e42750aa",
+    "tornado: 1913/1, funds 198931, pop 18500, score 372, traffic 1728, tiles 802b5b68, state db2d2f29",
+    "fire: 1913/7, funds 198931, pop 17520, score 372, traffic 572, tiles d30e14f8, state 32979ca1",
+    "flood: 1914/1, funds 199018, pop 16460, score 352, traffic 1844, tiles a433b04c, state 885a13be",
+    "crash: 1914/7, funds 199018, pop 20820, score 352, traffic 1316, tiles b8fe4526, state 073858fe",
+    "meltdown: 1915/1, funds 199134, pop 18720, score 178, traffic 56, tiles 923ddd78, state 01dff9c5",
+    "random disasters 1: 1920/1, funds 198496, pop 5080, score 29, traffic 0, tiles f182b8d0, state e43c02e1",
+    "random disasters 2: 1925/1, funds 197399, pop 2680, score 24, traffic 0, tiles 37493445, state c2d91e7a",
+    "random disasters 3: 1930/1, funds 196266, pop 2080, score 27, traffic 0, tiles 8f8b15c8, state aa49c9a4",
     'built: {"coal":1,"nuclear":3,"road":342,"residential":98,"commercial":36,"industrial":56,"rail":144,' +
     '"wire":98,"police":1,"fire":1,"stadium":1,"port":1,"airport":1,"park":20,"bulldozer":2}',
     'messages: Blackouts reported; Fire station needed; Fire station needs funding; Fire!;' +

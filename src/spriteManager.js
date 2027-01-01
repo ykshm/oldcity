@@ -30,6 +30,7 @@ var SpriteManager = EventEmitter(function(map) {
   this.spriteList = [];
   this.map = map;
   this.spriteCycle = 0;
+  this.lastDistance = 0;
 });
 
 
@@ -73,6 +74,14 @@ SpriteManager.prototype.getSpritesInView = function(startX, startY, pixelWidth, 
 };
 
 
+// As in the original, the distance to the destination is measured along with the direction, and there is only one record of
+// it. An airplane that hasn't measured its own in this step thus goes by the last one that any sprite has measured
+SpriteManager.prototype.getDir = function(orgX, orgY, destX, destY) {
+  this.lastDistance = SpriteUtils.absoluteDistance(orgX, orgY, destX, destY);
+  return SpriteUtils.getDir(orgX, orgY, destX, destY);
+};
+
+
 SpriteManager.prototype.moveObjects = function(simData) {
   var disasterManager = simData.disasterManager;
   var blockMaps = simData.blockMaps;
@@ -81,7 +90,8 @@ SpriteManager.prototype.moveObjects = function(simData) {
 
   var list = this.spriteList.slice();
 
-  for (var i = 0, l = list.length; i < l; i++) {
+  // As in the original, the latest comes first. This decides whose distance is the last one measured
+  for (var i = list.length - 1; i >= 0; i--) {
     var sprite = list[i];
 
     if (sprite.frame === 0)

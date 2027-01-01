@@ -121,11 +121,91 @@ describe("vehicles and monsters", () => {
                 expect([plane.destX, plane.destY]).toEqual([x, y]);
             });
 
+        // Clear of everything else, and not about to measure anything
+        const makePlane = () => {
+            const plane = manager.makeSprite(S.SPRITE_AIRPLANE, 800, 800);
+            plane.frame = 3;
+            manager.spriteCycle = 5;
+            return plane;
+        };
+
+        it("should go by the distance at the last time it chose a direction", () => {
+            const plane = makePlane();
+            plane.destX = 840;
+            manager.lastDistance = 1000;
+            const limits = playDice();
+
+            // It passes the destination without noticing
+            moveSprites(4);
+            expect(limits).toEqual([]);
+            expect(plane.destX).toBe(840);
+
+            // Cycle 10 is the next time. After that, it chooses again in each step until it measures once more
+            plane.destX = plane.x + 40;
+            moveSprites(5);
+            expect(limits.length).toBe(10);
+            plane.destX = plane.x + 1000;
+            moveSprites(5);
+            expect(limits.length).toBe(10);
+        });
+
+        it("should choose where to go in its first step if nothing was measured before", () => {
+            manager.generatePlane(40, 50);
+            const limits = playDice();
+
+            moveSprites();
+
+            expect(limits.length).toBe(2);
+        });
+
+        it("should be misled by the distance that others have measured", () => {
+            const plane = makePlane();
+            plane.destX = plane.destY = 0;
+            manager.lastDistance = 1000;
+            const copter = manager.makeSprite(S.SPRITE_HELICOPTER, 200, 200);
+            copter.destX = copter.x;
+            copter.destY = copter.y + 10;
+            const limits = playDice();
+
+            // A helicopter measures in cycle 8, and comes first because it is newer
+            moveSprites(2);
+            expect(limits).toEqual([]);
+            moveSprites(1);
+            expect(limits.length).toBe(2);
+        });
+
+        it("should not hear of the distance of what comes after it until the next step", () => {
+            const copter = manager.makeSprite(S.SPRITE_HELICOPTER, 200, 200);
+            copter.destX = copter.x;
+            copter.destY = copter.y + 10;
+            makePlane();
+            manager.lastDistance = 1000;
+            const limits = playDice();
+
+            moveSprites(3);
+            expect(limits).toEqual([]);
+            moveSprites(1);
+            expect(limits.length).toBe(2);
+        });
+
+        it("should be misled by a monster as well", () => {
+            makePlane();
+            manager.lastDistance = 1000;
+            const monster = manager.makeSprite(S.SPRITE_MONSTER, 200, 200);
+            monster.destX = monster.destY = 205;
+            const limits = playDice();
+
+            moveSprites();
+
+            expect(manager.lastDistance).toBeLessThan(60);
+            expect(limits).toContain(2020);
+        });
+
         it("should fly the same way with the same random numbers", () => {
             const fly = (seed: number) => {
                 clearSky();
                 seedRandom(seed);
-                manager.spriteCycle = 0;
+                manager.spriteCycle = manager.lastDistance = 0;
                 manager.generatePlane(20, 50);
                 const plane = manager.getSprite(S.SPRITE_AIRPLANE);
                 const path: string[] = [];
