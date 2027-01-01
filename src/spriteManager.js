@@ -13,7 +13,7 @@
 
 import { AirplaneSprite, HOT_X as AIRPLANE_HOT_X, HOT_Y as AIRPLANE_HOT_Y } from './airplaneSprite.js';
 import { BoatSprite } from './boatSprite.js';
-import { CopterSprite } from './copterSprite.js';
+import { CENTRE_X as COPTER_CENTRE_X, CopterSprite } from './copterSprite.js';
 import { EventEmitter } from './eventEmitter.js';
 import { ExplosionSprite } from './explosionSprite.js';
 import * as Messages from './messages.ts';
@@ -244,8 +244,8 @@ SpriteManager.prototype.generateCopter = function(x, y) {
     return;
 
   this.makeSprite(SpriteConstants.SPRITE_HELICOPTER,
-                  SpriteUtils.worldToPix(x),
-                  SpriteUtils.worldToPix(y));
+                  SpriteUtils.worldToPix(x) + COPTER_CENTRE_X,
+                  SpriteUtils.worldToPix(y) + 30);
 };
 
 

@@ -18,6 +18,10 @@ import { Random } from './random.ts';
 import { SPRITE_HELICOPTER, SPRITE_MONSTER, SPRITE_TORNADO } from './spriteConstants.ts';
 import { SpriteUtils } from './spriteUtils.js';
 
+// Here, x and y are the centre of the picture, which is also where traffic is looked for. In the original, they belong to
+// a point this far to the west
+export const CENTRE_X = 48;
+
 function CopterSprite(map, spriteManager, x, y) {
   this.init(SPRITE_HELICOPTER, map, spriteManager, x, y);
   this.width = 32;
@@ -26,9 +30,9 @@ function CopterSprite(map, spriteManager, x, y) {
   this.yOffset = -16;
   this.frame = 5;
   this.count = 1500;
-  this.destX = Random.getRandom(SpriteUtils.worldToPix(map.width)) + 8;
-  this.destY = Random.getRandom(SpriteUtils.worldToPix(map.height)) + 8;
-  this.origX = x;
+  this.destX = Random.getRandom(SpriteUtils.worldToPix(map.width) - 1) + CENTRE_X;
+  this.destY = Random.getRandom(SpriteUtils.worldToPix(map.height) - 1);
+  this.origX = x - 30;
   this.origY = y;
 }
 

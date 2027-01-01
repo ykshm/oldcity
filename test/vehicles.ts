@@ -223,6 +223,44 @@ describe("vehicles and monsters", () => {
         });
     });
 
+    describe("a helicopter", () => {
+
+        it.each([[0, 0, 48, 0], [1919, 1599, 1967, 1599]])(
+            "should appear and choose where to go as in the original: %d, %d", (right, down, x, y) => {
+                const limits = playDice(right, down);
+
+                manager.generateCopter(40, 50);
+
+                const copter = manager.getSprite(S.SPRITE_HELICOPTER);
+                expect([copter.x, copter.y]).toEqual([40 * 16 + 48, 50 * 16 + 30]);
+                expect([copter.destX, copter.destY]).toEqual([x, y]);
+                expect(limits).toEqual([1919, 1599]);
+            });
+
+        it("should land where it does in the original", () => {
+            const fly = (seed: number) => {
+                clearSky();
+                seedRandom(seed);
+                manager.spriteCycle = manager.lastDistance = 0;
+                manager.generateCopter(40, 50);
+                const copter = manager.getSprite(S.SPRITE_HELICOPTER);
+                const path: string[] = [];
+                while (copter.frame !== 0 && path.length < 5000) {
+                    moveSprites();
+                    path.push([copter.x, copter.y, copter.frame].join());
+                }
+                // The place is 30 pixels to the west of where it has come from
+                expect(Math.abs(copter.x - (40 * 16 + 18)) + Math.abs(copter.y - (50 * 16 + 30))).toBeLessThan(30);
+                return path;
+            };
+            const first = fly(1);
+
+            expect(first.length).toBeGreaterThan(1500);
+            expect(fly(1)).toEqual(first);
+            expect(fly(2)).not.toEqual(first);
+        });
+    });
+
     describe("a monster", () => {
 
         it("should change its course instead of being joined by another one", () => {
