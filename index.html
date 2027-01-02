@@ -170,27 +170,6 @@
 
           <div id="mapArea">
             <canvas id="map"></canvas>
-            <!-- src/ui/overview.ts -->
-            <section id="overview" data-label="desktop.overview.title">
-              <header id="overviewTitle"><h2 data-text="desktop.overview.title"></h2><button id="overviewFold" type="button"><span></span></button></header>
-              <div id="overviewBody">
-                <div id="overviewMap"><canvas id="overviewCanvas" role="img"></canvas><div id="overviewFrame"></div></div>
-                <div id="overviewLegend"></div>
-                <div id="overviewChoice">
-                  <span id="overviewKind"></span>
-                  <button id="overviewChoose" type="button" aria-haspopup="menu" aria-expanded="false" data-text="desktop.overview.choose"></button>
-                </div>
-              </div>
-              <div id="overviewList" role="menu" data-label="desktop.overview.choose" hidden></div>
-            </section>
-            <div id="planLabel" role="status" hidden><div id="planTitle"></div><div id="planNote"></div></div>
-            <div id="inspection" role="status" hidden><strong id="inspectedZone"></strong><p id="inspectedNote" hidden></p><dl id="inspectedValues"></dl></div>
-            <div id="cursorLabel" hidden><div id="cursorTitle"></div><div id="cursorNote"></div></div>
-            <!-- For what the city was given -->
-            <div id="giftBar" hidden>
-              <button id="cancelPlanButton" type="button" data-text="cancel"></button>
-              <button id="buildButton" type="button"></button>
-            </div>
           </div>
 
           <footer id="newsBar">
@@ -201,6 +180,32 @@
             <span id="zoomSize"></span>
             <button id="zoomIn" type="button" data-label="desktop.zoomIn">+</button>
           </footer>
+
+          <!-- src/ui/overview.ts. Can be moved over all of the above -->
+          <section id="overview" data-label="desktop.overview.title">
+            <header id="overviewTitle"><h2 data-text="desktop.overview.title"></h2><button id="overviewFold" type="button"><span></span></button></header>
+            <div id="overviewBody">
+              <div id="overviewMap"><canvas id="overviewCanvas" role="img"></canvas><div id="overviewFrame"></div></div>
+              <div id="overviewLegend"></div>
+              <div id="overviewChoice">
+                <span id="overviewKind"></span>
+                <button id="overviewChoose" type="button" aria-haspopup="menu" aria-expanded="false" data-text="desktop.overview.choose"></button>
+              </div>
+            </div>
+            <div id="overviewList" role="menu" data-label="desktop.overview.choose" hidden></div>
+          </section>
+
+          <!-- As large as the map, and in front of that of the whole city. Lets the mouse through, except for the bar -->
+          <div id="mapLabels">
+            <div id="planLabel" role="status" hidden><div id="planTitle"></div><div id="planNote"></div></div>
+            <div id="inspection" role="status" hidden><strong id="inspectedZone"></strong><p id="inspectedNote" hidden></p><dl id="inspectedValues"></dl></div>
+            <div id="cursorLabel" hidden><div id="cursorTitle"></div><div id="cursorNote"></div></div>
+            <!-- For what the city was given -->
+            <div id="giftBar" hidden>
+              <button id="cancelPlanButton" type="button" data-text="cancel"></button>
+              <button id="buildButton" type="button"></button>
+            </div>
+          </div>
         </main>
       </template>
 

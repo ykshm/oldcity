@@ -88,6 +88,18 @@ describe("preferences", () => {
         expect(new Preferences().getWindowPlace("status")).toBeUndefined();
     });
 
+    it("should forget where one window was, and keep the others", () => {
+        const preferences = new Preferences();
+        preferences.forgetWindowPlace("overview");
+        expect(preferences.getWindowPlace("overview")).toBeUndefined();
+        preferences.setWindowPlace("overview", {x: 10, y: 20});
+        preferences.setWindowPlace("graph", {x: 30, y: 40});
+        preferences.forgetWindowPlace("overview");
+        expect(preferences.getWindowPlace("overview")).toBeUndefined();
+        expect(new Preferences().getWindowPlace("overview")).toBeUndefined();
+        expect(new Preferences().getWindowPlace("graph")).toEqual({x: 30, y: 40});
+    });
+
     it("should be remembered, without losing one another", () => {
         // As an earlier version stored it
         stored[KEY] = '{"hasGrid":false}';

@@ -6,6 +6,7 @@
  */
 
 import { Area, Camera, Point } from './camera';
+import { keepInside, Size } from './windowFrame';
 
 /*
  * Where things are on the map of the whole city. All of this is in tiles, or in pixels from the top left corner of that map.
@@ -48,6 +49,13 @@ export function getFrame(camera: Camera, scale: number): Box {
 // The place at a point, which may be beyond the edges while the mouse is down
 export function toPlace(point: Point, scale: number, camera: Camera): Point {
   return {x: clamp(point.x / scale, 0, camera.mapWidth), y: clamp(point.y / scale, 0, camera.mapHeight)};
+}
+
+// The list of what it can show, next to it: at its left, or at its right if there is no room. Their lower edges are level, if
+// they can be. All of this is from the corner of the screen
+export function findListPlace(panel: Box, list: Size, room: Size): Point {
+  const isLeft = panel.x >= list.width;
+  return keepInside({x: isLeft ? panel.x - list.width : panel.x + panel.width, y: panel.y + panel.height - list.height}, list, room);
 }
 
 export const isInBox = ({x, y}: Point, box: Box) =>

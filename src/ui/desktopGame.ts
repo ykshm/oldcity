@@ -137,12 +137,14 @@ export class DesktopGame extends CityScreen {
     });
     this.palette = new ToolPalette(city, (tool) => this.pressTool(tool));
     this.menu = new MenuBar(makeMenus(city, this.sheets, {
+      isOverviewMoved: () => this.overview.isMoved,
       isOverviewOpen: () => this.overview.isOpen,
       isSaved: () => this.isSaved,
       onControls: () => this.sheets.openControls(),
       onGraph: () => this.openGraph(),
       onNewCity: listener.onNewCity,
       onOverview: (isOpen) => this.overview.setOpen(isOpen),
+      onOverviewBack: () => this.overview.moveBack(),
       onStatus: () => this.openStatus(),
     }), () => {
       this.keys.reset();

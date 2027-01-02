@@ -27,6 +27,7 @@ export interface Size {
 const GUARD_TIME = 350; // ms
 const CALL_TIME = 300;  // ms
 const ASIDE_GAP = 16;   // px
+const DRAG_START = 4;    // px
 
 const clamp = (value: number, room: number, size: number) => Math.round(Math.max(0, Math.min(value, room - size)));
 
@@ -43,6 +44,122 @@ export function findFirstPlace(size: Size, area: Point & Size, room: Size, side:
   const spareHeight = area.height - size.height;
   return keepInside(side === null ? {x: area.x + spareWidth / 2, y: area.y + spareHeight * 0.4} :
     {x: area.x + (side === 'right' ? spareWidth - ASIDE_GAP : ASIDE_GAP), y: area.y + ASIDE_GAP}, size, room);
+}
+
+export interface MoverOptions {
+  // What its place is stored under. Null while it isn't shown
+  getName(): string | null;
+  // Where it is until the player moves it
+  findFirst(size: Size, room: Size): Point;
+  // Should it go back to its place whenever it gets another size? Otherwise it only moves if it has to
+  isPinned?: boolean;
+}
+
+// Moves something by its title, keeps it on the screen and remembers its place. For the windows, and for the map of the whole
+// city (overview.ts)
+export class WindowMover {
+  private screen = byId('gameScreen');
+  private current: Point = {x: 0, y: 0};
+  private drag: {id: number, start: Point, hold: Point, hasMoved: boolean} | null = null;
+  // Was it moved with the last press, and with the one before?
+  private lastPresses = [false, false];
+  private observer: ResizeObserver | null = null;
+
+  constructor(private frame: HTMLElement, private header: HTMLElement, private options: MoverOptions) {
+    header.addEventListener('pointerdown', this.onDown);
+    header.addEventListener('pointermove', this.onMove);
+    header.addEventListener('pointerup', this.onUp);
+    header.addEventListener('pointercancel', this.onUp);
+    window.addEventListener('resize', this.onResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      // The contents may change their size, for example with the font
+      this.observer = new ResizeObserver(() => options.isPinned ? this.restore() : this.moveTo(this.current));
+      this.observer.observe(frame);
+    }
+  }
+
+  get place(): Point {
+    return this.current;
+  }
+
+  get size(): Size {
+    return {height: this.frame.offsetHeight, width: this.frame.offsetWidth};
+  }
+
+  get room(): Size {
+    return {height: this.screen.clientHeight, width: this.screen.clientWidth};
+  }
+
+  get isActive(): boolean {
+    return this.drag !== null;
+  }
+
+  // Two presses in a row are not meant as a double click if one of them has moved it
+  get hasMovedLately(): boolean {
+    return this.lastPresses.indexOf(true) !== -1;
+  }
+
+  // To where the player has moved it, or to where it is at first, as far as there is room
+  restore() {
+    const name = this.options.getName();
+    if (name !== null) {
+      this.moveTo(this.drag !== null ? this.current :
+        preferences.getWindowPlace(name) || this.options.findFirst(this.size, this.room));
+    }
+  }
+
+  // Leaves it where the mouse has brought it
+  stop() {
+    const name = this.options.getName();
+    if (this.drag !== null && this.drag.hasMoved && name !== null) {
+      // Also for the next time the game is played
+      preferences.setWindowPlace(name, this.current);
+    }
+    this.drag = null;
+  }
+
+  dispose() {
+    window.removeEventListener('resize', this.onResize);
+    if (this.observer !== null) {
+      this.observer.disconnect();
+    }
+  }
+
+  private moveTo(place: Point) {
+    if (this.options.getName() !== null) {
+      const {x, y} = this.current = keepInside(place, this.size, this.room);
+      this.frame.style.transform = `translate(${x}px, ${y}px)`;
+    }
+  }
+
+  private onResize = () => this.restore();
+
+  private onDown = (e: PointerEvent) => {
+    if (this.drag === null && e.button === 0 && (e.target as Element).closest('button') === null) {
+      const {clientX: x, clientY: y} = e;
+      this.drag = {hasMoved: false, hold: {x: x - this.current.x, y: y - this.current.y}, id: e.pointerId, start: {x, y}};
+      this.lastPresses = [this.lastPresses[1], false];
+      this.header.setPointerCapture(e.pointerId);
+    }
+  }
+
+  private onMove = (e: PointerEvent) => {
+    const {drag} = this;
+    if (drag !== null && drag.id === e.pointerId) {
+      const {clientX: x, clientY: y} = e;
+      // A hand is not quite still while it presses
+      if (drag.hasMoved || Math.abs(x - drag.start.x) + Math.abs(y - drag.start.y) >= DRAG_START) {
+        drag.hasMoved = this.lastPresses[1] = true;
+        this.moveTo({x: x - drag.hold.x, y: y - drag.hold.y});
+      }
+    }
+  }
+
+  private onUp = (e: PointerEvent) => {
+    if (this.drag !== null && this.drag.id === e.pointerId) {
+      this.stop();
+    }
+  }
 }
 
 export interface WindowOptions {
@@ -67,11 +184,9 @@ export class WindowFrame implements PageHolder {
   private footer = create('footer', 'windowFooter');
 
   private page: SheetPage | null = null;
-  private place: Point = {x: 0, y: 0};
-  private drag: {id: number, x: number, y: number, hasMoved: boolean} | null = null;
+  private mover: WindowMover;
   private guardTimer = 0;
   private callTimer = 0;
-  private observer: ResizeObserver | null = null;
 
   constructor(private options: WindowOptions) {
     const {id, isModal} = options;
@@ -98,10 +213,10 @@ export class WindowFrame implements PageHolder {
     setVisible(layer, false);
     this.screen.appendChild(layer);
 
-    header.addEventListener('pointerdown', this.onDown);
-    header.addEventListener('pointermove', this.onMove);
-    header.addEventListener('pointerup', this.onUp);
-    header.addEventListener('pointercancel', this.onUp);
+    this.mover = new WindowMover(frame, header, {
+      findFirst: (size, room) => this.findPlace(size, room),
+      getName: () => this.page === null ? null : this.page.name,
+    });
     frame.addEventListener('pointerdown', () => this.noteUse());
     layer.addEventListener('pointerdown', (e) => {
       if (e.target === layer) {
@@ -109,12 +224,6 @@ export class WindowFrame implements PageHolder {
         e.preventDefault();
       }
     });
-    window.addEventListener('resize', this.onResize);
-    if (typeof ResizeObserver !== 'undefined') {
-      // The contents may change their size, for example with the font
-      this.observer = new ResizeObserver(() => this.moveTo(this.place));
-      this.observer.observe(frame);
-    }
   }
 
   get isOpen(): boolean {
@@ -133,8 +242,8 @@ export class WindowFrame implements PageHolder {
 
   open(page: SheetPage) {
     const {body, frame, page: last} = this;
+    this.mover.stop();
     this.page = page;
-    this.drag = null;
     if (last !== null && last.onLeave !== undefined) {
       last.onLeave();
     }
@@ -144,7 +253,7 @@ export class WindowFrame implements PageHolder {
     this.fill(page);
     setVisible(this.layer, true);
     body.scrollTop = 0;
-    this.moveTo(preferences.getWindowPlace(page.name) || this.findPlace());
+    this.mover.restore();
     this.guard();
     this.noteUse();
     if (last === null) {
@@ -170,8 +279,8 @@ export class WindowFrame implements PageHolder {
     if (page === null) {
       return;
     }
+    this.mover.stop();
     this.page = null;
-    this.drag = null;
     if (this.hasFocus) {
       // The keys are for the map again
       (document.activeElement as HTMLElement).blur();
@@ -190,10 +299,7 @@ export class WindowFrame implements PageHolder {
   dispose() {
     window.clearTimeout(this.guardTimer);
     window.clearTimeout(this.callTimer);
-    window.removeEventListener('resize', this.onResize);
-    if (this.observer !== null) {
-      this.observer.disconnect();
-    }
+    this.mover.dispose();
   }
 
   private fill({content, footer = []}: SheetPage) {
@@ -228,60 +334,15 @@ export class WindowFrame implements PageHolder {
     this.callTimer = window.setTimeout(() => this.frame.classList.remove('isCalling'), CALL_TIME);
   }
 
-  private getSize(): Size {
-    return {height: this.frame.offsetHeight, width: this.frame.offsetWidth};
-  }
-
   private noteUse() {
     if (this.options.onUsed !== undefined) {
       this.options.onUsed();
     }
   }
 
-  private getRoom(): Size {
-    return {height: this.screen.clientHeight, width: this.screen.clientWidth};
-  }
-
-  private findPlace(): Point {
+  private findPlace(size: Size, room: Size): Point {
     const {area, side = null} = this.options;
-    return findFirstPlace(this.getSize(), {height: area.offsetHeight, width: area.offsetWidth, x: area.offsetLeft, y: area.offsetTop},
-                          this.getRoom(), side);
-  }
-
-  private moveTo(place: Point) {
-    if (this.page !== null) {
-      const {x, y} = this.place = keepInside(place, this.getSize(), this.getRoom());
-      this.frame.style.transform = `translate(${x}px, ${y}px)`;
-    }
-  }
-
-  private onResize = () => {
-    if (this.page !== null) {
-      this.moveTo(preferences.getWindowPlace(this.page.name) || this.findPlace());
-    }
-  }
-
-  private onDown = (e: PointerEvent) => {
-    if (this.drag === null && e.button === 0 && (e.target as Element).closest('button') === null) {
-      this.drag = {hasMoved: false, id: e.pointerId, x: e.clientX - this.place.x, y: e.clientY - this.place.y};
-      this.header.setPointerCapture(e.pointerId);
-    }
-  }
-
-  private onMove = (e: PointerEvent) => {
-    if (this.drag !== null && this.drag.id === e.pointerId && this.page !== null) {
-      this.moveTo({x: e.clientX - this.drag.x, y: e.clientY - this.drag.y});
-      this.drag.hasMoved = true;
-    }
-  }
-
-  private onUp = (e: PointerEvent) => {
-    if (this.drag !== null && this.drag.id === e.pointerId) {
-      if (this.drag.hasMoved && this.page !== null) {
-        // Also for the next time the game is played
-        preferences.setWindowPlace(this.page.name, this.place);
-      }
-      this.drag = null;
-    }
+    return findFirstPlace(size, {height: area.offsetHeight, width: area.offsetWidth, x: area.offsetLeft, y: area.offsetTop},
+                          room, side);
   }
 }

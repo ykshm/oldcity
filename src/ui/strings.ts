@@ -535,6 +535,7 @@ export const strings = {
     overview: {
       title: '全体の地図',
       choose: '表示を選ぶ',
+      moveBack: '全体の地図を右下に戻す',
       fold: '畳む',
       unfold: '開く',
       mapLabel: (kind: string) => `全体の地図(${kind})`,

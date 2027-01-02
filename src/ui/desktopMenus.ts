@@ -23,6 +23,9 @@ export interface MenuListener {
   // The map of the whole city
   isOverviewOpen(): boolean;
   onOverview(isOpen: boolean): void;
+  // Has it been moved away from its corner?
+  isOverviewMoved(): boolean;
+  onOverviewBack(): void;
   isSaved(): boolean;
 }
 
@@ -89,6 +92,8 @@ export function makeMenus(city: City, sheets: GameSheets, listener: MenuListener
           {type: 'line'},
           {isOn: listener.isOverviewOpen(), name: 'overview', onChanged: (isOn) => listener.onOverview(isOn),
            text: desktop.overview.title, type: 'switch'},
+          {isDisabled: !listener.isOverviewMoved(), name: 'overviewBack', onPress: () => listener.onOverviewBack(),
+           text: desktop.overview.moveBack, type: 'action'},
         ];
       },
       name: 'windows',

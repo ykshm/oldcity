@@ -8,7 +8,7 @@
 import { BlockMap } from "../src/blockMap";
 import { CONDBIT, packValue, POWERBIT } from "../src/tileFlags";
 import { Camera } from "../src/ui/camera";
-import { FrameDrag, getFrame, getViewedArea, toPlace } from "../src/ui/overviewFrame";
+import { findListPlace, FrameDrag, getFrame, getViewedArea, toPlace } from "../src/ui/overviewFrame";
 import { filterTile, getGrowthLevel, getLevel, getLevelColours, getPowerLevel, LAYER_KINDS, makeLevelFinder, NO_LEVEL,
          OVERVIEW_KINDS, PLAIN_KINDS } from "../src/ui/overviewKinds";
 import { strings } from "../src/ui/strings";
@@ -20,6 +20,25 @@ const makeCamera = (x: number, y: number, tileSize: number = 32) => {
     camera.centreOn(x, y);
     return camera;
 };
+
+describe("the list of what the map of the whole city can show", () => {
+    const room = {height: 800, width: 1280};
+    const list = {height: 370, width: 116};
+    const panel = {height: 268, width: 246};
+
+    it("should be at its left, with the lower edges level", () => {
+        expect(findListPlace({...panel, x: 1034, y: 504}, list, room)).toEqual({x: 918, y: 402});
+    });
+
+    it("should be at its right if there is no room", () => {
+        expect(findListPlace({...panel, x: 115, y: 504}, list, room)).toEqual({x: 361, y: 402});
+        expect(findListPlace({...panel, x: 116, y: 504}, list, room)).toEqual({x: 0, y: 402});
+    });
+
+    it("should stay on the screen", () => {
+        expect(findListPlace({...panel, x: 1034, y: 0}, list, room)).toEqual({x: 918, y: 0});
+    });
+});
 
 describe("the frame on the map of the whole city", () => {
     it("should be around what is on the screen", () => {

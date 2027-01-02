@@ -9,14 +9,15 @@ import { Camera, Point } from './camera';
 import { City } from './city';
 import { byId, create, createButton, setText, setVisible } from './dom';
 import { LiveMap } from './mapPreview';
-import { FrameDrag, getFrame } from './overviewFrame';
+import { findListPlace, FrameDrag, getFrame, isInBox } from './overviewFrame';
 import { getLevelColours, LAYER_KINDS, makeLevelFinder, NO_LEVEL, OVERVIEW_KINDS, OverviewKind, PLAIN_KINDS } from './overviewKinds';
 import { preferences } from './preferences';
 import { strings } from './strings';
+import { WindowMover } from './windowFrame';
 
 /*
- * The map of the whole city in the corner of the screen for computers. A frame shows what is on the screen, and pressing or
- * dragging brings another part there.
+ * The map of the whole city on the screen for computers. A frame shows what is on the screen, and pressing or dragging brings
+ * another part there. It is in the lower right corner until it is moved by its title, as the windows are.
  *
  * The frame is an element of its own, so the map itself is only painted again when the city may have changed, and not often.
  */
@@ -24,6 +25,8 @@ import { strings } from './strings';
 const REPAINT_INTERVAL = 500; // ms
 const SIZE = 2;               // px per tile
 const SMALL_SIZE = 1.5;
+// What its place is stored under, along with those of the windows
+const PLACE_NAME = 'overview';
 // With less room than this for the large map, this one gets smaller
 const ROOMY_WIDTH = 1000;
 const ROOMY_HEIGHT = 580;
@@ -37,6 +40,8 @@ export interface OverviewListener {
 
 export class Overview {
   private element = byId('overview');
+  // What the large map is in
+  private area = byId('mapArea');
   private map = byId('overviewMap');
   private canvas = byId<HTMLCanvasElement>('overviewCanvas');
   private frame = byId('overviewFrame');
@@ -46,6 +51,7 @@ export class Overview {
   private items: HTMLButtonElement[] = [];
 
   private live: LiveMap;
+  private mover: WindowMover;
   private kind: OverviewKind;
   private isUnfolded: boolean;
   private scale = SIZE;
@@ -62,13 +68,21 @@ export class Overview {
 
     byId('overviewFold').addEventListener('click', () => this.setOpen(!this.isUnfolded));
     byId('overviewTitle').addEventListener('dblclick', (e) => {
-      if ((e.target as Element).closest('button') === null) {
+      if ((e.target as Element).closest('button') === null && !this.mover.hasMovedLately) {
         this.setOpen(!this.isUnfolded);
       }
     });
     [byId('overviewKind'), this.chooser].forEach((element) =>
       element.addEventListener('click', () => this.toggleList()));
     this.makeList();
+    this.mover = new WindowMover(this.element, byId('overviewTitle'), {
+      findFirst: ({width, height}) => {
+        const {offsetHeight, offsetLeft, offsetTop, offsetWidth} = this.area;
+        return {x: offsetLeft + offsetWidth - width, y: offsetTop + offsetHeight - height};
+      },
+      getName: () => PLACE_NAME,
+      isPinned: true,
+    });
 
     const {map} = this;
     map.addEventListener('pointerdown', this.onDown);
@@ -88,6 +102,7 @@ export class Overview {
   dispose() {
     window.removeEventListener('pointerdown', this.onPressAnywhere, true);
     this.live.dispose();
+    this.mover.dispose();
   }
 
   get isOpen(): boolean {
@@ -99,10 +114,24 @@ export class Overview {
   }
 
   get isActive(): boolean {
-    return this.drag !== null;
+    return this.drag !== null || this.mover.isActive;
+  }
+
+  // Has the player moved it?
+  get isMoved(): boolean {
+    return preferences.getWindowPlace(PLACE_NAME) !== undefined;
+  }
+
+  // Back to the corner
+  moveBack() {
+    this.mover.stop();
+    this.closeList();
+    preferences.forgetWindowPlace(PLACE_NAME);
+    this.mover.restore();
   }
 
   setOpen(isOpen: boolean) {
+    this.mover.stop();
     this.isUnfolded = isOpen;
     this.drag = null;
     this.closeList();
@@ -132,6 +161,7 @@ export class Overview {
   // Forgets what the mouse was doing
   reset() {
     this.drag = null;
+    this.mover.stop();
   }
 
   // Call when there is another amount of room for the large map
@@ -142,14 +172,18 @@ export class Overview {
     this.map.style.width = this.city.map.width * this.scale + 'px';
     this.map.style.height = this.city.map.height * this.scale + 'px';
     this.shownFrame = '';
+    this.mover.restore();
+    if (this.isListOpen) {
+      this.placeList();
+    }
   }
 
   // While something is being built below it, it lets that be seen. The point is in pixels from the corner of the large map
   setSeeThrough(point: Point | null) {
-    const {element: {classList, offsetHeight, offsetLeft, offsetTop, offsetWidth}} = this;
-    const isBelow = point !== null && point.x >= offsetLeft && point.y >= offsetTop && point.x < offsetLeft + offsetWidth &&
-                    point.y < offsetTop + offsetHeight;
-    classList.toggle('isSeeThrough', isBelow);
+    const {area, mover} = this;
+    const isBelow = point !== null &&
+      isInBox({x: point.x + area.offsetLeft, y: point.y + area.offsetTop}, {...mover.place, ...mover.size});
+    this.element.classList.toggle('isSeeThrough', isBelow);
   }
 
   // The browser may have lost the picture
@@ -192,6 +226,8 @@ export class Overview {
     button.setAttribute('aria-expanded', String(isUnfolded));
     this.lastPaint = -Infinity;
     this.updateFrame();
+    // It has another size now
+    this.mover.restore();
   }
 
   private showKind() {
@@ -266,9 +302,17 @@ export class Overview {
       return;
     }
     setVisible(this.list, true);
+    this.placeList();
     this.chooser.setAttribute('aria-expanded', 'true');
     this.items[OVERVIEW_KINDS.indexOf(this.kind)].focus();
     this.listener.onToggled();
+  }
+
+  private placeList() {
+    const {element, list, mover: {place, room, size}} = this;
+    const {x, y} = findListPlace({...place, ...size}, {height: list.offsetHeight, width: list.offsetWidth}, room);
+    list.style.left = x - place.x - element.clientLeft + 'px';
+    list.style.top = y - place.y - element.clientTop + 'px';
   }
 
   private locate({clientX, clientY}: MouseEvent): Point {

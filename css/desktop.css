@@ -101,8 +101,9 @@
   z-index: 2;
 }
 
-/* So that an open menu is in front of the window that may stay open */
-#desktopBar {
+/* So that an open menu is in front of the window that may stay open. Otherwise that is in front, or its title could get lost
+   behind the bar */
+#menuCover:not([hidden]) + #desktopBar {
   z-index: 3;
 }
 
@@ -446,13 +447,17 @@
 
 /* The map */
 
-#mapArea {
+#mapArea, #mapLabels {
   position: absolute;
   top: var(--top);
   right: 0;
   bottom: var(--bottom);
   left: var(--left);
   overflow: hidden;
+}
+
+#mapLabels {
+  pointer-events: none;
 }
 
 #map[data-pointer="build"] { cursor: crosshair; }
@@ -518,8 +523,8 @@
 
 #overview {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  top: 0;
+  left: 0;
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
@@ -537,6 +542,8 @@
   padding: 0 2px 0 6px;
   background: #00007f;
   color: #ffffff;
+  cursor: move;
+  touch-action: none;
 }
 
 #overviewTitle h2 {
@@ -656,8 +663,6 @@
 
 #overviewList {
   position: absolute;
-  right: 100%;
-  bottom: -2px;
   width: 116px;
   padding: 2px;
 }
@@ -705,6 +710,7 @@
 
 
 #giftBar {
+  pointer-events: auto;
   position: absolute;
   bottom: 16px;
   left: 50%;

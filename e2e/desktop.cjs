@@ -957,15 +957,22 @@ const overviewState = (page) => page.evaluate((read) => {
   return {frame: box('overviewFrame'), isShown: canvas.getBoundingClientRect().width > 0, map: box('overviewMap'), panel: box('overview'),
           kind: document.getElementById('overviewKind').textContent, legend: document.getElementById('overviewLegend').innerText.split(/\s+/).join(' '), sum};
 }, readCanvas);
-const findOverviewFaults = (page) => page.evaluate(() => {
+const findOverviewFaults = (page, isMoved = false) => page.evaluate((hasLeft) => {
   const faults = [];
   const panel = document.getElementById('overview').getBoundingClientRect();
   const area = document.getElementById('mapArea').getBoundingClientRect();
-  if (Math.abs(panel.right - area.right) > 0.5 || Math.abs(panel.bottom - area.bottom) > 0.5)
+  if (!hasLeft && (Math.abs(panel.right - area.right) > 0.5 || Math.abs(panel.bottom - area.bottom) > 0.5))
     faults.push('it is not in the corner');
+  if (panel.left < 0 || panel.top < 0 || panel.right > innerWidth + 0.5 || panel.bottom > innerHeight + 0.5)
+    faults.push('it is not on the screen');
   const list = document.getElementById('overviewList');
-  if (!list.hidden && (list.getBoundingClientRect().top < area.top || list.getBoundingClientRect().left < area.left))
-    faults.push('the list is cut off');
+  if (!list.hidden) {
+    const r = list.getBoundingClientRect();
+    if (r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight)
+      faults.push('the list is cut off');
+    if (Math.min(Math.abs(r.right - panel.left), Math.abs(r.left - panel.right)) > 2.5)
+      faults.push('the list is not next to it');
+  }
   let last = null;
   for (const e of document.querySelectorAll('#overview *')) {
     if (e.children.length > 0 || e.textContent.trim() === '' || e.getBoundingClientRect().width === 0)
@@ -983,7 +990,7 @@ const findOverviewFaults = (page) => page.evaluate(() => {
     }
   }
   return faults;
-});
+}, isMoved);
 const showKind = async (page, kind) => {
   await page.locator('#overviewChoose').click();
   await page.locator(`[data-kind="${kind}"]`).click();
@@ -1164,6 +1171,206 @@ async function checkOverview(browser, url) {
     await page.keyboard.press('Escape');
   }
   await finish(s, 'overview');
+}
+
+
+// Moving it by its title, as the windows are
+async function checkOverviewMove(browser, url) {
+  const s = await openDesktop(browser, url, LAPTOP);
+  const {page} = s;
+  await found(page);
+  await clear(page);
+  await buildTown(page);
+  await look(page, 60, 50);
+  await pause(600);
+  const box = () => box2(page, 'overview');
+  const drag = async (dx, dy) => {
+    const {left, top} = await box();
+    await page.mouse.move(left + 60, top + 11);
+    await page.mouse.down();
+    await page.mouse.move(left + 60 + dx, top + 11 + dy, {steps: 5});
+    await page.mouse.up();
+    await frames(page);
+  };
+  const isAt = (r, left, top) => near(r.left, left, 1) && near(r.top, top, 1);
+  const isShown = async () => (await box()).height > 100;
+  const isStored = () => page.evaluate(() => 'overview' in (JSON.parse(localStorage.getItem('oldcityPreferences') || '{}').windowPlaces || {}));
+  const pressBack = async () => {
+    await page.locator('[data-menu="windows"]').click();
+    const isOff = await page.locator('[data-item="overviewBack"]').getAttribute('aria-disabled') === 'true';
+    if (isOff)
+      await page.keyboard.press('Escape');
+    else
+      await page.locator('[data-item="overviewBack"]').click();
+    await frames(page);
+    return isOff;
+  };
+  const again = async () => {
+    await page.reload();
+    await page.locator('#continueButton').click();
+    await page.waitForFunction(() => window.oldCity !== undefined);
+    await page.evaluate(() => window.oldCity.city.setPaused(true));
+    await pause(300);
+  };
+
+  const home = await box();
+  check('map, moving: there is nothing to undo at first', await pressBack() && !await isStored());
+  await choose(page, 'road');
+  const before = await state(page);
+  await drag(-400, -250);
+  let now = await box();
+  let faults = (await findFaults(page)).concat(await findOverviewFaults(page, true));
+  check('map, moving: it follows the mouse', isAt(now, home.left - 400, home.top - 250) && near(now.height, home.height, 0.5) &&
+        faults.length === 0, faults.join('; '));
+  const after = await state(page);
+  check('map, moving: nothing else happens', after.x === before.x && after.y === before.y && after.funds === before.funds && after.tool === 'road');
+  await picture(page, 'desktop-overview-moved');
+
+  // What was below it is free now
+  await page.evaluate(([x, y]) => {
+    const {camera, city} = window.oldCity;
+    const place = camera.screenToMap(x, y);
+    for (let i = -2; i <= 2; i++)
+      for (let j = -2; j <= 2; j++)
+        city.map.setTile(Math.floor(place.x) + i, Math.floor(place.y) + j, 0, 0);
+  }, [home.left + 120 - LEFT, home.top + 120 - TOP]);
+  await page.mouse.click(home.left + 120, home.top + 120);
+  check('map, moving: the place below it can be built on', (await state(page)).funds < after.funds);
+
+  // What it does stays the same
+  const {map} = await overviewState(page);
+  await page.mouse.click(map.left + 1 + 60, map.top + 1 + 140);
+  await pause(300);
+  let {centre} = await state(page);
+  check('map, moving: a press in it goes there', near(centre.x, 30, 0.6) && near(centre.y, 70, 0.6) && isAt(await box(), now.left, now.top),
+        JSON.stringify(centre));
+  await page.mouse.move(map.left + 1 + 60, map.top + 1 + 140);
+  await page.mouse.down();
+  await page.mouse.move(map.left + 1 + 100, map.top + 1 + 120, {steps: 5});
+  await page.mouse.up();
+  await frames(page);
+  ({centre} = await state(page));
+  check('map, moving: dragging the frame works', near(centre.x, 50, 0.6) && near(centre.y, 60, 0.6) && isAt(await box(), now.left, now.top),
+        JSON.stringify(centre));
+  await showKind(page, 'power');
+  check('map, moving: another kind can be chosen', (await overviewState(page)).kind === '電力');
+  await showKind(page, 'all');
+  await page.mouse.move(now.left - 60, now.top + 100);
+  await page.mouse.down();
+  await page.mouse.move(now.left + 60, now.top + 100, {steps: 4});
+  const opacity = () => page.evaluate(() => Number(getComputedStyle(document.getElementById('overview')).opacity));
+  const isSeeThrough = await opacity() < 0.5;
+  await page.mouse.move(now.left - 60, now.top + 100, {steps: 4});
+  const isSolid = await opacity() === 1;
+  await page.mouse.up();
+  check('map, moving: what is being built below it can be seen', isSeeThrough && isSolid);
+
+  // A double click, and presses that are close to one
+  const {left, top} = now;
+  await page.mouse.dblclick(left + 60, top + 11);
+  const isFolded = !await isShown();
+  await page.mouse.dblclick(left + 60, top + 11);
+  check('map, moving: a double click folds it up and opens it', isFolded && await isShown() && isAt(await box(), left, top));
+  await page.mouse.move(left + 60, top + 11);
+  await page.mouse.down();
+  await page.mouse.move(left + 61, top + 12);
+  await page.mouse.up();
+  await page.mouse.down({clickCount: 2});
+  await page.mouse.up({clickCount: 2});
+  check('map, moving: also with a hand that is not quite still', !await isShown() && isAt(await box(), left, top));
+  await page.locator('#overviewFold').click();
+  await page.mouse.move(left + 60, top + 11);
+  await page.mouse.down();
+  await page.mouse.move(left + 90, top + 31, {steps: 3});
+  await page.mouse.move(left + 62, top + 11, {steps: 3});
+  await page.mouse.up();
+  await page.mouse.down({clickCount: 2});
+  await page.mouse.up({clickCount: 2});
+  check('map, moving: moving it and pressing again is no double click', await isShown() && isAt(await box(), left + 2, top));
+
+  // The edges, and what is there
+  for (const [name, dx, dy, x, y] of [['upper left', -1500, -900, 0, 0], ['upper right', 1500, 0, 1280 - home.width, 0],
+                                      ['lower right', 0, 900, 1280 - home.width, 800 - home.height], ['lower left', -1500, 0, 0, 800 - home.height]]) {
+    await drag(dx, dy);
+    now = await box();
+    await page.locator('#overviewChoose').click();
+    faults = await findOverviewFaults(page, true);
+    await page.keyboard.press('Escape');
+    const isInFront = await page.evaluate(([a, b]) => document.elementFromPoint(a, b).closest('#overview') !== null, [now.left + 60, now.top + 11]);
+    check(`map, moving: it stops at the ${name}, in front, with its list`, isAt(now, x, y) && isInFront && faults.length === 0,
+          JSON.stringify([now.left, now.top, isInFront]) + faults.join('; '));
+  }
+
+  // Loading the page again
+  await drag(300, -200);
+  const last = await box();
+  await pause(3600);
+  await again();
+  now = await box();
+  check('map, moving: it is there after loading the page again', isAt(now, last.left, last.top) && isAt(now, 300, 800 - home.height - 200));
+
+  // Folded up
+  await page.locator('#overviewFold').click();
+  await drag(1500, 900);
+  const small = await box();
+  await picture(page, 'desktop-overview-moved-folded');
+  await page.locator('#overviewFold').click();
+  const large = await box();
+  check('map, moving: it can be moved while folded up, and opens on the screen', small.height < 30 && near(small.right, 1280, 1) &&
+        near(small.bottom, 800, 1) && near(large.right, 1280, 1) && near(large.bottom, 800, 1) && large.height > 100, JSON.stringify([small, large]));
+  await page.locator('#overviewFold').click();
+  check('map, moving: folding it up again puts it where it was', isAt(await box(), small.left, small.top));
+  await again();
+  check('map, moving: that is remembered too', isAt(await box(), small.left, small.top) && !await isShown());
+  await page.locator('#overviewFold').click();
+
+  // Another size of the page
+  await page.setViewportSize({width: 960, height: 540});
+  await pause(450);
+  now = await box();
+  faults = (await findFaults(page)).concat(await findOverviewFaults(page, true));
+  check('map, moving: it stays on a smaller page', near(now.right, 960, 1) && near(now.bottom, 540, 1) && faults.length === 0, faults.join('; '));
+  await drag(-300, -150);
+  await picture(page, 'desktop-overview-moved-960');
+  const middle = await box();
+  check('map, moving: it can be moved there', isAt(middle, now.left - 300, now.top - 150));
+  await page.setViewportSize({width: 1280, height: 800});
+  await pause(450);
+  check('map, moving: it stays there on a larger page', isAt(await box(), middle.left, middle.top));
+
+  // And back
+  await page.locator('[data-menu="windows"]').click();
+  await picture(page, 'desktop-overview-back');
+  await page.keyboard.press('Escape');
+  const wasOff = await pressBack();
+  now = await box();
+  check('map, moving: the menu puts it back', !wasOff && isAt(now, home.left, home.top) && !await isStored() && await pressBack());
+  await page.setViewportSize({width: 1100, height: 640});
+  await pause(450);
+  faults = await findOverviewFaults(page);
+  check('map, moving: then it keeps to the corner again', faults.length === 0, faults.join('; '));
+  await page.setViewportSize({width: 1280, height: 800});
+  await pause(450);
+
+  // The windows that stay open follow the same rules
+  await page.locator('#openStatus').click();
+  await isOpen(page, 'status', 'statusWindow');
+  const title = async () => {
+    const r = await box2(page, 'statusWindow');
+    return [r.left + 100, r.top + 12];
+  };
+  await page.mouse.move(...await title());
+  await page.mouse.down();
+  await page.mouse.move(600, 0, {steps: 4});
+  await page.mouse.up();
+  const high = await box2(page, 'statusWindow');
+  await page.mouse.move(...await title());
+  await page.mouse.down();
+  await page.mouse.move(600, 200, {steps: 4});
+  await page.mouse.up();
+  const low = await box2(page, 'statusWindow');
+  check('map, moving: a window can be taken away from the top as well', high.top === 0 && near(low.top, 188, 1), JSON.stringify([high.top, low.top]));
+  await finish(s, 'map, moving');
 }
 
 
@@ -1810,6 +2017,7 @@ run(async (browser, url) => {
   await checkGifts(browser, url);
   await checkArea(browser, url);
   await checkOverview(browser, url);
+  await checkOverviewMove(browser, url);
   await checkGraph(browser, url);
   await checkSwitching(browser, url);
   await checkSharpScreen(browser, url);

@@ -136,6 +136,14 @@ export class Preferences {
     this.change({windowPlaces: {...(isObject(places) ? places : {}), [page]: {x, y}}});
   }
 
+  // So that it is where it was at first
+  forgetWindowPlace(page: string) {
+    const places = this.values.windowPlaces;
+    const left = {...(isObject(places) ? places : {})};
+    delete left[page];
+    this.change({windowPlaces: left});
+  }
+
   private change(changed: Values) {
     this.values = {...this.values, ...changed};
     try {
