@@ -95,6 +95,7 @@ const history = [];
 const describeHistory = () => history.map((h) => `${h.year}: ${h.population}`).join(', ');
 const budgets = []; // The years in which one was decided on
 let celebrations = 0;
+const gifts = []; // What the city was given. None of it is built
 
 // Lets time pass until the given year, answering whatever comes up
 async function playUntil({page}, year) {
@@ -112,6 +113,11 @@ async function playUntil({page}, year) {
         budgets.push(now.year);
       else
         celebrations++;
+      await pause(GUARD);
+    } else if (sheet === 'gift') {
+      await pause(GUARD);
+      gifts.push(await text(page, 'sheetTitle'));
+      await page.locator('#sheetFooter button', {hasText: '後で'}).tap();
       await pause(GUARD);
     } else if (now.year >= year && ++looks === 5) {
       return;
@@ -234,6 +240,7 @@ run(async (browser, url) => {
   check('play: time goes on after 23 years', end.year >= 1923, describeHistory());
   await showTown();
   await picture(page, 'play-1923');
+  check('play: the city is given something, without a visit to the settings', gifts.length > 0, gifts.join(', '));
   console.log(`     ${budgets.length} budgets, ${celebrations} celebrations, $${end.funds}`);
   await finish(s, 'play');
 });

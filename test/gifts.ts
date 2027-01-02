@@ -531,6 +531,151 @@ describe("earning gifts", () => {
     });
 });
 
+// As when gifts were off until asked for, up to 2027-01-02, and then are on
+describe("a city that has grown without gifts", () => {
+    const { Storage } = require("../src/storage.js");
+    afterEach(() => jest.restoreAllMocks());
+
+    // Each of them as often as there can be one
+    const ALL: PresentId[] = GIFTS.reduce((ids, gift) => ids.concat(getStages(gift).map(() => gift.id)), [] as PresentId[])
+        .concat("landfill", "landfill", "landfill");
+
+    // They lose people at each scan, as nobody has power. 500,000 of them live here after the first
+    const crowd = (simulation: any) => {
+        for (let i = 0; i < 640; i++) {
+            simulation._map.putZone(i % 40 * 3 + 1, Math.floor(i / 40) * 3 + 1, T.RZB + 15 * 9, 3);
+        }
+        simulation._cityTime = 48 * 60 + 1; // Early in 1960, one scan before the gifts of the month
+    };
+
+    // Has more than enough of everything. The land that is left is a park
+    const grow = (hasSchools: boolean = true) => {
+        const map = makeMap();
+        let [column, row] = [0, 48]; // Below the homes
+        const put = (count: number, centre: number, size: number) => {
+            for (; count > 0; count--) {
+                if (column + size > 120) {
+                    [column, row] = [0, row + size];
+                }
+                map.putZone(column + 1, row + 1, centre, size);
+                column += size;
+            }
+            [column, row] = [0, row + size];
+        };
+        put(20, T.POLICESTATION, 3);
+        put(20, T.FIRESTATION, 3);
+        put(14, hasSchools ? T.CHURCH : T.FREEZ, 3);
+        put(4, T.STADIUM, 4);
+        put(1, T.PORT, 4);
+        put(1, T.AIRPORT, 6);
+        for (const [tiles, tile] of [[600, T.ROADS], [2100, T.LHRAIL]]) {
+            for (let i = 0; i < tiles; i++) {
+                map.setTile(i % 120, row + Math.floor(i / 120), tile, F.BULLBIT | F.BURNBIT);
+            }
+            row += Math.ceil(tiles / 120);
+        }
+        for (let i = 0; i < 12000; i++) {
+            if (map.getTileValue(i % 120, Math.floor(i / 120)) === T.DIRT) {
+                map.setTile(i % 120, Math.floor(i / 120), T.WOODS2, F.BULLBIT | F.BURNBIT);
+            }
+        }
+        const simulation = simulate(map);
+        simulation.disasterManager.disastersEnabled = false;
+        simulation.budget.setFunds(1500);
+        crowd(simulation);
+        return simulation;
+    };
+
+    // As earlier versions of the program stored it
+    const write = (saveData: any, version: number): string => {
+        if (version === 9) {
+            return JSON.stringify(Storage.writeGame(saveData));
+        }
+        const {gifts, ...old} = saveData;
+        const {landfill, loan, ...oldGifts} = gifts;
+        return JSON.stringify({...old, ...(version > 5 ? {gifts} : version === 5 ? {gifts: oldGifts} : {}), version});
+    };
+
+    const open = (text: string) => {
+        const data = Storage.readGame(JSON.parse(text));
+        const simulation = simulate(new GameMap(120, 100), data);
+        simulation.load(data); // As the game does, see City
+        simulation.disasterManager.disastersEnabled = false;
+        return simulation;
+    };
+
+    it.each([1, 2, 3, 4, 5, 6, 7, 8, 9])("should be given everything one a month when gifts are on, if saved as version %s", (version) => {
+        jest.spyOn(Math, "random").mockReturnValue(0.99); // Schools stay
+        // Up to version 6, no city had any schools. They come up later
+        const hasSchools = version > 6;
+        const before = grow(hasSchools);
+        run(before, 1);
+        crowd(before);
+        // Nothing was noted down for later
+        expect(saveOf(before).gifts).toMatchObject({earned: [], landfill: {left: 0, stages: 0}, loan: null, waiting: []});
+
+        const city = open(write(saveOf(before), version));
+        city.gifts.enabled = true;
+        expect(city.getDate().year).toBe(1960);
+        for (let x = 1; !hasSchools && x < 42; x += 3) {
+            city._map.putZone(x, 55, T.CHURCH, 3);
+        }
+        const given: PresentId[] = [];
+        const months: number[] = [];
+        const monthOf = () => city.getDate().year * 12 + city.getDate().month;
+        const first = monthOf();
+        city.addEventListener(Messages.GIFT_EARNED, (id: PresentId) => {
+            given.push(id);
+            months.push(monthOf());
+        });
+        // The others wait, whatever becomes of the city
+        run(city, 1);
+        expect(given).toEqual(["mayor-house"]);
+        expect(saveOf(city).gifts.waiting).toEqual(ALL.slice(1));
+        run(city, 32);
+        expect(given).toEqual(ALL);
+        expect(months).toEqual(ALL.map((_, i) => months[0] + i));
+        expect(months[0]).toBe(first);
+        expect(saveOf(city).gifts.waiting).toEqual([]);
+        // None is built, no money is lent, and no land is filled before the player says so
+        expect(findGiftsOnMap(city._map)).toEqual([]);
+        expect([city.gifts.debt, city.gifts.income, city.gifts.landfillLeft]).toEqual([null, 0, 9]);
+    });
+
+    it("should keep those that wait when it is closed, or when gifts are off for a while", () => {
+        jest.spyOn(Math, "random").mockReturnValue(0.99); // Schools stay
+        const before = grow();
+        before.gifts.enabled = true;
+        run(before, 2);
+        const city = open(write(saveOf(before), 9));
+        const waiting = ALL.slice(2);
+        expect(saveOf(city).gifts.waiting).toEqual(waiting);
+        run(city, 3); // Off, as far as this copy of the city knows
+        expect(saveOf(city).gifts.waiting).toEqual(waiting);
+        city.gifts.enabled = true;
+        run(city, 1);
+        expect(saveOf(city).gifts).toMatchObject({earned: ALL.slice(0, 3), waiting: waiting.slice(1)});
+    });
+
+    it.each([1, 4, 8, 9])("should go on as it would without gifts while none is built, if saved as version %s", (version) => {
+        const play = (enabled: boolean) => {
+            jest.restoreAllMocks();
+            let state = 1;
+            jest.spyOn(Math, "random").mockImplementation(() => (state = state * 48271 % 2147483647) / 2147483647);
+            const before = grow();
+            run(before, 1);
+            const city = open(write(saveOf(before), version));
+            city.gifts.enabled = enabled;
+            run(city, 14);
+            const {gifts, ...rest} = saveOf(city);
+            return {earned: gifts.earned.length, rest};
+        };
+        const [without, withGifts] = [play(false), play(true)];
+        expect([without.earned, withGifts.earned]).toEqual([0, 14]);
+        expect(withGifts.rest).toEqual(without.rest);
+    });
+});
+
 describe("the buildings", () => {
     beforeEach(() => BaseTool.setAutoBulldoze(true));
     afterEach(() => jest.restoreAllMocks());

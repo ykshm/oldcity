@@ -727,10 +727,18 @@ async function checkGifts(browser, url) {
     g.checkGifts();
   }, [earned, landfill]);
 
-  check('gifts: not in the palette while there are none', await button('gifts').isHidden() && await button('landfill').isHidden());
-  await page.locator('[data-menu="settings"]').click();
-  await page.locator('[data-item="gifts"]').click();
-  await page.keyboard.press('Escape');
+  // Returns whether they were on
+  const toggle = async () => {
+    await page.locator('[data-menu="settings"]').click();
+    const wasOn = await page.locator('[data-item="gifts"]').getAttribute('aria-checked');
+    await page.locator('[data-item="gifts"]').click();
+    await page.keyboard.press('Escape');
+    return wasOn === 'true';
+  };
+  check('gifts: in the palette from the start', await button('gifts').isVisible() && await button('landfill').isVisible());
+  check('gifts: on in the menu from the start', await toggle());
+  check('gifts: not in the palette while they are off', await button('gifts').isHidden() && await button('landfill').isHidden());
+  check('gifts: off in the menu then', !await toggle());
   check('gifts: turning them on adds two tools', await button('gifts').isVisible() && await button('landfill').isVisible());
   let faults = await findFaults(page);
   check('gifts: the palette still fits', faults.length === 0, faults.join('; '));

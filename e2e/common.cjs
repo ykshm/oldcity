@@ -98,9 +98,17 @@ const mapPoint = (page, x, y) => page.evaluate(([sx, sy]) => window.oldCity.came
 const text = (page, id) => page.locator('#' + id).innerText();
 
 
-// Lays out a town and some roads directly on the map
-const buildTown = (page) => page.evaluate(() => {
+// Lays out a town and some roads directly on the map. There is enough road for several gifts, and more come as the town
+// grows. Their sheets would hold the game up, so all there can be have been given already, unless the check is about them
+const buildTown = (page, {areGiftsGiven = true} = {}) => page.evaluate((areGiven) => {
   const map = window.oldCity.city.map;
+  if (areGiven) {
+    const {gifts} = window.oldCity.city.simulation;
+    const numbers = {'mayor-house': 1, 'zoo': 2, 'police-hq': 3, 'fire-hq': 3, 'leisure': 3, 'expo': 1, 'library': 3, 'monument': 1,
+                     'clock-tower': 1, 'crab-statue': 1, 'bank': 1, 'large-park': 3, 'windmill': 2, 'station': 2};
+    gifts.earned = [].concat(...Object.keys(numbers).map((id) => new Array(numbers[id]).fill(id)));
+    gifts.landfill = {left: 0, stages: 3};
+  }
   const ROAD = 66, ROAD_WITH_WIRE = 77, RESIDENTIAL = 244, COMMERCIAL = 427, INDUSTRIAL = 616;
   const BURNABLE = 0x2000, BULLDOZABLE = 0x1000, CONDUCTIVE = 0x4000;
   const left = 34, top = 24, columns = 15, bands = 7;
@@ -128,7 +136,7 @@ const buildTown = (page) => page.evaluate(() => {
 
   for (let i = 0; i < 6; i++)
     map.putZone(left + i * 4 + 1, top - 3, 750, 4);
-});
+}, areGiftsGiven);
 
 
 // For the page: what is saved of the cities, the one played last first

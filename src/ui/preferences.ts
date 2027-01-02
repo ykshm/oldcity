@@ -68,9 +68,10 @@ export class Preferences {
     this.change({hasGrid: value});
   }
 
-  // Can cities earn buildings? Off until it has been tried out, see docs/gifts-implementation.md
+  // Can cities earn buildings? Up to 2027-01-02 they couldn't unless asked to. Nothing but the player's own choice was ever
+  // stored, so whoever turned them off is still without them. See docs/design/gifts.md
   get hasGifts(): boolean {
-    return this.values.hasGifts === true;
+    return this.values.hasGifts !== false;
   }
 
   set hasGifts(value: boolean) {

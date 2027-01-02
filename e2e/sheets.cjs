@@ -315,8 +315,8 @@ async function checkSheets(browser, url) {
   await openFromMenu(page, 'settings');
   const states = async () => (await page.locator('[role="switch"]').all()
     .then((all) => Promise.all(all.map((b) => b.getAttribute('aria-checked'))))).join();
-  check('settings: as the game starts', await states() === 'true,true,false,true,true,false', await states());
-  for (const name of ['autoBulldoze', 'autoBudget', 'disasters', 'grid', 'sounds'])
+  check('settings: as the game starts', await states() === 'true,true,false,true,true,true', await states());
+  for (const name of ['autoBulldoze', 'autoBudget', 'disasters', 'grid', 'sounds', 'gifts'])
     await page.locator(`[data-setting="${name}"]`).tap();
   check('settings: apply at once', await page.evaluate(() => {
     const {city} = window.oldCity;

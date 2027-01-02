@@ -113,8 +113,11 @@ const passMonths = (page, months) => page.evaluate((m) => {
     simulation._simulate(simulation._constructSimData());
   simulation._speed = speed;
 }, months);
-const enable = (page) => page.evaluate(() => localStorage.setItem('oldcityPreferences',
-  JSON.stringify({...JSON.parse(localStorage.getItem('oldcityPreferences') || '{}'), hasGifts: true})));
+// What is stored of the setting. Undefined if the player never touched it
+const storedSetting = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('oldcityPreferences') || '{}').hasGifts);
+const storeSetting = (page, value) => page.evaluate((v) => localStorage.setItem('oldcityPreferences',
+  JSON.stringify({...JSON.parse(localStorage.getItem('oldcityPreferences') || '{}'), hasGifts: v})), value);
+const enable = (page) => storeSetting(page, true);
 
 
 async function checkPlay(browser, url) {
@@ -122,9 +125,20 @@ async function checkPlay(browser, url) {
   const {page} = s;
   await newCity(page);
   await flatten(page);
-  await putStations(page, POLICE, 20);
+
+  // On from the start
+  await openMenu(page);
+  check('default: the menu has them', await link(page).count() === 1);
+  await page.locator('#sheetBody button', {hasText: /^設定$/}).tap();
+  await waitForPage(page, 'settings');
+  check('default: they are on in the settings', await page.locator('[data-setting="gifts"]').getAttribute('aria-checked') === 'true' &&
+        await storedSetting(page) === undefined);
+  await closeSheet(page);
 
   // Off
+  await toggleGifts(page);
+  check('off: is remembered', await storedSetting(page) === false);
+  await putStations(page, POLICE, 20);
   await openMenu(page);
   check('off: the menu says nothing about it', await link(page).count() === 0);
   await closeSheet(page);
@@ -315,6 +329,85 @@ async function checkPlay(browser, url) {
 }
 
 
+// A town that grew while there were no gifts, and is opened with them: as it was stored, and from a file
+async function checkGrown(browser, url) {
+  const s = await open(browser, url, TALL);
+  const {page} = s;
+  await storeSetting(page, false);
+  await page.reload();
+  await newCity(page);
+  await setPaused(page, true);
+  await page.evaluate(() => { window.oldCity.sheets.openCongratulations = () => undefined; });
+  await buildTown(page, {areGiftsGiven: false});
+  await putStations(page, POLICE, 76);
+  await putStations(page, FIRE_STATION, 80);
+  await passMonths(page, 30);
+  await page.evaluate(() => {
+    const game = window.oldCity;
+    game.city.hasDisasters = false;
+    game.city.isAutoBudget = true;
+    game.hasUnsavedChanges = true;
+    game.save();
+  });
+  await openMenu(page);
+  const [download] = await Promise.all([page.waitForEvent('download'),
+    page.locator('#sheetBody button', {hasText: 'ファイルに書き出す'}).tap()]);
+  const file = await download.path();
+  const come = async () => {
+    await page.goto('about:blank');
+    await page.goto(url + '?debug=1');
+    await page.locator('#continueButton').waitFor();
+  };
+  const play = async () => {
+    await page.locator('#continueButton').tap();
+    await page.waitForFunction(() => window.oldCity !== undefined);
+    await page.evaluate(() => { window.oldCity.sheets.openCongratulations = () => undefined; });
+    await pause(GUARD);
+  };
+
+  await come();
+  await play();
+  await page.evaluate(() => window.oldCity.city.setSpeed(3));
+  await pause(5000);
+  check('grown: whoever turned them off is still without them', await openPage(page) === null &&
+        await page.evaluate(() => !window.oldCity.city.hasGifts && window.oldCity.city.simulation.gifts.earned.length === 0));
+
+  for (const way of ['stored', 'from a file']) {
+    await come();
+    // As if the setting had never been touched
+    await page.evaluate(() => localStorage.setItem('oldcityPreferences', '{}'));
+    await come();
+    if (way === 'from a file') {
+      await page.locator('#cityFile').setInputFiles(file);
+      await page.waitForFunction(() => window.savedCities().length === 2);
+      await pause(GUARD);
+    }
+    await play();
+    const isEmpty = await page.evaluate(() => window.oldCity.city.simulation.gifts.earned.length <= 1 &&
+      window.oldCity.city.hasGifts);
+    check(`grown, ${way}: starts with nothing, or the first of them`, isEmpty);
+    await page.evaluate(() => window.oldCity.city.setSpeed(3));
+    const news = [];
+    for (let i = 0; i < 5; i++) {
+      await waitForPage(page, 'gift');
+      const {month, year} = await page.evaluate(() => window.oldCity.city.date);
+      news.push({month: year * 12 + month, title: await text(page, 'sheetTitle')});
+      if (i === 0)
+        await picture(page, `grown-${way.replace(/ /g, '-')}`);
+      await pressFooter(page, '後で');
+    }
+    const earned = await page.evaluate(() => window.oldCity.city.simulation.gifts.earned.slice());
+    const places = earned.map((id) => KINDS.indexOf(id));
+    check(`grown, ${way}: they come in their order`, ['police-hq', 'fire-hq', 'leisure'].every((id) => earned.includes(id)) &&
+          places.every((place, i) => i === 0 || place >= places[i - 1]), earned.join());
+    check(`grown, ${way}: one a month`, news.every(({month}, i) => i === 0 || month > news[i - 1].month), JSON.stringify(news));
+    check(`grown, ${way}: none is on the map by itself`, await page.evaluate(() =>
+      window.oldCity.city.getGifts().every(({placed}) => placed === 0)));
+  }
+  await finish(s, 'grown');
+}
+
+
 // The buildings whose tiles don't fit below the flags: being given them, putting them on the map, asking, and coming back
 async function checkHighTiles(browser, url) {
   const s = await open(browser, url, TALL);
@@ -474,7 +567,7 @@ async function checkSchools(browser, url) {
     window.oldCity.sheets.openCongratulations = () => undefined;
     window.oldCity.city.hasGifts = false;
   });
-  await buildTown(page);
+  await buildTown(page, {areGiftsGiven: false});
   let years = 0;
   for (; years < 30 && await find(page, 418) === null; years++)
     await passMonths(page, 12);
@@ -609,7 +702,7 @@ async function checkChoice(browser, url) {
     window.oldCity.sheets.openCongratulations = () => undefined;
     window.oldCity.city.hasGifts = false;
   });
-  await buildTown(page);
+  await buildTown(page, {areGiftsGiven: false});
   await passMonths(page, 36);
   const calm = () => page.evaluate(() => {
     const game = window.oldCity;
@@ -797,7 +890,7 @@ async function checkBank(browser, url) {
   await newCity(page);
   await setPaused(page, true);
   await page.evaluate(() => { window.oldCity.sheets.openCongratulations = () => undefined; });
-  await buildTown(page);
+  await buildTown(page, {areGiftsGiven: false});
   await page.evaluate(() => { window.oldCity.city.hasGifts = false; });
   await passMonths(page, 30);
   await page.evaluate(() => {
@@ -1084,7 +1177,7 @@ async function checkTown(browser, url) {
   await newCity(page);
   await setPaused(page, true);
   await page.evaluate(() => { window.oldCity.sheets.openCongratulations = () => undefined; });
-  await buildTown(page);
+  await buildTown(page, {areGiftsGiven: false});
   // It has enough road and zones for others, whose sheets would be in the way
   await page.evaluate((kinds) => {
     window.oldCity.city.simulation.gifts.earned = kinds.filter((id) => id !== 'mayor-house').concat(['leisure', 'leisure']);
@@ -1223,6 +1316,7 @@ async function checkScreens(browser, url) {
 
 run(async (browser, url) => {
   await checkPlay(browser, url);
+  await checkGrown(browser, url);
   await checkHighTiles(browser, url);
   await checkSchools(browser, url);
   await checkChoice(browser, url);

@@ -35,12 +35,31 @@ describe("preferences", () => {
         expect(preferences.hasGrid).toBe(true);
     });
 
-    it("should have gifts only if asked for", () => {
-        expect(new Preferences().hasGifts).toBe(false);
-        stored[KEY] = '{"hasGifts":1}';
+    it("should have gifts unless they were turned off", () => {
+        expect(new Preferences().hasGifts).toBe(true);
+        // What earlier versions stored for somebody who never touched the setting, and nonsense
+        ['{"font":"smooth","hasGrid":false}', '{"hasGifts":1}', '{"hasGifts":null}'].forEach((text) => {
+            stored[KEY] = text;
+            expect(new Preferences().hasGifts).toBe(true);
+        });
+        // ... and for somebody who did. That is kept, whatever else changes
+        [false, true].forEach((value) => {
+            stored[KEY] = `{"hasGrid":false,"hasGifts":${value}}`;
+            expect(new Preferences().hasGifts).toBe(value);
+            new Preferences().font = "smooth";
+            expect(new Preferences().hasGifts).toBe(value);
+        });
+        new Preferences().hasGifts = false;
         expect(new Preferences().hasGifts).toBe(false);
         new Preferences().hasGifts = true;
         expect(new Preferences().hasGifts).toBe(true);
+    });
+
+    it("should not note down the gifts while the player has not chosen", () => {
+        const preferences = new Preferences();
+        expect(preferences.hasGifts).toBe(true);
+        preferences.font = "smooth";
+        expect(JSON.parse(stored[KEY])).toEqual({font: "smooth"});
     });
 
     it("should have sounds unless they were turned off", () => {
