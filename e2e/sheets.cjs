@@ -251,7 +251,7 @@ async function checkSheets(browser, url) {
   await pause(GUARD);
   check('sheet: pulling it down closes it', await openPage(page) === null && !await page.locator('#sheetLayer').isVisible());
   await openMenu(page);
-  await touch.gesture([[200, 100]], [[260, 180]]);
+  await touch.gesture([[200, 75]], [[260, 155]]);
   await touch.gesture([[200, 500]], [[260, 300]]);
   const d = await camera(page);
   check('sheet: the map stays where it was', c.x === d.x && c.y === d.y);

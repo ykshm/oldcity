@@ -177,9 +177,9 @@ run(async (browser, url) => {
     await report('the budget');
     await page.locator('#sheetBack').tap();
     await pause(450);
-    await page.locator('#sheetBody button', {hasText: '新しい都市'}).tap();
-    await pause(450);
-    await page.locator('#startCityButton').tap();
+    await page.locator('#sheetBody button', {hasText: '都市の一覧へ'}).tap();
+    await report('the start screen with a city');
+    await page.locator('#continueMore').tap();
     await report('the question');
     await page.locator('#cancelButton').tap();
 
