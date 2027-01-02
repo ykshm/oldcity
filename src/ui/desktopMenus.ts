@@ -17,6 +17,8 @@ import { countGifts } from './toolPalette';
 
 export interface MenuListener {
   onNewCity(): void;
+  onCities(): void;
+  onExport(): void;
   onStatus(): void;
   onControls(): void;
   onGraph(): void;
@@ -46,6 +48,8 @@ export function makeMenus(city: City, sheets: GameSheets, listener: MenuListener
     {
       getItems: () => [
         {name: 'newCity', onPress: () => listener.onNewCity(), text: menus.newCity, type: 'action'},
+        {hint: menus.citiesHint, name: 'cities', onPress: () => listener.onCities(), text: menuItems.cities, type: 'action'},
+        {name: 'export', onPress: () => listener.onExport(), text: menuItems.exportCity, type: 'action'},
         {type: 'line'},
         {text: listener.isSaved() ? menus.saved : strings.saveFailed, type: 'note'},
       ],

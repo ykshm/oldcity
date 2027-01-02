@@ -7,26 +7,11 @@
 
 describe("saving and loading", () => {
 
-    let store: {[key: string]: string};
+    let stored: string;
     let modules: any;
-    let capacity: number;
 
     beforeEach(() => {
-        store = {};
-        capacity = Infinity;
-        (globalThis as any).window = {
-            localStorage: {
-                getItem: (key: string) => key in store ? store[key] : null,
-                removeItem: (key: string) => { delete store[key]; },
-                setItem: (key: string, value: string) => {
-                    if (value.length > capacity) {
-                        throw new Error("Full");
-                    }
-                    store[key] = value;
-                },
-            },
-        };
-
+        stored = "";
         jest.resetModules();
         modules = {
             ...require("../src/baseTool.js"),
@@ -36,61 +21,24 @@ describe("saving and loading", () => {
         };
     });
 
-    afterEach(() => {
-        delete (globalThis as any).window;
-    });
+    // As cityStore.ts does it
+    const save = (data: any) => { stored = JSON.stringify(modules.Storage.writeGame(data)); };
+    const load = () => modules.Storage.readGame(JSON.parse(stored));
 
     const newSimulation = (savedGame: any) => {
         const {GameMap, Simulation} = modules;
         return new Simulation(new GameMap(120, 100), Simulation.LEVEL_EASY, Simulation.SPEED_MED, savedGame);
     };
 
-    describe("finding out whether there is room", () => {
-        const canStore = () => {
-            jest.resetModules();
-            return require("../src/storage.js").Storage.canStore;
-        };
-
-        it("should leave nothing behind", () => {
-            expect(canStore()).toBe(true);
-            expect(store).toEqual({});
-        });
-
-        it("should say no without room for a city", () => {
-            capacity = 1000;
-            expect(canStore()).toBe(false);
-            expect(store).toEqual({});
-        });
-
-        it("should not take twice the room of a city", () => {
-            modules.Storage.saveGame({name: "Test"});
-            capacity = 1000;
-            expect(canStore()).toBe(true);
-            expect(modules.Storage.getSavedGame()).toMatchObject({name: "Test"});
-        });
-
-        it("should say no if the browser blocks it", () => {
-            Object.defineProperty((globalThis as any).window, "localStorage", {get: () => { throw new Error("Blocked"); }});
-            expect(canStore()).toBe(false);
-        });
-    });
-
-    it("should store the game under this game's own key", () => {
-        modules.Storage.saveGame({name: "Test"});
-
-        expect(Object.keys(store)).toEqual(["oldcityGame"]);
-        expect(modules.Storage.getSavedGame()).toMatchObject({name: "Test", isSavedGame: true});
-    });
-
     it.each([true, false])("should restore auto-bulldoze when it is %s", (value) => {
-        const {BaseTool, Storage} = modules;
+        const {BaseTool} = modules;
         const saveData = {};
         BaseTool.setAutoBulldoze(value);
         BaseTool.save(saveData);
-        Storage.saveGame(saveData);
+        save(saveData);
 
         BaseTool.setAutoBulldoze(!value);
-        BaseTool.load(Storage.getSavedGame());
+        BaseTool.load(load());
 
         expect(BaseTool.getAutoBulldoze()).toBe(value);
     });
@@ -100,17 +48,17 @@ describe("saving and loading", () => {
         const simulation = newSimulation(null);
         simulation.disasterManager.disastersEnabled = value;
         simulation.save(saveData);
-        modules.Storage.saveGame(saveData);
+        save(saveData);
 
-        const loaded = newSimulation(modules.Storage.getSavedGame());
+        const loaded = newSimulation(load());
 
         expect(loaded.disasterManager.disastersEnabled).toBe(value);
     });
 
     it.each([1, 2, 3])("should turn disasters off when converting a version %s game", (version) => {
-        store.oldcityGame = JSON.stringify({version, width: 120, height: 100});
+        stored = JSON.stringify({version, width: 120, height: 100});
 
-        expect(modules.Storage.getSavedGame().disastersEnabled).toBe(false);
+        expect(load().disastersEnabled).toBe(false);
     });
 
     it("should open a version 4 game as a city without gifts, and otherwise as it is", () => {
@@ -119,9 +67,9 @@ describe("saving and loading", () => {
         simulation.disasterManager.disastersEnabled = true;
         simulation.save(saveData);
         delete saveData.gifts;
-        store.oldcityGame = JSON.stringify({...saveData, name: "Old", version: 4});
+        stored = JSON.stringify({...saveData, name: "Old", version: 4});
 
-        const saved = modules.Storage.getSavedGame();
+        const saved = load();
         expect(saved).toMatchObject({...JSON.parse(JSON.stringify(saveData)), gifts: NO_GIFTS, name: "Old"});
         const loaded = newSimulation(saved);
         expect(loaded.disasterManager.disastersEnabled).toBe(true);
@@ -131,8 +79,8 @@ describe("saving and loading", () => {
     const NO_GIFTS = {earned: [], landfill: {left: 0, stages: 0}, loan: null, waiting: []};
 
     it.each([1, 2, 3, 4])("should open a version %s game without gifts, a loan or landfill", (version) => {
-        store.oldcityGame = JSON.stringify({version, width: 120, height: 100});
-        expect(modules.Storage.getSavedGame().gifts).toEqual(NO_GIFTS);
+        stored = JSON.stringify({version, width: 120, height: 100});
+        expect(load().gifts).toEqual(NO_GIFTS);
     });
 
     it("should open a version 5 game with its gifts, and otherwise as it is", () => {
@@ -140,9 +88,9 @@ describe("saving and loading", () => {
         newSimulation(null).save(saveData);
         const {counts} = saveData.gifts;
         saveData.gifts = {counts: {...counts, roads: 12}, earned: ["library"], waiting: ["zoo"]};
-        store.oldcityGame = JSON.stringify({...saveData, name: "Old", version: 5});
+        stored = JSON.stringify({...saveData, name: "Old", version: 5});
 
-        const saved = modules.Storage.getSavedGame();
+        const saved = load();
         const gifts = {...saveData.gifts, landfill: {left: 0, stages: 0}, loan: null};
         expect(saved).toMatchObject({...JSON.parse(JSON.stringify(saveData)), gifts, name: "Old"});
         const again: any = {};
@@ -159,10 +107,10 @@ describe("saving and loading", () => {
         newSimulation(null).save(saveData);
         saveData.gifts = {...saveData.gifts, earned: ["library", "casino"], landfill: {left: 0, stages: 0}, loan: null,
                           waiting: ["crab-statue"]};
-        store.oldcityGame = JSON.stringify({...saveData, name: "Old", version: 6});
+        stored = JSON.stringify({...saveData, name: "Old", version: 6});
 
         const again: any = {};
-        const {gifts} = newSimulation(modules.Storage.getSavedGame());
+        const {gifts} = newSimulation(load());
         gifts.save(again);
         expect(again.gifts).toEqual({...saveData.gifts, earned: ["library", "leisure"]});
         expect([gifts.debt, gifts.landfillStages, gifts.landfillLeft]).toEqual([null, 0, 0]);
@@ -184,15 +132,15 @@ describe("saving and loading", () => {
         const saveData: any = {};
         simulation.save(saveData);
         saveData.gifts.earned = ["clock-tower", "casino"];
-        store.oldcityGame = JSON.stringify({...saveData, version});
+        stored = JSON.stringify({...saveData, version});
 
         // Not a whole city, as that would work out the power anew
-        const load = () => {
+        const loadMap = () => {
             const loadedMap = new modules.GameMap(120, 100);
-            loadedMap.load(modules.Storage.getSavedGame());
+            loadedMap.load(load());
             return loadedMap;
         };
-        const loaded = load();
+        const loaded = loadMap();
         for (let y = 0; y < map.height; y++) {
             for (let x = 0; x < map.width; x++) {
                 const value = map.getTileValue(x, y);
@@ -207,9 +155,9 @@ describe("saving and loading", () => {
         const again: any = {};
         loaded.putZone(40, 20, 418, 3);
         loaded.save(again);
-        modules.Storage.saveGame(again);
-        expect(load().getTileValue(40, 20)).toBe(418);
-        expect(load().getTileValue(20, 20)).toBe(1055);
+        save(again);
+        expect(loadMap().getTileValue(40, 20)).toBe(418);
+        expect(loadMap().getTileValue(20, 20)).toBe(1055);
     });
 
     describe("amusement parks and casinos, which are now given together", () => {
@@ -230,8 +178,8 @@ describe("saving and loading", () => {
             const saveData: any = {};
             simulation.save(saveData);
             saveData.gifts = {...saveData.gifts, earned, waiting};
-            store.oldcityGame = JSON.stringify({...saveData, version});
-            const saved = modules.Storage.getSavedGame();
+            stored = JSON.stringify({...saveData, version});
+            const saved = load();
             const loaded = newSimulation(saved);
             loaded.load(saved); // As the game does, see City
             const again: any = {};
@@ -262,7 +210,7 @@ describe("saving and loading", () => {
         it("should leave the other gifts to the city, as one of each", () => {
             const earned = ["police-hq", "fire-hq", "zoo", "expo", "monument", "crab-statue", "library", "mayor-house", "clock-tower", "bank"];
             expect(open(7, earned, [], [])).toEqual([earned, []]);
-            const saved = modules.Storage.getSavedGame();
+            const saved = load();
             const {gifts} = newSimulation(saved);
             gifts.enabled = true;
             earned.forEach((id) => expect(gifts.getGiven(id)).toBe(1));
@@ -274,22 +222,49 @@ describe("saving and loading", () => {
 
     // What a version of the program does with a game from a later one. It must not guess, as it can't read the tiles
     it("should refuse a game from a later version", () => {
-        modules.Storage.saveGame({name: "Test"});
-        const saved = JSON.parse(store.oldcityGame);
-        store.oldcityGame = JSON.stringify({...saved, version: saved.version + 1});
-        expect(() => modules.Storage.getSavedGame()).toThrow("Unknown save version!");
+        save({name: "Test"});
+        const saved = JSON.parse(stored);
+        stored = JSON.stringify({...saved, version: saved.version + 1});
+        expect(load).toThrow("Unknown save version!");
         // Stored as it was, so that the right version can still open it
-        expect(JSON.parse(store.oldcityGame)).toEqual({...saved, version: saved.version + 1});
+        expect(JSON.parse(stored)).toEqual({...saved, version: saved.version + 1});
     });
 
-    it("should store games as version 8", () => {
-        modules.Storage.saveGame({name: "Test"});
-        expect(JSON.parse(store.oldcityGame).version).toBe(8);
+    it("should store games as version 9", () => {
+        save({name: "Test"});
+        expect(JSON.parse(stored)).toEqual({name: "Test", version: 9});
+        expect(load()).toEqual({isSavedGame: true, name: "Test", version: 9});
+    });
+
+    it("should open a version 8 game as it is, and store its map in less room", () => {
+        const saveData: any = {};
+        const simulation = newSimulation(null);
+        // All there can be in a tile
+        for (let i = 0; i < 12000; i++) {
+            simulation._map.setTile(i % 120, Math.floor(i / 120), i % 1088, i % 64 * 0x400);
+        }
+        simulation.save(saveData);
+        const old = JSON.stringify({...saveData, name: "Old", version: 8});
+        stored = old;
+        const opened = load();
+        expect(opened).toEqual({...JSON.parse(old), isSavedGame: true});
+
+        save(opened);
+        expect(JSON.parse(stored).map).toHaveLength(36000);
+        expect(stored.length).toBeLessThan(old.length / 3);
+        expect(load().map).toEqual(JSON.parse(old).map);
+        // What was given is still the same
+        expect(opened.map).toEqual(JSON.parse(old).map);
+    });
+
+    it.each(["AAAA", "AA", "AA?", "AA\u3042"])("should reject a map of %s", (map) => {
+        stored = JSON.stringify({map, version: 9});
+        expect(load).toThrow("Unreadable map!");
     });
 
     it("should reject an unknown version", () => {
-        store.oldcityGame = JSON.stringify({version: 99});
+        stored = JSON.stringify({version: 99});
 
-        expect(() => modules.Storage.getSavedGame()).toThrow("Unknown save version!");
+        expect(load).toThrow("Unknown save version!");
     });
 });

@@ -1505,6 +1505,12 @@ svg .money { color: #000000; }
   font-weight: 700;
 }
 
+[data-layout="desktop"] #confirmationBox #otherButton {
+  grid-column: 1;
+  justify-self: start;
+  margin-left: 10px;
+}
+
 [data-layout="desktop"] #confirmationBox #cancelButton {
   grid-column: 2;
 }
@@ -1513,6 +1519,12 @@ svg .money { color: #000000; }
   grid-column: 3;
   margin-right: 10px;
   color: #b00000;
+}
+
+/* With nothing to agree to */
+[data-layout="desktop"] #confirmationBox #confirmButton[hidden] + #cancelButton {
+  grid-column: 3;
+  margin-right: 10px;
 }
 
 
@@ -1634,6 +1646,21 @@ svg .money { color: #000000; }
   background: #ffe2a8;
 }
 
+[data-layout="desktop"] #fullNote {
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  background: #ffe2a8;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+[data-layout="desktop"] #startScreen button:disabled {
+  background: var(--grey);
+  color: #5f5f5f;
+}
+
 [data-layout="desktop"] #startScreen .wide {
   width: auto;
   min-height: 36px;
@@ -1661,7 +1688,7 @@ svg .money { color: #000000; }
 /* With a city to go on with, its map is at the left */
 [data-layout="desktop"] #startContent:has(#savedMap:not([hidden])) {
   grid-template-columns: auto 1fr;
-  width: 540px;
+  width: 580px;
 }
 
 [data-layout="desktop"] #startContent:has(#savedMap:not([hidden])) > :not(#savedMap, #startButtons) {
@@ -1688,9 +1715,117 @@ svg .money { color: #000000; }
   margin-left: 0;
 }
 
-[data-layout="desktop"] #startScreen #continueButton {
+[data-layout="desktop"] #continueRow {
   flex: 1 1 auto;
+  gap: 4px;
+  margin: 0;
+}
+
+[data-layout="desktop"] #startScreen #continueButton {
   text-align: left;
+}
+
+[data-layout="desktop"] #startScreen .cityMore {
+  flex: 0 0 52px;
+}
+
+/* The others are in a well, which takes what is left of the height and scrolls */
+[data-layout="desktop"] #startContent.hasOthers {
+  box-sizing: border-box;
+  grid-template-rows: auto auto auto minmax(80px, 1fr) auto;
+  max-height: 100vh;
+}
+
+[data-layout="desktop"] .hasOthers #startMessage { grid-row: 2; }
+[data-layout="desktop"] .hasOthers #savedMap, [data-layout="desktop"] .hasOthers #startButtons { grid-row: 3; }
+[data-layout="desktop"] .hasOthers #otherCities { grid-row: 4; }
+[data-layout="desktop"] .hasOthers #aboutLink { grid-row: 5; }
+
+/* Otherwise there would be two gaps */
+[data-layout="desktop"] #startContent.hasOthers:has(#startMessage[hidden]) h1 {
+  margin-bottom: -12px;
+}
+
+[data-layout="desktop"] #otherCities {
+  display: flex;
+  flex-direction: column;
+  min-height: 80px;
+  overflow: hidden;
+}
+
+[data-layout="desktop"] #otherCities > * {
+  flex: 0 0 auto;
+}
+
+[data-layout="desktop"] #otherCities header {
+  margin-bottom: 4px;
+}
+
+[data-layout="desktop"] #otherCities h2, [data-layout="desktop"] #cityCount {
+  color: #000000;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+[data-layout="desktop"] #otherCities #cityList {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  background: #ffffff;
+  color-scheme: light;
+}
+
+[data-layout="desktop"] .cityRow {
+  gap: 2px;
+  margin-bottom: 2px;
+}
+
+[data-layout="desktop"] .cityRow:last-child {
+  margin-bottom: 0;
+}
+
+[data-layout="desktop"] .cityButton {
+  gap: 10px;
+  min-height: 0;
+  padding: 2px 8px 2px 2px;
+}
+
+[data-layout="desktop"] div.cityButton {
+  min-height: 58px;
+  padding-left: 12px;
+  border-radius: 0;
+  color: #000000;
+}
+
+[data-layout="desktop"] .cityMap {
+  flex-basis: 60px;
+  width: 60px;
+  height: 50px;
+  border-radius: 0;
+}
+
+[data-layout="desktop"] .cityTexts {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+[data-layout="desktop"] .cityName {
+  flex: 1 1 auto;
+  font-size: var(--small, 12px);
+  line-height: 18px;
+}
+
+[data-layout="desktop"] .cityFact {
+  flex: 0 0 auto;
+  min-width: 76px;
+  color: #000000;
+  font-size: var(--small, 12px);
+  line-height: 18px;
 }
 
 [data-layout="desktop"] .buttonTitle {

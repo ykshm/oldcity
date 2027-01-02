@@ -38,6 +38,8 @@ export interface GameSheetsListener {
   // The place is null if nothing came of it
   onDisaster(disaster: Disaster, place: Place | null): void;
   onNewCity(): void;
+  onCities(): void;
+  onExport(): void;
   // Another kind of screen may have to take over from this one
   onLayoutChosen(): void;
   // The player wants to put something that the city was given on the map
@@ -163,6 +165,14 @@ export class GameSheets {
     links.appendChild(createLink(strings.menuItems.newCity, () => {
       this.sheet.close();
       listener.onNewCity();
+    }));
+    links.appendChild(createLink(strings.menuItems.cities, () => {
+      this.sheet.close();
+      listener.onCities();
+    }));
+    links.appendChild(createLink(strings.menuItems.exportCity, () => {
+      this.sheet.close();
+      listener.onExport();
     }));
     const about = create('a', 'row', strings.about);
     about.href = 'about.html';

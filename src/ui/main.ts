@@ -5,17 +5,19 @@
  *
  */
 
-import { canStore, City, loadSavedCity } from './city';
-import { byId, setText, setVisible } from './dom';
+import { City } from './city';
 import { CityScreen, Images, ScreenStart } from './cityScreen';
+import { isFull, listCities, MAX_CITIES } from './cityStore';
+import { askConfirmation } from './confirmation';
 import { DesktopGame } from './desktopGame';
+import { byId, setText, setVisible } from './dom';
 import { applyFont } from './fonts';
 import { Game } from './game';
 import { getWantedLayout, Layout, showLayout, watchLayout } from './layout';
 import { showNewCityScreen } from './newCityScreen';
 import { installPageGuards } from './pageGuards';
 import { installSounds, sounds } from './sounds';
-import { hideStartScreen, refreshStartScreen, showStartScreen, StoredCity } from './startScreen';
+import { exportCity, hideStartScreen, refreshStartScreen, showStartScreen } from './startScreen';
 import { strings } from './strings';
 
 /*
@@ -53,13 +55,15 @@ function loadImages(urls: string[], onLoaded: (images: HTMLImageElement[]) => vo
 }
 
 
-function findStoredCity(): StoredCity {
-  try {
-    return loadSavedCity() || 'none';
-  } catch (error) {
-    console.warn('Unreadable saved game', error);
-    return 'unreadable';
+// The usual name, with a number if there is a city of that name already. Otherwise they would be hard to tell apart
+function suggestName(): string {
+  const names = listCities().map(({summary}) => summary === null ? '' : summary.name);
+  const base = strings.defaultCityName;
+  let name = base;
+  for (let i = 2; names.indexOf(name) !== -1; i++) {
+    name = base + i;
   }
+  return name;
 }
 
 
@@ -80,33 +84,62 @@ function takeScreens(): {[layout in Layout]: Node} {
 
 
 function start([tileImage, spriteImage]: HTMLImageElement[]) {
-  const stored = findStoredCity();
   const images: Images = {sprites: spriteImage, tiles: tileImage};
   const emptyScreens = takeScreens();
   let game: CityScreen | null = null;
   let layout = firstLayout;
+
+  const clearScreen = () => {
+    const old = byId('gameScreen');
+    (old.parentNode as Node).replaceChild(emptyScreens[layout].cloneNode(true), old);
+  };
 
   // Each city gets a fresh screen, so that nothing remains of the last one: neither listeners nor what was opened. The same
   // goes for a change from one kind of screen to the other
   const show = (city: City, begin: ScreenStart) => {
     layout = getWantedLayout(layout);
     showLayout(layout);
-    const old = byId('gameScreen');
-    (old.parentNode as Node).replaceChild(emptyScreens[layout].cloneNode(true), old);
+    clearScreen();
 
     const current: CityScreen = game = new (layout === 'desktop' ? DesktopGame : Game)(city, images, begin, {
+      onCities: () => leave(current, goToStart),
+      onExport: () => exportCity(current.describeCity(), city),
       // Not before the button that was pressed is done
       onLayoutChosen: () => { window.setTimeout(() => changeLayout(true), 0); },
-      onNewCity: () => {
-        current.setCovered(true);
-        chooseCity(city.name, () => current.setCovered(false));
-      },
+      onNewCity: () => leave(current, () => {
+        if (isFull()) {
+          askConfirmation({
+            onCancel: () => current.setCovered(false),
+            other: {onPress: goToStart, text: strings.menuItems.cities},
+            text: strings.cities.fullInGame(MAX_CITIES),
+            title: strings.cities.fullTitle,
+          });
+        } else {
+          chooseCity(() => current.setCovered(false));
+        }
+      }),
     });
 
     // For the checks in e2e/
     if (/[?&]debug=1(&|$)/.test(window.location.search)) {
       (window as any).oldCity = game;
     }
+  };
+
+  // Puts the game to rest, saves the city and goes on. Unless that would lose something, and the player doesn't want that
+  const leave = (from: CityScreen, goOn: () => void) => {
+    from.setCovered(true);
+    if (from.saveNow()) {
+      goOn();
+      return;
+    }
+    askConfirmation({
+      confirm: strings.cities.leaveConfirm,
+      onCancel: () => from.setCovered(false),
+      onConfirm: goOn,
+      text: strings.cities.leaveText,
+      title: strings.cities.leaveTitle,
+    });
   };
 
   const play = (city: City, begin: ScreenStart) => {
@@ -144,14 +177,28 @@ function start([tileImage, spriteImage]: HTMLImageElement[]) {
   watchLayout(() => changeLayout(false));
   changeLayout(false);
 
-  const chooseCity = (replaces: string | null, onBack: () => void) => showNewCityScreen({
-    onBack, onStart: (map, level, name) => play(City.found(map, level, name), {isNew: true, view: null}), replaces, tileImage,
+  const chooseCity = (onBack: () => void) => showNewCityScreen({
+    name: suggestName(), onBack, onStart: (map, level, name) => play(City.found(map, level, name), {isNew: true, view: null}), tileImage,
   });
 
-  showStartScreen(stored, canStore, tileImage, {
+  const showStart = () => showStartScreen(tileImage, {
     onContinue: (saved) => play(City.resume(saved), {isNew: false, view: saved.screen}),
-    onNewCity: () => chooseCity(stored === 'none' ? null : stored === 'unreadable' ? '' : stored.name, () => undefined),
+    onNewCity: () => chooseCity(() => undefined),
   });
+
+  const goToStart = () => {
+    if (game !== null) {
+      game.dispose();
+      game = null;
+      delete (window as any).oldCity;
+    }
+    layout = getWantedLayout(layout);
+    showLayout(layout);
+    clearScreen();
+    showStart();
+  };
+
+  showStart();
 }
 
 

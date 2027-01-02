@@ -216,15 +216,25 @@
           <h1 data-text="gameTitle"></h1>
           <p id="loading" role="status" data-text="loading"></p>
           <button id="retryButton" class="wide primary" type="button" data-text="retry" hidden></button>
-          <p id="startMessage" hidden></p>
+          <p id="startMessage" role="status" hidden></p>
           <canvas id="savedMap" aria-hidden="true" hidden></canvas>
           <div id="startButtons" hidden>
-            <button id="continueButton" class="wide primary" type="button">
-              <span class="buttonTitle" data-text="continueGame"></span>
-              <span id="continueSummary"><span></span><span></span><span></span><span></span></span>
-            </button>
+            <div id="continueRow" hidden>
+              <button id="continueButton" class="wide primary" type="button">
+                <span class="buttonTitle" data-text="continueGame"></span>
+                <span id="continueSummary"><span></span><span></span><span></span><span></span></span>
+              </button>
+              <button id="continueMore" class="cityMore" type="button" data-text="cities.more"></button>
+            </div>
             <button id="newCityButton" class="wide" type="button" data-text="newCity"></button>
+            <button id="loadCityButton" class="wide" type="button" data-text="cities.load"></button>
+            <input id="cityFile" type="file" accept=".json,application/json" hidden>
           </div>
+          <section id="otherCities" aria-labelledby="otherCitiesTitle" hidden>
+            <p id="fullNote" hidden></p>
+            <header><h2 id="otherCitiesTitle"></h2><span id="cityCount"></span></header>
+            <ul id="cityList"></ul>
+          </section>
           <a id="aboutLink" href="about.html" target="_blank" rel="noopener" data-text="about"></a>
         </div>
       </section>
@@ -263,6 +273,7 @@
         <div id="confirmationBox">
           <h2 id="confirmationTitle"></h2>
           <p id="confirmationText"></p>
+          <button id="otherButton" class="wide" type="button" hidden></button>
           <button id="confirmButton" class="wide danger" type="button"></button>
           <button id="cancelButton" class="wide" type="button" data-text="cancel"></button>
         </div>

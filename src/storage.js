@@ -15,35 +15,63 @@ import { MiscUtils } from './miscUtils.js';
 import { packValue, unpackValue } from './tileFlags.ts';
 import { CHURCHBASE } from './tileValues.ts';
 
-// A very thin wrapper around localStorage, in case we wish to move to some other storage mechanism
-// (such as indexedDB) in the future
-
-var PROBE_KEY = 'oldcityProbe';
-var TYPICAL_LENGTH = 250000; // Characters in a saved game
+// What a saved game looks like as text, whether it stays in the browser (src/ui/cityStore.ts) or goes to a file
+// (src/ui/cityFile.ts), and how the games of earlier versions become those of this one
 
 
-var getSavedGame = function() {
-  var savedGame = window.localStorage.getItem(this.KEY);
+// From version 9 on, the map is a text, with three characters for each tile. As one object for each, it took four times the
+// room, and there can be many cities. The rest of the program doesn't notice: a game that has been read is as it always was
+var DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+var DIGITS_PER_TILE = 3;
 
-  if (savedGame !== null) {
-    savedGame = JSON.parse(savedGame);
+var packMap = function(map) {
+  return map.map(function(tile) {
+    // Saving must not fail. Tiles without a value have no place in a map, and there have never been any
+    var value = tile.value >= 0 ? tile.value : 0;
+    return DIGITS.charAt(value >> 12 & 63) + DIGITS.charAt(value >> 6 & 63) + DIGITS.charAt(value & 63);
+  }).join('');
+};
 
-    if (savedGame.version !== this.CURRENT_VERSION)
-      this.transitionOldSave(savedGame);
 
-    // Flag as a saved game for Game/Simulation etc...
-    savedGame.isSavedGame = true;
+var unpackMap = function(text) {
+  var map = [];
+  for (var i = 0; i < text.length; i += DIGITS_PER_TILE) {
+    var value = 0;
+    for (var j = 0; j < DIGITS_PER_TILE; j++) {
+      // Nothing is found where the text is too short, either
+      var digit = i + j < text.length ? DIGITS.indexOf(text.charAt(i + j)) : -1;
+      if (digit === -1)
+        throw new Error('Unreadable map!');
+      value = value * 64 + digit;
+    }
+    map.push({value: value});
   }
+  return map;
+};
+
+
+// Brings a game up to date, given what JSON.parse makes of it. Throws if that is impossible
+var readGame = function(savedGame) {
+  if (typeof(savedGame.map) === 'string')
+    savedGame.map = unpackMap(savedGame.map);
+
+  if (savedGame.version !== this.CURRENT_VERSION)
+    this.transitionOldSave(savedGame);
+
+  // Flag as a saved game for Game/Simulation etc...
+  savedGame.isSavedGame = true;
 
   return savedGame;
 };
 
 
-var saveGame = function(gameData) {
-  gameData.version = this.CURRENT_VERSION;
-  gameData = JSON.stringify(gameData);
+// What goes into the text. The game itself stays as it is
+var writeGame = function(gameData) {
+  var written = Object.assign({}, gameData, {version: this.CURRENT_VERSION});
+  if (gameData.map !== undefined)
+    written.map = packMap(gameData.map);
 
-  window.localStorage.setItem(this.KEY, gameData);
+  return written;
 };
 
 
@@ -115,6 +143,10 @@ var transitionOldSave = function(savedGame) {
     case 7:
       shareLeisure(savedGame);
 
+      /* falls through */
+    case 8:
+      // The same as version 9 once the map has been read. But the versions of the program before that can't read it
+
       break;
 
     default:
@@ -123,31 +155,14 @@ var transitionOldSave = function(savedGame) {
 };
 
 
-// Merely touching localStorage throws if the user has told the browser to block all cookies. In other cases it can be
-// read, but there is no room to write. So the only way to find out is to try it with something the size of a city,
-// or less if there is a city already, which will make room for the next
-var canStore = function() {
-  try {
-    var hasGame = window.localStorage.getItem(Storage.KEY) !== null;
-    window.localStorage.setItem(PROBE_KEY, new Array(hasGame ? 2 : TYPICAL_LENGTH).join(' '));
-    window.localStorage.removeItem(PROBE_KEY);
-    return true;
-  } catch (e) {
-    return false;
-  }
-};
-
-
 var Storage = {
-  getSavedGame: getSavedGame,
-  saveGame: saveGame,
+  readGame: readGame,
+  writeGame: writeGame,
   transitionOldSave: transitionOldSave
 };
 
 
-Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(8));
-Object.defineProperty(Storage, 'KEY', MiscUtils.makeConstantDescriptor('oldcityGame'));
-Object.defineProperty(Storage, 'canStore', MiscUtils.makeConstantDescriptor(canStore()));
+Object.defineProperty(Storage, 'CURRENT_VERSION', MiscUtils.makeConstantDescriptor(9));
 
 
 export { Storage };

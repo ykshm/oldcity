@@ -12,9 +12,9 @@ import { countFreeLand, findGiftsOnMap, GiftProgress } from '../gifts';
 import * as Messages from '../messages';
 import { Simulation as UntypedSimulation } from '../simulation';
 import { SPRITE_MONSTER, SPRITE_TORNADO } from '../spriteConstants';
-import { Storage as UntypedStorage } from '../storage';
 import { NUCLEAR } from '../tileValues';
 import { BudgetSettings, BudgetSituation, estimateIncome, estimateNeeds, SERVICES, Upkeep } from './budgetPlan';
+import { CitySlot, SavedCity } from './cityStore';
 import { Construction, Place } from './construction';
 import { History, HistoryRange, readHistory } from './history';
 import { inspect, Inspection } from './inspection';
@@ -30,9 +30,6 @@ import { SpriteMotion } from './spriteMotion';
 
 // The simulation is written in plain Javascript
 const Simulation = UntypedSimulation as any;
-const Storage = UntypedStorage as any;
-
-export const canStore: boolean = Storage.canStore;
 
 export interface CityDate {
   year: number;
@@ -45,11 +42,15 @@ export interface Demand {
   industrial: number;
 }
 
-// Our own addition to the saved game. The simulation neither reads nor writes it
-export interface ScreenState {
+// Which part of the map the screen shows
+export interface ScreenPlace {
   centreX: number;
   centreY: number;
   tileSize: number;
+}
+
+// Our own addition to the saved game. The simulation neither reads nor writes it
+export interface ScreenState extends ScreenPlace {
   speed: number;
   population: number;
   // The following are absent in cities saved by earlier versions
@@ -118,21 +119,14 @@ export const SPEEDS: number[] = [Simulation.SPEED_SLOW, Simulation.SPEED_MED, Si
 // As in the original game. The simulation itself starts every city with the first of these
 export const STARTING_FUNDS = [20000, 10000, 5000];
 
+export const LONGEST_NAME = 15; // As in the original
+
 // The largest demand the simulation reports (see valves.js)
 const DEMAND_RANGES: Demand = {residential: 2000, commercial: 1500, industrial: 1500};
 
 const STEPS_PER_MONTH = 4;
 const STEPS_PER_YEAR = 48;
 const MONTHS_PER_YEAR = 12;
-
-export interface SavedCity {
-  date: CityDate;
-  funds: number;
-  population: number;
-  name: string;
-  screen: ScreenState | null;
-  data: any;
-}
 
 const enum CensusState { Reliable, Loaded, Counting }
 
@@ -201,8 +195,12 @@ export class City {
   private census = CensusState.Reliable;
   private milestones = 0;
 
+  // Where it is kept in the browser
+  private slot: CitySlot;
+
   constructor(map: any, level: number, readonly name: string, saved: SavedCity | null) {
     this.map = map;
+    this.slot = saved === null ? new CitySlot() : saved.slot;
     this.simulation = new Simulation(map, level, Simulation.SPEED_MED, saved === null ? null : saved.data);
     this.speed = Simulation.SPEED_MED;
     this.demand = {residential: 0, commercial: 0, industrial: 0};
@@ -521,8 +519,13 @@ export class City {
     return hadSprites || this.sprites.length > 0;
   }
 
-  // Throws if there is no room
-  save(screen: {centreX: number, centreY: number, tileSize: number}) {
+  // Throws if there is no room. 'copied': another tab had saved the same city, which left this one as another
+  save(screen: ScreenPlace): 'saved' | 'copied' {
+    return this.slot.save(this.describe(screen));
+  }
+
+  // All there is to save, for a file, too
+  describe(screen: ScreenPlace): any {
     const data: any = {name: this.name};
     BaseTool.save(data);
     this.simulation.save(data);
@@ -540,7 +543,7 @@ export class City {
       }
     }
     data.screen = state;
-    Storage.saveGame(data);
+    return data;
   }
 
   private listen() {
@@ -664,31 +667,4 @@ export class City {
     const {roadTotal, railTotal, policeStationPop, fireStationPop} = this.simulation._census;
     return {fireStations: fireStationPop, policeStations: policeStationPop, rails: railTotal, roads: roadTotal};
   }
-}
-
-
-export function loadSavedCity(): SavedCity | null {
-  let data: any;
-  try {
-    data = Storage.getSavedGame();
-  } catch (error) {
-    // There may be nothing wrong with the city, if there is one at all
-    if (!canStore) {
-      return null;
-    }
-    throw error;
-  }
-  if (data === null) {
-    return null;
-  }
-
-  const screen: ScreenState | null = data.screen || null;
-  return {
-    data,
-    date: {year: 1900 + Math.floor(data._cityTime / 48), month: Math.floor(data._cityTime % 48) >> 2},
-    funds: data.totalFunds,
-    name: data.name || '',
-    population: screen !== null ? screen.population : (data.resPop + (data.comPop + data.indPop) * 8) * 20,
-    screen,
-  };
 }

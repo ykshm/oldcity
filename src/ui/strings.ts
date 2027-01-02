@@ -63,7 +63,6 @@ export const strings = {
   continueGame: '続きから',
   newCity: '新しい都市',
   about: 'このゲームについて',
-  saveUnreadable: '保存された都市を読み込めませんでした。',
   cannotStore: 'このブラウザの設定では、都市を保存できません。',
 
   newCityMap: '新しい都市の地図',
@@ -74,10 +73,55 @@ export const strings = {
   startCity: 'この地図で始める',
   back: '戻る',
 
-  overwriteTitle: '今の都市は消えます',
-  overwriteText: (name: string) => `「${name}」を消して、新しい都市を始めます。元に戻せません。`,
-  overwriteUnreadable: '保存されている都市を消して、新しい都市を始めます。元に戻せません。',
-  overwriteConfirm: '消して始める',
+  // The cities kept in the browser, and those in files
+  cities: {
+    title: '保存した都市',
+    others: 'ほかの都市',
+    count: (count: number, max: number) => `全部で${count}(${max}まで)`,
+    more: 'その他',
+    moreLabel: (name: string) => `「${name}」の書き出しと削除`,
+    summary: (parts: string[]) => parts.join('、'),
+    unreadable: '読み込めない都市',
+    faults: {newer: '新しい版で保存されています', broken: 'データが壊れています'},
+    faultNotes: {
+      newer: 'このページを読み込み直すと、開けるようになることがあります。',
+      broken: 'データが壊れていて、開けません。',
+    },
+    gone: 'この都市は、ほかのタブで消されたか、読み込めなくなっています。',
+
+    export: 'ファイルに書き出す',
+    exportFailed: '書き出せませんでした',
+    exportFailedNote: '都市のデータに、あり得ない値があります。都市はそのまま残っています。',
+
+    load: 'ファイルから読み込む',
+    loaded: (name: string) => `「${name}」を読み込んで、一覧に足しました。「続きから」で遊べます。`,
+    loadFailed: '読み込めませんでした',
+    loadFaults: {
+      broken: '都市のデータが壊れているか、あり得ない値が入っています。',
+      newer: '新しい版のゲームで作ったファイルです。このページを読み込み直してから、もう一度試してください。',
+      noRoom: 'ブラウザに保存する場所が足りません。',
+      notCity: 'このゲームの都市のファイルではないか、途中で切れています。',
+      tooLarge: 'ファイルが大きすぎます。このゲームの都市のファイルではありません。',
+      unreadable: 'ファイルを開けませんでした。',
+    },
+    othersSafe: '今ある都市は、そのままです。',
+
+    remove: 'この都市を消す',
+    removeTitle: (name: string) => `「${name}」を消しますか`,
+    removeText: (summary: string) => `${summary}。消すと、元に戻せません。`,
+    removeConfirm: '消す',
+    removeStale: 'ほかのタブで続きが遊ばれたので、消しませんでした。一覧を新しくしました。',
+
+    full: (max: number) => `保存できる都市は${max}までです。新しく始めるか読み込むには、どれかを「その他」から消してください。` +
+      '残したい都市は、先にファイルに書き出せます。',
+    fullTitle: '都市がいっぱいです',
+    fullInGame: (max: number) => `保存できる都市は${max}までです。新しく始めるには、一覧でどれかを消してください。今の都市は保存してあります。`,
+
+    leaveTitle: '今の都市を保存できていません',
+    leaveText: 'ここを離れると、最後に保存した後の分が消えます。残したいときは、やめて、先にファイルに書き出してください。',
+    leaveConfirm: '保存せずに離れる',
+    copied: 'ほかのタブでも遊んでいるので、別の都市として保存しました',
+  },
   cancel: 'やめる',
 
   funds: (amount: number) => (amount < 0 ? MINUS : '') + '$' + groupDigits(amount),
@@ -254,6 +298,8 @@ export const strings = {
     history: 'お知らせの履歴',
     settings: '設定',
     newCity: '新しい都市',
+    cities: '都市の一覧へ',
+    exportCity: 'ファイルに書き出す',
   },
   speeds: ['停止', '遅い', '普通', '速い'],
 
@@ -470,6 +516,7 @@ export const strings = {
       city: '都市',
       windows: '窓',
       newCity: '新しい都市…',
+      citiesHint: '今の都市を保存して、最初の画面に戻ります。ほかの都市を開いたり、ファイルから読み込んだりできます',
       controls: '操作の説明…',
       allSettings: 'すべての設定…',
       saved: '自動で保存しています',

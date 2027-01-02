@@ -6,8 +6,7 @@
  */
 
 import { MapGenerator } from '../mapGenerator';
-import { LEVELS, STARTING_FUNDS } from './city';
-import { askConfirmation } from './confirmation';
+import { LEVELS, LONGEST_NAME, STARTING_FUNDS } from './city';
 import { byId, setText, setVisible } from './dom';
 import { isDesktop } from './layout';
 import { paintMapPreview } from './mapPreview';
@@ -21,15 +20,13 @@ import { strings } from './strings';
 
 export interface NewCityRequest {
   tileImage: HTMLImageElement;
-  // The name of the city that is lost by starting another. An empty name if there is one that can't be read
-  replaces: string | null;
+  // The name to begin with
+  name: string;
   onStart: (map: any, level: number, name: string) => void;
   onBack: () => void;
 }
 
-const LONGEST_NAME = 15; // As in the original
-
-export function showNewCityScreen({tileImage, replaces, onStart, onBack}: NewCityRequest) {
+export function showNewCityScreen({tileImage, name: firstName, onStart, onBack}: NewCityRequest) {
   const screen = byId('newCityScreen');
   const canvas = byId<HTMLCanvasElement>('newCityMap');
   const input = byId<HTMLInputElement>('cityName');
@@ -58,7 +55,7 @@ export function showNewCityScreen({tileImage, replaces, onStart, onBack}: NewCit
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && !e.isComposing && !e.repeat && isDesktop()) {
       e.preventDefault();
-      byId(byId('confirmation').hidden ? 'newCityBack' : 'cancelButton').click();
+      byId('newCityBack').click();
     }
   };
 
@@ -72,14 +69,14 @@ export function showNewCityScreen({tileImage, replaces, onStart, onBack}: NewCit
   };
   const start = () => {
     // Text input methods may exceed maxlength
-    const name = input.value.trim().slice(0, LONGEST_NAME) || strings.defaultCityName;
+    const name = input.value.trim().slice(0, LONGEST_NAME) || firstName;
     leave();
     onStart(map, level, name);
   };
 
   input.maxLength = LONGEST_NAME;
-  input.value = strings.defaultCityName;
-  input.placeholder = strings.defaultCityName;
+  input.value = firstName;
+  input.placeholder = firstName;
   input.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
       input.blur();
@@ -94,19 +91,7 @@ export function showNewCityScreen({tileImage, replaces, onStart, onBack}: NewCit
     leave();
     onBack();
   };
-  byId('startCityButton').onclick = () => {
-    input.blur();
-    if (replaces === null) {
-      start();
-      return;
-    }
-    askConfirmation({
-      confirm: strings.overwriteConfirm,
-      onConfirm: start,
-      text: replaces === '' ? strings.overwriteUnreadable : strings.overwriteText(replaces),
-      title: strings.overwriteTitle,
-    });
-  };
+  byId('startCityButton').onclick = start;
 
   setVisible(screen, true);
   generate();

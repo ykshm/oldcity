@@ -54,6 +54,10 @@ export interface ScreenStart {
 
 export interface ScreenListener {
   onNewCity(): void;
+  // The player wants to get back to the first screen, where the other cities are
+  onCities(): void;
+  // The city is to go to a file
+  onExport(): void;
   // The player chose another kind of screen in the settings
   onLayoutChosen(): void;
 }
@@ -131,6 +135,8 @@ export abstract class CityScreen {
         }
         // Else there is a monster already, which has changed its course. As in the original, nothing is said about that
       },
+      onCities: listener.onCities,
+      onExport: listener.onExport,
       onLayoutChosen: listener.onLayoutChosen,
       onNewCity: listener.onNewCity,
       onPlaceGift: (id) => this.placeGift(id),
@@ -170,11 +176,24 @@ export abstract class CityScreen {
     return {isNew: false, predecessor: {newGifts: this.newGifts, notices: this.notices}, view: this.getView()};
   }
 
+  // Before leaving for another city. Returns false if something would be lost
+  saveNow(): boolean {
+    if (this.hasUnsavedChanges || this.hasSaveFailed) {
+      this.save();
+    }
+    return !this.hasSaveFailed;
+  }
+
+  // All there is to save, for a file
+  describeCity(): any {
+    return this.city.describe(this.getView());
+  }
+
   openSettings() {
     this.sheets.openSettings();
   }
 
-  // Stops for good, without saving: another city takes the place of this one. The elements it used must be replaced
+  // Stops for good, without saving: see saveNow. Another city, or the first screen, takes the place of this one. The elements it used must be replaced
   dispose() {
     this.isCovered = true;
     this.isAwake = false;
@@ -244,8 +263,12 @@ export abstract class CityScreen {
     if (isNew) {
       city.onAnnouncement({subject: WELCOME});
       this.save();
-    } else if (this.notices.current !== null) {
-      this.hud.showAnnouncement(this.notices.current);
+    } else {
+      // The next save notes that it was played last, even if nothing happens in it
+      this.hasUnsavedChanges = true;
+      if (this.notices.current !== null) {
+        this.hud.showAnnouncement(this.notices.current);
+      }
     }
     this.wake();
   }
@@ -372,7 +395,9 @@ export abstract class CityScreen {
 
   protected save() {
     try {
-      this.city.save(this.getView());
+      if (this.city.save(this.getView()) === 'copied') {
+        this.hud.showNotice(strings.cities.copied, SAVE_WARNING_TIME);
+      }
       this.hasUnsavedChanges = false;
       this.hasSaveFailed = false;
     } catch (error) {

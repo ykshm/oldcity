@@ -31,7 +31,7 @@ interface GameMap {
 // Counted at the end of a scan of the map. The census itself is halfway through its next count most of the time
 type Counts = {[measure in Exclude<GiftMeasure, 'year' | 'funds'>]: number};
 
-const NOTHING: Counts = {airports: 0, fireStations: 0, parks: 0, policeStations: 0, population: 0, ports: 0, rails: 0, roads: 0,
+export const NOTHING: Counts = {airports: 0, fireStations: 0, parks: 0, policeStations: 0, population: 0, ports: 0, rails: 0, roads: 0,
                          schools: 0, stadiums: 0, zones: 0};
 
 interface Found {
