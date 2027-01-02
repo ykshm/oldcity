@@ -309,8 +309,8 @@ async function checkPlay(browser, url) {
   check('coming back: everything is as it was', (await stateOf(page, 'police-hq')).startsWith('もらった数 1 / 置いた数 1') &&
         await stateOf(page, 'fire-hq') === 'もらった数 1 / 置いた数 0' && await stateOf(page, 'zoo') === 'まだ' &&
         JSON.stringify(await find(page, 987)) === JSON.stringify(there));
-  check('coming back: the city is saved as version 8', await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('oldcityGame')).version) === 8);
+  check('coming back: the city is saved as version 9', await page.evaluate(() =>
+    window.savedCities()[0].version) === 9);
   await finish(s, 'play');
 }
 

@@ -9,8 +9,8 @@
 
 const fs = require('fs');
 const path = require('path');
-const {DEVICES, PICTURES, buildTown, camera, check, checkLayout, finish, mapPoint, near, newCity, open, pause, picture,
-       run, settled, text} = require('./common.cjs');
+const {DEVICES, PICTURES, buildTown, camera, check, checkLayout, defineSavedCities, finish, mapPoint, near, newCity,
+       open, pause, picture, run, settled, text} = require('./common.cjs');
 
 
 async function checkGestures(browser, url) {
@@ -322,7 +322,7 @@ async function checkTimeAndSaving(browser, url) {
   });
   first = await stopped();
   await pause(700);
-  check('hidden: the city is saved', await page.evaluate(() => localStorage.getItem('oldcityGame') !== null));
+  check('hidden: the city is saved', await page.evaluate(() => window.savedCities().length === 1));
   check('hidden: time and vehicles stand still', await stopped() === first);
   await page.evaluate(() => {
     delete document.visibilityState;
@@ -352,16 +352,6 @@ async function checkTimeAndSaving(browser, url) {
         summary.replace(/,/g, '').includes(`$${left.funds}`), summary);
   await picture(page, 'start-saved');
 
-  await page.locator('#newCityButton').tap();
-  await page.locator('#startCityButton').tap();
-  check('overwrite: is asked first', await page.locator('#confirmation').isVisible());
-  await picture(page, 'start-confirm');
-  await pause(500);
-  await page.locator('#cancelButton').tap();
-  check('overwrite: can be declined', !await page.locator('#confirmation').isVisible() &&
-        await page.evaluate(() => localStorage.getItem('oldcityGame') !== null));
-  await page.locator('#newCityBack').tap();
-
   await page.locator('#continueButton').tap();
   await page.waitForFunction(() => window.oldCity !== undefined);
   const back = await state();
@@ -388,15 +378,13 @@ async function checkTimeAndSaving(browser, url) {
   const storageState = await s.context.storageState();
   await finish(s, 'time and saving');
 
-  // Starting over
+  // Starting another
   s = await open(browser, url, DEVICES.iphone14, {storageState});
-  await s.page.locator('#newCityButton').tap();
-  await s.page.locator('#startCityButton').tap();
-  await pause(500);
-  await s.page.locator('#confirmButton').tap();
-  await s.page.waitForFunction(() => window.oldCity !== undefined);
-  check('overwrite: starts afresh', await text(s.page, 'date') === '1900年1月' && await text(s.page, 'funds') === '$20,000');
-  await finish(s, 'overwriting');
+  await newCity(s.page);
+  check('another city: starts afresh', await text(s.page, 'date') === '1900年1月' && await text(s.page, 'funds') === '$20,000');
+  check('another city: the first one is still there', await s.page.evaluate(() => window.savedCities().length === 2) &&
+        await s.page.evaluate(({name, funds}) => window.savedCities().some((c) => c.name === name && c.totalFunds === funds), left));
+  await finish(s, 'another city');
 
   return storageState;
 }
@@ -632,6 +620,7 @@ async function checkFailedSaves(browser, url, storageState) {
     const context = await browser.newContext({viewport: {width: 390, height: 664}, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
                                               storageState: state});
     await context.addInitScript(prepare);
+    await context.addInitScript(defineSavedCities);
     const page = await context.newPage();
     const problems = [];
     page.on('pageerror', (e) => problems.push(String(e)));
@@ -686,7 +675,7 @@ async function checkFailedSaves(browser, url, storageState) {
       await pause(500);
       await page.locator('#menuButton').tap();
       await pause(500);
-      check('storage: saves again once there is room', await page.evaluate(() => localStorage.getItem('oldcityGame') !== null) &&
+      check('storage: saves again once there is room', await page.evaluate(() => window.savedCities().length === 1) &&
             !(await text(page, 'sheetBody')).includes('保存できません'));
     }
     check(`storage ${name}: no errors`, problems.length === 0, problems.join('; '));

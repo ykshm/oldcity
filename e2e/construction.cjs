@@ -758,7 +758,7 @@ async function checkSaving(browser, url) {
     window.saves = [];
     g.city.save = (screen) => {
       saveCity(screen);
-      window.saves.push({time: performance.now(), stored: localStorage.getItem('oldcityGame')});
+      window.saves.push({time: performance.now(), stored: window.savedCities()[0]});
     };
     g.placement.build = () => {
       window.builds.push(performance.now());
@@ -781,8 +781,7 @@ async function checkSaving(browser, url) {
     const {map} = window.oldCity.city;
     const zones = [22, 25, 28].map((x) => map.getTileValue(x, 30));
     const last = window.saves[window.saves.length - 1];
-    const stored = last && JSON.parse(last.stored).map;
-    const saved = stored && [22, 25, 28].map((x) => stored[30 * 120 + x].value & 0x3ff);
+    const saved = last && [22, 25, 28].map((x) => window.savedTile(last.stored, x, 30));
     return {builds: window.builds, saves: window.saves.map(({time}) => time),
             isComplete: zones.every((tile) => tile === 244) && String(saved) === String(zones)};
   });

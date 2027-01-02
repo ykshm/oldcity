@@ -104,7 +104,7 @@ async function checkQuake(browser, url) {
     const isActive = game.gestures.isActive();
     const last = window.offsets[window.offsets.length - 1];
     game.save();
-    const {screen} = JSON.parse(localStorage.getItem('oldcityGame'));
+    const {screen} = window.savedCities()[0];
     const centre = game.camera.getCentre();
     await new Promise((resolve) => setTimeout(resolve, 1100));
     // What is on the screen now, and what it should be

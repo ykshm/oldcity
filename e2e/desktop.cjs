@@ -1664,7 +1664,7 @@ async function checkStart(browser, url) {
   check('new city: the pictures of the first screens are gone', await page.evaluate(() =>
     ['startBackdrop', 'newCityMap', 'savedMap'].every((id) => document.getElementById(id).width === 0)));
 
-  // From the game, and with something to lose
+  // From the game, and back
   await buildTown(page);
   await look(page, 60, 45);
   await page.evaluate(() => { window.oldCity.hasUnsavedChanges = true; window.oldCity.save(); });
@@ -1672,13 +1672,8 @@ async function checkStart(browser, url) {
   await page.locator('[data-item="newCity"]').click();
   check('new city: in front of the game', await page.locator('#palette').isVisible() && await colour('newCityFrame') === grey);
   const since = await getTime(page);
-  await page.locator('#startCityButton').click();
-  const isAsked = await page.locator('#confirmation').isVisible();
-  await pause(450);
   await page.keyboard.press('Escape');
-  const isStill = await page.locator('#confirmation').isHidden() && await page.locator('#newCityScreen').isVisible();
-  await page.keyboard.press('Escape');
-  check('new city: Esc answers no, then leads back to the game', isAsked && isStill && await page.locator('#newCityScreen').isHidden() &&
+  check('new city: Esc leads back to the game', await page.locator('#newCityScreen').isHidden() &&
         await text(page, 'cityLabel') === 'Green' && await getTime(page) - since < 4);
   await choose(page, 'road');
   check('new city: the game can be used again', (await state(page)).tool === 'road');
@@ -1980,8 +1975,6 @@ async function checkSwitching(browser, url) {
   check('new city: the keys do nothing behind it', (await state(page)).tool === tool);
   await page.locator('#cityName').fill('もう一つ');
   await page.locator('#startCityButton').click();
-  await pause(450);
-  await page.locator('#confirmButton').click();
   await page.waitForFunction(() => document.getElementById('cityLabel') && document.getElementById('cityLabel').textContent === 'もう一つ');
   check('new city: begins on the same screen', await layout(page) === 'desktop' && (await text(page, 'newsText')).includes('ようこそ'));
   await finish(s, 'switching');

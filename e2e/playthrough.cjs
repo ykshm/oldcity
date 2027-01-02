@@ -130,8 +130,6 @@ run(async (browser, url) => {
     await openFromMenu(page, '新しい都市');
     await page.locator('#startCityButton').tap();
     await pause(GUARD);
-    await page.locator('#confirmButton').tap();
-    await pause(GUARD);
     land = await findLand(page);
   }
   const [left, top] = land;

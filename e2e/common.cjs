@@ -131,11 +131,26 @@ const buildTown = (page) => page.evaluate(() => {
 });
 
 
+// For the page: what is saved of the cities, the one played last first
+const defineSavedCities = () => {
+  window.savedCities = () => Object.keys(localStorage).filter((key) => key === 'oldcityGame' || key.startsWith('oldcityCity.'))
+    .map((key) => ({key, ...JSON.parse(localStorage.getItem(key))}))
+    .sort((a, b) => (b.playedAt || 0) - (a.playedAt || 0));
+  // The value of a tile, without what else is known about it
+  window.savedTile = ({map}, x, y) => {
+    const at = (y * 120 + x) * 3;
+    return [0, 1, 2].reduce((value, i) =>
+      value * 64 + 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.indexOf(map[at + i]), 0) & 0x3ff;
+  };
+};
+
+
 async function open(browser, url, device, {storageState, query = '?debug=1', cpu = 1, isEmpty = false, isMobile = true} = {}) {
   const context = await browser.newContext({
     viewport: {width: device.width, height: device.height}, deviceScaleFactor: device.scale,
     hasTouch: true, isMobile, storageState,
   });
+  await context.addInitScript(defineSavedCities);
   await context.addInitScript((font) => {
     try {
       const stored = JSON.parse(localStorage.getItem('oldcityPreferences')) || {};
@@ -263,7 +278,7 @@ async function run(play) {
     fs.mkdirSync(PICTURES, {recursive: true});
 
   const {server, url} = await serve();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({env: {...process.env, LC_ALL: 'C.UTF-8'}}); // For the names of files
   try {
     await play(browser, url);
   } finally {
@@ -276,5 +291,5 @@ async function run(play) {
 }
 
 
-module.exports = {DEVICES, FONT, PICTURES, buildTown, camera, check, checkLayout, finish, mapPoint, near, newCity, open, pause,
+module.exports = {DEVICES, FONT, PICTURES, buildTown, camera, check, checkLayout, defineSavedCities, finish, mapPoint, near, newCity, open, pause,
                   picture, run, settled, text};

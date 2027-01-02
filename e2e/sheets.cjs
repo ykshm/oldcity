@@ -496,11 +496,6 @@ async function checkNewCity(browser, url) {
     await pause(GUARD);
   };
   await toNewCity();
-  await page.locator('#startCityButton').tap();
-  check('new city: asks before replacing one', (await text(page, 'confirmationText')).includes('みなと町'));
-  await pause(GUARD);
-  await picture(page, 'new-city-confirm');
-  await page.locator('#cancelButton').tap();
   await page.locator('#newCityBack').tap();
   await pause(300);
   check('new city: leads back to the game', JSON.stringify(await of()) === JSON.stringify(city) &&
@@ -517,8 +512,6 @@ async function checkNewCity(browser, url) {
   check('new city: the game rests meanwhile', await time(page) === t);
   await page.locator('#levels button', {hasText: '普通'}).tap();
   await page.locator('#startCityButton').tap();
-  await pause(GUARD);
-  await page.locator('#confirmButton').tap();
   await page.waitForFunction(() => window.oldCity !== window.first);
   city = await of();
   check('second city: is a new one', city.name !== 'みなと町' && city.funds === 10000 && city.level === 1 &&
