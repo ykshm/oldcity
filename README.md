@@ -35,7 +35,7 @@ iPhone と PC のブラウザで遊べるように、画面と操作を作り直
 ### この版で足した規則
 
 - 撤去した建物のがれきを残さず、続けて片付ける。片付けの費用は1マス$1([説明](docs/ui-area-bulldoze.md))
-- プレゼント: 条件を満たすと、特別な建物や埋立地をもらえる。設定の「プレゼント(試作)」を有効にしたときだけ働き、最初は無効([仕様](docs/design/gifts.md))
+- プレゼント: 条件を満たすと、特別な建物や埋立地をもらえる。元のゲームの公開版には無い。初めから有効で、設定で無効にできる([仕様](docs/design/gifts.md))
 
 ### 絵
 
@@ -109,7 +109,7 @@ The name/term "MICROPOLIS" is a registered trademark of [Micropolis](https://www
 
 ## English
 
-Old City is a modified version of [micropolisJS](https://github.com/graememcc/micropolisJS) by Graeme McCutcheon. It is not the original program. Modifications began on 2026-12-30. They replace the screens and controls with new ones for phones and for computers, in Japanese, and correct errors made in porting the simulation, to match the rules of the original game (see [docs/simulation-fixes.md](docs/simulation-fixes.md), in Japanese). Two rules are not in the original: bulldozed buildings leave no rubble, and, only if turned on in the settings, the city is given special buildings for reaching certain goals. Where the added pictures, sounds and font come from is in [docs/UPSTREAM.md](docs/UPSTREAM.md).
+Old City is a modified version of [micropolisJS](https://github.com/graememcc/micropolisJS) by Graeme McCutcheon. It is not the original program. Modifications began on 2026-12-30. They replace the screens and controls with new ones for phones and for computers, in Japanese, and correct errors made in porting the simulation, to match the rules of the original game (see [docs/simulation-fixes.md](docs/simulation-fixes.md), in Japanese). Two rules are not in the original: bulldozed buildings leave no rubble, and the city is given special buildings for reaching certain goals, which can be turned off in the settings. Where the added pictures, sounds and font come from is in [docs/UPSTREAM.md](docs/UPSTREAM.md).
 
 micropolisJS is a port of Micropolis to JS/HTML5. The code is licensed under the GPLv3, with some additional terms - please be mindful of these. See [LICENSE](LICENSE) and [COPYING](COPYING). The code is additionally governed by the [Micropolis Public Name License](MicropolisPublicNameLicense.md); this too must be complied with.
 
